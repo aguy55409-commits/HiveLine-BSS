@@ -69,19 +69,12 @@ function RageFarm:start()
         end
 
         local gameApi = self.app.gameApi
-        local tokens = gameApi:collectTokensNear(
+        local token = gameApi:pickTokenNear(
             root.Position,
             cfg.scanRadius or 50,
-            1
+            cfg.tokenPick or "Priority",
+            cfg.tokenCandidates or 16
         )
-
-        local token = nil
-        for _, candidate in ipairs(tokens) do
-            if gameApi:isUncollectedToken(candidate) then
-                token = candidate
-                break
-            end
-        end
 
         if not token then
             return

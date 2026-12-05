@@ -32,7 +32,11 @@ local RageFarm = import("Features/RageFarm.lua")
 local PositionGuard = import("Features/PositionGuard.lua")
 local MobKite = import("Features/MobKite.lua")
 local TokenEsp = import("Features/TokenEsp.lua")
+local MobEsp = import("Features/MobEsp.lua")
+local QoL = import("Features/QoL.lua")
 local ToolHooks = import("Features/ToolHooks.lua")
+local ConfigStore = import("Core/ConfigStore.lua")
+local ConfigSection = import("UI/ConfigSection.lua")
 local UI = import("UI/Linoria.lua")
 
 local state = {
@@ -46,6 +50,8 @@ local state = {
     positionGuard = nil,
     mobKite = nil,
     tokenEsp = nil,
+    mobEsp = nil,
+    qol = nil,
     toolHooks = nil,
     ui = nil,
 }
@@ -56,6 +62,8 @@ state.rageFarm = RageFarm.new(state)
 state.positionGuard = PositionGuard.new(state)
 state.mobKite = MobKite.new(state)
 state.tokenEsp = TokenEsp.new(state)
+state.mobEsp = MobEsp.new(state)
+state.qol = QoL.new(state)
 state.toolHooks = ToolHooks.new(state)
 
 state.movement:start()
@@ -63,6 +71,7 @@ if state.config.visual.tokenEsp then
     state.tokenEsp:start()
 end
 state.toolHooks:start()
+state.qol:start()
 state.mobKite:start()
 if state.config.tokenFarm.enabled then
     state.rageFarm:start()
@@ -81,6 +90,12 @@ local function shutdownFeatures()
     if state.tokenEsp then
         state.tokenEsp:stop()
     end
+    if state.mobEsp then
+        state.mobEsp:stop()
+    end
+    if state.qol then
+        state.qol:stop()
+    end
     if state.toolHooks then
         state.toolHooks:stop()
     end
@@ -94,7 +109,9 @@ end
 state.ui = UI.build({
     state = state,
     onUnload = shutdownFeatures,
+    configStore = ConfigStore,
+    configSection = ConfigSection,
 })
 
 getgenv().HiveLine = state
-print("[HiveLine] loaded v18 — token farm range/delay/hang sliders")
+print("[HiveLine] loaded v20 — ConfigStore save/load + safer harvest (no equip remote)")

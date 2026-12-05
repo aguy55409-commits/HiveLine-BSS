@@ -5,10 +5,12 @@ return {
     },
     visual = {
         tokenEsp = true,
+        mobEsp = false,
+        sessionHud = true,
     },
     harvest = {
-        interval = 0.03,
-        bursts = 4,
+        interval = 0.05,
+        bursts = 2,
     },
     tokenFarm = {
         enabled = false,
@@ -19,6 +21,12 @@ return {
         mobAvoid = true,
         mobRadius = 28,
         antiPositionReset = false,
+        tokenPick = "Priority",
+        tokenCandidates = 16,
+    },
+    qol = {
+        noclip = false,
+        infiniteJump = false,
     },
     farm = {
         autoCollect = false,

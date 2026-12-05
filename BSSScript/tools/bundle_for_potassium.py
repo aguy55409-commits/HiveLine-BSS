@@ -11,6 +11,7 @@ REL_FILES = [
     "init.lua",
     "Core/Services.lua",
     "Core/Player.lua",
+    "Core/ConfigStore.lua",
     "Config/Default.lua",
     "Game/BeeSwarm.lua",
     "Features/Movement.lua",
@@ -19,7 +20,10 @@ REL_FILES = [
     "Features/PositionGuard.lua",
     "Features/MobKite.lua",
     "Features/TokenEsp.lua",
+    "Features/MobEsp.lua",
+    "Features/QoL.lua",
     "Features/ToolHooks.lua",
+    "UI/ConfigSection.lua",
     "UI/Linoria.lua",
 ]
 

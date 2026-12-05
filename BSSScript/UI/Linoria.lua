@@ -11,6 +11,11 @@ local UI = {}
 
 function UI.build(ctx)
     local state = ctx.state
+    local ConfigSection = ctx.configSection
+    local ConfigStoreMod = ctx.configStore
+    if not ConfigSection or not ConfigStoreMod then
+        error("[HiveLine] UI.build missing configSection or configStore")
+    end
     local Library = loadstring(httpGet(LINORIA .. "Library.lua"))()
     local ThemeManager = loadstring(httpGet(LINORIA .. "addons/ThemeManager.lua"))()
     local SaveManager = loadstring(httpGet(LINORIA .. "addons/SaveManager.lua"))()
@@ -33,6 +38,7 @@ function UI.build(ctx)
         Main = Window:AddTab("Main"),
         ["Mob avoid"] = Window:AddTab("Mob avoid"),
         Rage = Window:AddTab("Rage"),
+        QoL = Window:AddTab("QoL"),
         Teleport = Window:AddTab("Teleport"),
         ["UI Settings"] = Window:AddTab("UI Settings"),
     }
@@ -66,6 +72,14 @@ function UI.build(ctx)
     VisualBox:AddToggle("TokenEsp", {
         Text = "Token ESP (name + highlight)",
         Default = state.config.visual.tokenEsp,
+    })
+    VisualBox:AddToggle("MobEsp", {
+        Text = "Mob ESP (monsters + bosses)",
+        Default = state.config.visual.mobEsp == true,
+    })
+    VisualBox:AddToggle("SessionHud", {
+        Text = "Honey / pollen in watermark",
+        Default = state.config.visual.sessionHud ~= false,
     })
 
     local TokenTpBox = Tabs.Main:AddLeftGroupbox("Token teleport farm")
@@ -111,6 +125,19 @@ function UI.build(ctx)
         Rounding = 2,
         Suffix = " s",
         Tooltip = "How long you stay snapped on the token before returning.",
+    })
+    TokenTpBox:AddDropdown("TokenPickMode", {
+        Text = "Token pick mode",
+        Values = { "Priority", "Nearest" },
+        Default = state.config.tokenFarm.tokenPick or "Priority",
+    })
+    TokenTpBox:AddSlider("TokenCandidates", {
+        Text = "Priority scan pool",
+        Default = state.config.tokenFarm.tokenCandidates or 16,
+        Min = 1,
+        Max = 80,
+        Rounding = 0,
+        Tooltip = "How many tokens to rank when using Priority (more = smarter, slightly heavier).",
     })
     TokenTpBox:AddSlider("TokenMobRadius", {
         Text = "Mob avoid radius",
@@ -219,6 +246,24 @@ function UI.build(ctx)
         Text = "Field",
     })
     TpBox:AddButton({
+        Text = "Teleport to hive",
+        Func = function()
+            local root = state.player:root()
+            if root and state.gameApi:teleportToHive(nil, root) then
+                Library:Notify("Teleported to hive", 3)
+            end
+        end,
+    })
+    TpBox:AddButton({
+        Text = "Teleport to spawn",
+        Func = function()
+            local root = state.player:root()
+            if root and state.gameApi:teleportToSpawn(root) then
+                Library:Notify("Teleported to spawn", 3)
+            end
+        end,
+    })
+    TpBox:AddButton({
         Text = "Teleport to field (ground snap)",
         Func = function()
             local field = Options.FieldSelect.Value
@@ -231,7 +276,22 @@ function UI.build(ctx)
         end,
     })
 
-    local MenuGroup = Tabs["UI Settings"]:AddLeftGroupbox("Menu")
+    local QoLBox = Tabs.QoL:AddLeftGroupbox("Character")
+    QoLBox:AddLabel("Client-side only — use on your own risk in public servers.", true)
+    QoLBox:AddToggle("NoClip", {
+        Text = "Noclip",
+        Default = state.config.qol.noclip == true,
+    })
+    QoLBox:AddToggle("InfiniteJump", {
+        Text = "Infinite jump",
+        Default = state.config.qol.infiniteJump == true,
+    })
+
+    local QoLInfo = Tabs.QoL:AddRightGroupbox("Probe notes")
+    QoLInfo:AddLabel("Live scan saw ~590 field tokens + 23 FlowerZones.", true)
+    QoLInfo:AddLabel("Priority favors Sprout/Gift/Star over plain pollen.", true)
+
+    local MenuGroup = Tabs["UI Settings"]:AddRightGroupbox("Menu")
     MenuGroup:AddButton("Unload", unloadScript)
     MenuGroup:AddLabel("Menu bind"):AddKeyPicker("MenuKeybind", {
         Default = "End",
@@ -310,12 +370,10 @@ function UI.build(ctx)
     ThemeManager:SetLibrary(Library)
     SaveManager:SetLibrary(Library)
     SaveManager:IgnoreThemeSettings()
-    SaveManager:SetIgnoreIndexes({ "MenuKeybind" })
     ThemeManager:SetFolder("HiveLine")
     SaveManager:SetFolder("HiveLine/bss")
-    SaveManager:BuildConfigSection(Tabs["UI Settings"])
-    ThemeManager:ApplyToTab(Tabs["UI Settings"])
-    SaveManager:LoadAutoloadConfig()
+
+    local configStore = ConfigStoreMod.new("HiveLine/settings")
 
     local function optVal(name, fallback)
         local entry = Options[name]
@@ -354,9 +412,41 @@ function UI.build(ctx)
     end
 
     local function syncVisual()
-        local on = toggleVal("TokenEsp", state.config.visual.tokenEsp)
-        state.config.visual.tokenEsp = on
-        state.tokenEsp:setEnabled(on)
+        local vis = state.config.visual
+        vis.tokenEsp = toggleVal("TokenEsp", vis.tokenEsp)
+        vis.mobEsp = toggleVal("MobEsp", vis.mobEsp == true)
+        vis.sessionHud = toggleVal("SessionHud", vis.sessionHud ~= false)
+
+        if state.tokenEsp then
+            if vis.tokenEsp then
+                if not state.tokenEsp._conn then
+                    state.tokenEsp:start()
+                end
+                state.tokenEsp:setEnabled(true)
+            else
+                state.tokenEsp:setEnabled(false)
+            end
+        end
+
+        if state.mobEsp then
+            if vis.mobEsp then
+                if not state.mobEsp._conn then
+                    state.mobEsp:start()
+                end
+                state.mobEsp:setEnabled(true)
+            else
+                state.mobEsp:setEnabled(false)
+            end
+        end
+    end
+
+    local function syncQoL()
+        local q = state.config.qol
+        q.noclip = toggleVal("NoClip", q.noclip == true)
+        q.infiniteJump = toggleVal("InfiniteJump", q.infiniteJump == true)
+        if state.qol and not state.qol._hb then
+            state.qol:start()
+        end
     end
 
     local function syncTokenFarm()
@@ -368,6 +458,8 @@ function UI.build(ctx)
         tf.scanRadius = optVal("TokenScanRadius", tf.scanRadius or 50)
         tf.actionInterval = optVal("TokenActionInterval", tf.actionInterval or 0.12)
         tf.collectHold = optVal("TokenCollectHold", tf.collectHold or 0.1)
+        tf.tokenPick = optVal("TokenPickMode", tf.tokenPick or "Priority")
+        tf.tokenCandidates = optVal("TokenCandidates", tf.tokenCandidates or 16)
         tf.mobRadius = optVal("TokenMobRadius", tf.mobRadius or 28)
 
         if tf.enabled then
@@ -402,9 +494,25 @@ function UI.build(ctx)
         end
     end
 
+    local function resyncAll()
+        syncMovement()
+        syncVisual()
+        syncTokenFarm()
+        syncMobKite()
+        syncQoL()
+        syncSoftFarm()
+    end
+
+    ConfigSection.build(Tabs["UI Settings"], Library, configStore, resyncAll)
+    ThemeManager:ApplyToTab(Tabs["UI Settings"])
+
     bindOpt("WalkSpeed", syncMovement)
     bindOpt("JumpPower", syncMovement)
     bindToggle("TokenEsp", syncVisual)
+    bindToggle("MobEsp", syncVisual)
+    bindToggle("SessionHud", syncVisual)
+    bindToggle("NoClip", syncQoL)
+    bindToggle("InfiniteJump", syncQoL)
     bindToggle("TokenTpEnabled", syncTokenFarm)
     bindToggle("TokenReturnSpot", syncTokenFarm)
     bindToggle("TokenMobAvoid", syncTokenFarm)
@@ -412,6 +520,8 @@ function UI.build(ctx)
     bindOpt("TokenScanRadius", syncTokenFarm)
     bindOpt("TokenActionInterval", syncTokenFarm)
     bindOpt("TokenCollectHold", syncTokenFarm)
+    bindOpt("TokenPickMode", syncTokenFarm)
+    bindOpt("TokenCandidates", syncTokenFarm)
     bindOpt("TokenMobRadius", syncTokenFarm)
 
     bindToggle("MobKiteEnabled", syncMobKite)
@@ -440,7 +550,18 @@ function UI.build(ctx)
             )
         end)
         local tag = toggleVal("TokenTpEnabled", false) and "token TP" or "harvest"
-        Library:SetWatermark(("HiveLine | %s | %d fps | %d ms"):format(tag, math.floor(fps), ping))
+        local line = ("HiveLine | %s | %d fps | %d ms"):format(tag, math.floor(fps), ping)
+        if toggleVal("SessionHud", state.config.visual.sessionHud ~= false) then
+            local honey, pollen = state.gameApi:readCoreStats()
+            if honey and pollen then
+                line = line
+                    .. (" | honey %s | pollen %s"):format(
+                        tostring(math.floor(honey)),
+                        tostring(math.floor(pollen))
+                    )
+            end
+        end
+        Library:SetWatermark(line)
     end)
 
     Library:OnUnload(function()
@@ -454,12 +575,15 @@ function UI.build(ctx)
     end)
 
     task.defer(function()
-        syncMovement()
-        syncVisual()
         state.toolHooks:start()
-        syncTokenFarm()
-        syncMobKite()
-        syncSoftFarm()
+        resyncAll()
+        task.wait(0.15)
+        local loaded, err = configStore:loadAutoload(resyncAll)
+        if loaded then
+            Library:Notify("Autoloaded HiveLine config", 3)
+        elseif err and err ~= "no autoload" then
+            Library:Notify("Autoload skipped: " .. tostring(err), 4)
+        end
     end)
 
     return {

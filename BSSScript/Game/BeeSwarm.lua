@@ -422,6 +422,132 @@ function BeeSwarm:iterTokens()
     end
 end
 
+local TOKEN_PRIORITY_KEYWORDS = {
+    { "sprout", 100 },
+    { "star", 96 },
+    { "gift", 94 },
+    { "ticket", 92 },
+    { "diamond", 90 },
+    { "tabby", 88 },
+    { "glue", 86 },
+    { "festive", 85 },
+    { "royal", 84 },
+    { "moon", 83 },
+    { "gold", 80 },
+    { "oil", 78 },
+    { "enzymes", 77 },
+    { "tropical", 72 },
+    { "honey", 70 },
+    { "gumdrop", 55 },
+    { "pollen", 40 },
+    { "ability", 38 },
+    { "bomb", 35 },
+    { "boost", 30 },
+}
+
+function BeeSwarm:tokenPriorityScore(token)
+    local name = string.lower(self:tokenDisplayName(token))
+    local best = 10
+    for _, entry in ipairs(TOKEN_PRIORITY_KEYWORDS) do
+        if string.find(name, entry[1], 1, true) then
+            best = math.max(best, entry[2])
+        end
+    end
+    return best
+end
+
+function BeeSwarm:pickTokenNear(origin, radius, mode, maxCandidates)
+    maxCandidates = maxCandidates or 12
+    local collectibles = self.services.Workspace:FindFirstChild("Collectibles")
+    if not collectibles then
+        return nil
+    end
+
+    local pool = {}
+    for _, part in ipairs(collectibles:GetChildren()) do
+        if self:isUncollectedToken(part) then
+            local dist = (part.Position - origin).Magnitude
+            if dist <= radius then
+                table.insert(pool, { part = part, dist = dist })
+            end
+        end
+    end
+
+    if #pool == 0 then
+        return nil
+    end
+
+    if mode == "Nearest" then
+        table.sort(pool, function(a, b)
+            return a.dist < b.dist
+        end)
+        return pool[1].part
+    end
+
+    table.sort(pool, function(a, b)
+        local sa = self:tokenPriorityScore(a.part) - a.dist * 0.02
+        local sb = self:tokenPriorityScore(b.part) - b.dist * 0.02
+        if sa == sb then
+            return a.dist < b.dist
+        end
+        return sa > sb
+    end)
+
+    local limit = math.min(maxCandidates, #pool)
+    return pool[1].part
+end
+
+function BeeSwarm:readCoreStats(localPlayer)
+    local player = localPlayer or self.services.Players.LocalPlayer
+    local core = player:FindFirstChild("CoreStats")
+    if not core then
+        return nil, nil
+    end
+    local honey = core:FindFirstChild("Honey")
+    local pollen = core:FindFirstChild("Pollen")
+    return honey and honey.Value or nil, pollen and pollen.Value or nil
+end
+
+function BeeSwarm:teleportToHive(localPlayer, root)
+    if not root then
+        return false
+    end
+    local player = localPlayer or self.services.Players.LocalPlayer
+    local combs = self.services.Workspace:FindFirstChild("Honeycombs")
+    if combs then
+        for _, hive in ipairs(combs:GetChildren()) do
+            local owner = hive:FindFirstChild("Owner") or hive:FindFirstChild("HiveOwner")
+            if owner and owner.Value == player.Name then
+                local stand = hive:FindFirstChild("Spawn")
+                    or hive:FindFirstChild("HoneySpawn")
+                    or hive:FindFirstChild("Platform")
+                    or hive.PrimaryPart
+                    or hive:FindFirstChildWhichIsA("BasePart", true)
+                if stand then
+                    local y = stand.Position + Vector3.new(0, 5, 0)
+                    root.CFrame = CFrame.new(y)
+                    return true
+                end
+            end
+        end
+    end
+    root.CFrame = CFrame.new(-16, 6, 296)
+    return true
+end
+
+function BeeSwarm:teleportToSpawn(root)
+    if not root then
+        return false
+    end
+    local spawn = self.services.Workspace:FindFirstChild("Spawn")
+    if spawn and spawn:IsA("BasePart") then
+        root.CFrame = spawn.CFrame + Vector3.new(0, 4, 0)
+        return true
+    end
+    root.CFrame = CFrame.new(0, 10, 0)
+    return true
+end
+
 function BeeSwarm:collectTokensNear(origin, radius, maxCount)
     local found = {}
     local collectibles = self.services.Workspace:FindFirstChild("Collectibles")

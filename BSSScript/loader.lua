@@ -36,7 +36,11 @@ local RageFarm = import("Features/RageFarm.lua")
 local PositionGuard = import("Features/PositionGuard.lua")
 local MobKite = import("Features/MobKite.lua")
 local TokenEsp = import("Features/TokenEsp.lua")
+local MobEsp = import("Features/MobEsp.lua")
+local QoL = import("Features/QoL.lua")
 local ToolHooks = import("Features/ToolHooks.lua")
+local ConfigStore = import("Core/ConfigStore.lua")
+local ConfigSection = import("UI/ConfigSection.lua")
 local UI = import("UI/Linoria.lua")
 
 local state = {
@@ -50,6 +54,8 @@ local state = {
     positionGuard = nil,
     mobKite = nil,
     tokenEsp = nil,
+    mobEsp = nil,
+    qol = nil,
     toolHooks = nil,
     ui = nil,
 }
@@ -60,6 +66,8 @@ state.rageFarm = RageFarm.new(state)
 state.positionGuard = PositionGuard.new(state)
 state.mobKite = MobKite.new(state)
 state.tokenEsp = TokenEsp.new(state)
+state.mobEsp = MobEsp.new(state)
+state.qol = QoL.new(state)
 state.toolHooks = ToolHooks.new(state)
 
 state.movement:start()
@@ -67,6 +75,7 @@ if state.config.visual.tokenEsp then
     state.tokenEsp:start()
 end
 state.toolHooks:start()
+state.qol:start()
 state.mobKite:start()
 if state.config.tokenFarm.enabled then
     state.rageFarm:start()
@@ -85,6 +94,12 @@ local function shutdownFeatures()
     if state.tokenEsp then
         state.tokenEsp:stop()
     end
+    if state.mobEsp then
+        state.mobEsp:stop()
+    end
+    if state.qol then
+        state.qol:stop()
+    end
     if state.toolHooks then
         state.toolHooks:stop()
     end
@@ -98,10 +113,12 @@ end
 state.ui = UI.build({
     state = state,
     onUnload = shutdownFeatures,
+    configStore = ConfigStore,
+    configSection = ConfigSection,
 })
 
 getgenv().HiveLine = state
-print("[HiveLine] loaded v18 — token farm range/delay/hang sliders")]=],
+print("[HiveLine] loaded v20 — ConfigStore save/load + safer harvest (no equip remote)")]=],
 	["Core/Services.lua"] = [=[
 local cloneref = cloneref or clonereference or function(x)
     return x
@@ -172,6 +189,191 @@ function PlayerUtil:restoreDefaults()
 end
 
 return PlayerUtil]=],
+	["Core/ConfigStore.lua"] = [=[
+local ConfigStore = {}
+ConfigStore.__index = ConfigStore
+
+local IGNORE = {
+    MenuKeybind = true,
+    HideMenuKeybind = true,
+    SaveManager_ConfigName = true,
+    SaveManager_ConfigList = true,
+    HiveLine_ConfigName = true,
+    HiveLine_ConfigList = true,
+    ThemeManager_ThemeList = true,
+    ThemeManager_CustomThemeList = true,
+    ThemeManager_CustomThemeName = true,
+}
+
+function ConfigStore.new(folder)
+    return setmetatable({
+        folder = folder or "HiveLine/settings",
+        autoloadFile = (folder or "HiveLine/settings") .. "/autoload.txt",
+    }, ConfigStore)
+end
+
+function ConfigStore:hasFilesystem()
+    return isfolder and makefolder and writefile and readfile and isfile
+end
+
+function ConfigStore:ensure()
+    if not self:hasFilesystem() then
+        return false, "writefile/isfolder not available in this executor"
+    end
+    if not isfolder("HiveLine") then
+        makefolder("HiveLine")
+    end
+    if not isfolder(self.folder) then
+        makefolder(self.folder)
+    end
+    return true
+end
+
+function ConfigStore:filePath(name)
+    return self.folder .. "/" .. name .. ".json"
+end
+
+function ConfigStore:list()
+    local ok, err = self:ensure()
+    if not ok then
+        return {}, err
+    end
+    local names = {}
+    if listfiles then
+        for _, path in ipairs(listfiles(self.folder)) do
+            local base = path:match("([^/\\]+)%.json$")
+            if base and base ~= "" then
+                names[#names + 1] = base
+            end
+        end
+    end
+    table.sort(names)
+    return names, nil
+end
+
+function ConfigStore:snapshot()
+    local data = { version = 1, toggles = {}, options = {} }
+    if Toggles then
+        for idx, toggle in pairs(Toggles) do
+            if not IGNORE[idx] and toggle and toggle.Type == "Toggle" then
+                data.toggles[idx] = toggle.Value == true
+            end
+        end
+    end
+    if Options then
+        for idx, option in pairs(Options) do
+            if not IGNORE[idx] and option and option.Type then
+                if option.Type == "Slider" or option.Type == "Dropdown" or option.Type == "Input" then
+                    data.options[idx] = option.Value
+                end
+            end
+        end
+    end
+    return data
+end
+
+function ConfigStore:save(name)
+    if type(name) ~= "string" or name:gsub("%s", "") == "" then
+        return false, "empty name"
+    end
+    name = name:gsub("[^%w_%-]", "")
+    if name == "" then
+        return false, "invalid name"
+    end
+    local ok, err = self:ensure()
+    if not ok then
+        return false, err
+    end
+    local encodedOk, encoded = pcall(function()
+        return self:_encode(self:snapshot())
+    end)
+    if not encodedOk or type(encoded) ~= "string" then
+        return false, "encode failed"
+    end
+    writefile(self:filePath(name), encoded)
+    return true
+end
+
+function ConfigStore:_encode(tbl)
+    local http = game:GetService("HttpService")
+    return http:JSONEncode(tbl)
+end
+
+function ConfigStore:_decode(raw)
+    local http = game:GetService("HttpService")
+    return http:JSONDecode(raw)
+end
+
+function ConfigStore:load(name, afterApply)
+    if type(name) ~= "string" or name == "" then
+        return false, "no config selected"
+    end
+    local ok, err = self:ensure()
+    if not ok then
+        return false, err
+    end
+    local path = self:filePath(name)
+    if not isfile(path) then
+        return false, "file missing: " .. path
+    end
+    local raw = readfile(path)
+    local decodeOk, data = pcall(function()
+        return self:_decode(raw)
+    end)
+    if not decodeOk or type(data) ~= "table" then
+        return false, "decode failed"
+    end
+
+    for idx, val in pairs(data.toggles or {}) do
+        local t = Toggles and Toggles[idx]
+        if t and type(val) == "boolean" then
+            t:SetValue(val)
+        end
+    end
+    for idx, val in pairs(data.options or {}) do
+        local o = Options and Options[idx]
+        if o and val ~= nil then
+            pcall(function()
+                o:SetValue(val)
+            end)
+        end
+    end
+
+    if afterApply then
+        task.defer(afterApply)
+    end
+    return true
+end
+
+function ConfigStore:setAutoload(name)
+    local ok, err = self:ensure()
+    if not ok then
+        return false, err
+    end
+    writefile(self.autoloadFile, name)
+    return true
+end
+
+function ConfigStore:getAutoload()
+    if not self:hasFilesystem() or not isfile(self.autoloadFile) then
+        return nil
+    end
+    local name = readfile(self.autoloadFile)
+    if type(name) ~= "string" or name == "" then
+        return nil
+    end
+    return name
+end
+
+function ConfigStore:loadAutoload(afterApply)
+    local name = self:getAutoload()
+    if not name then
+        return false, "no autoload"
+    end
+    return self:load(name, afterApply)
+end
+
+return ConfigStore]=],
 	["Config/Default.lua"] = [=[
 return {
     movement = {
@@ -180,10 +382,12 @@ return {
     },
     visual = {
         tokenEsp = true,
+        mobEsp = false,
+        sessionHud = true,
     },
     harvest = {
-        interval = 0.03,
-        bursts = 4,
+        interval = 0.05,
+        bursts = 2,
     },
     tokenFarm = {
         enabled = false,
@@ -194,6 +398,12 @@ return {
         mobAvoid = true,
         mobRadius = 28,
         antiPositionReset = false,
+        tokenPick = "Priority",
+        tokenCandidates = 16,
+    },
+    qol = {
+        noclip = false,
+        infiniteJump = false,
     },
     farm = {
         autoCollect = false,
@@ -637,6 +847,132 @@ function BeeSwarm:iterTokens()
     end
 end
 
+local TOKEN_PRIORITY_KEYWORDS = {
+    { "sprout", 100 },
+    { "star", 96 },
+    { "gift", 94 },
+    { "ticket", 92 },
+    { "diamond", 90 },
+    { "tabby", 88 },
+    { "glue", 86 },
+    { "festive", 85 },
+    { "royal", 84 },
+    { "moon", 83 },
+    { "gold", 80 },
+    { "oil", 78 },
+    { "enzymes", 77 },
+    { "tropical", 72 },
+    { "honey", 70 },
+    { "gumdrop", 55 },
+    { "pollen", 40 },
+    { "ability", 38 },
+    { "bomb", 35 },
+    { "boost", 30 },
+}
+
+function BeeSwarm:tokenPriorityScore(token)
+    local name = string.lower(self:tokenDisplayName(token))
+    local best = 10
+    for _, entry in ipairs(TOKEN_PRIORITY_KEYWORDS) do
+        if string.find(name, entry[1], 1, true) then
+            best = math.max(best, entry[2])
+        end
+    end
+    return best
+end
+
+function BeeSwarm:pickTokenNear(origin, radius, mode, maxCandidates)
+    maxCandidates = maxCandidates or 12
+    local collectibles = self.services.Workspace:FindFirstChild("Collectibles")
+    if not collectibles then
+        return nil
+    end
+
+    local pool = {}
+    for _, part in ipairs(collectibles:GetChildren()) do
+        if self:isUncollectedToken(part) then
+            local dist = (part.Position - origin).Magnitude
+            if dist <= radius then
+                table.insert(pool, { part = part, dist = dist })
+            end
+        end
+    end
+
+    if #pool == 0 then
+        return nil
+    end
+
+    if mode == "Nearest" then
+        table.sort(pool, function(a, b)
+            return a.dist < b.dist
+        end)
+        return pool[1].part
+    end
+
+    table.sort(pool, function(a, b)
+        local sa = self:tokenPriorityScore(a.part) - a.dist * 0.02
+        local sb = self:tokenPriorityScore(b.part) - b.dist * 0.02
+        if sa == sb then
+            return a.dist < b.dist
+        end
+        return sa > sb
+    end)
+
+    local limit = math.min(maxCandidates, #pool)
+    return pool[1].part
+end
+
+function BeeSwarm:readCoreStats(localPlayer)
+    local player = localPlayer or self.services.Players.LocalPlayer
+    local core = player:FindFirstChild("CoreStats")
+    if not core then
+        return nil, nil
+    end
+    local honey = core:FindFirstChild("Honey")
+    local pollen = core:FindFirstChild("Pollen")
+    return honey and honey.Value or nil, pollen and pollen.Value or nil
+end
+
+function BeeSwarm:teleportToHive(localPlayer, root)
+    if not root then
+        return false
+    end
+    local player = localPlayer or self.services.Players.LocalPlayer
+    local combs = self.services.Workspace:FindFirstChild("Honeycombs")
+    if combs then
+        for _, hive in ipairs(combs:GetChildren()) do
+            local owner = hive:FindFirstChild("Owner") or hive:FindFirstChild("HiveOwner")
+            if owner and owner.Value == player.Name then
+                local stand = hive:FindFirstChild("Spawn")
+                    or hive:FindFirstChild("HoneySpawn")
+                    or hive:FindFirstChild("Platform")
+                    or hive.PrimaryPart
+                    or hive:FindFirstChildWhichIsA("BasePart", true)
+                if stand then
+                    local y = stand.Position + Vector3.new(0, 5, 0)
+                    root.CFrame = CFrame.new(y)
+                    return true
+                end
+            end
+        end
+    end
+    root.CFrame = CFrame.new(-16, 6, 296)
+    return true
+end
+
+function BeeSwarm:teleportToSpawn(root)
+    if not root then
+        return false
+    end
+    local spawn = self.services.Workspace:FindFirstChild("Spawn")
+    if spawn and spawn:IsA("BasePart") then
+        root.CFrame = spawn.CFrame + Vector3.new(0, 4, 0)
+        return true
+    end
+    root.CFrame = CFrame.new(0, 10, 0)
+    return true
+end
+
 function BeeSwarm:collectTokensNear(origin, radius, maxCount)
     local found = {}
     local collectibles = self.services.Workspace:FindFirstChild("Collectibles")
@@ -923,19 +1259,12 @@ function RageFarm:start()
         end
 
         local gameApi = self.app.gameApi
-        local tokens = gameApi:collectTokensNear(
+        local token = gameApi:pickTokenNear(
             root.Position,
             cfg.scanRadius or 50,
-            1
+            cfg.tokenPick or "Priority",
+            cfg.tokenCandidates or 16
         )
-
-        local token = nil
-        for _, candidate in ipairs(tokens) do
-            if gameApi:isUncollectedToken(candidate) then
-                token = candidate
-                break
-            end
-        end
 
         if not token then
             return
@@ -1334,6 +1663,190 @@ function TokenEsp:setEnabled(on)
 end
 
 return TokenEsp]=],
+	["Features/MobEsp.lua"] = [=[
+local MobEsp = {}
+MobEsp.__index = MobEsp
+
+local MOB_ROOTS = { "Monsters", "FieldBosses", "Vicious" }
+
+function MobEsp.new(app)
+    return setmetatable({
+        app = app,
+        _conn = nil,
+        _tracked = {},
+    }, MobEsp)
+end
+
+local function ensureHighlight(model)
+    local h = model:FindFirstChild("HiveLineMobEsp")
+    if h and h:IsA("Highlight") then
+        return h
+    end
+    h = Instance.new("Highlight")
+    h.Name = "HiveLineMobEsp"
+    h.Adornee = model
+    h.FillColor = Color3.fromRGB(220, 60, 60)
+    h.FillTransparency = 0.65
+    h.OutlineColor = Color3.fromRGB(255, 120, 120)
+    h.OutlineTransparency = 0
+    h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    h.Parent = model
+    return h
+end
+
+function MobEsp:clear(model)
+    if not model then
+        return
+    end
+    self._tracked[model] = nil
+    local h = model:FindFirstChild("HiveLineMobEsp")
+    if h then
+        h:Destroy()
+    end
+end
+
+function MobEsp:sync()
+    local ws = self.app.services.Workspace
+    local alive = {}
+    for _, rootName in ipairs(MOB_ROOTS) do
+        local folder = ws:FindFirstChild(rootName)
+        if folder then
+            for _, mob in ipairs(folder:GetChildren()) do
+                if mob:IsA("Model") then
+                    local hum = mob:FindFirstChildOfClass("Humanoid")
+                    if hum and hum.Health > 0 then
+                        alive[mob] = true
+                        if not self._tracked[mob] then
+                            ensureHighlight(mob)
+                            self._tracked[mob] = true
+                        end
+                    end
+                end
+            end
+        end
+    end
+    for model in pairs(self._tracked) do
+        if not alive[model] or not model.Parent then
+            self:clear(model)
+        end
+    end
+end
+
+function MobEsp:setEnabled(on)
+    self._enabled = on
+    if not on then
+        for model in pairs(self._tracked) do
+            self:clear(model)
+        end
+    end
+end
+
+function MobEsp:start()
+    self:stop()
+    self._enabled = true
+    self._conn = self.app.services.RunService.Heartbeat:Connect(function()
+        if self._enabled then
+            self:sync()
+        end
+    end)
+end
+
+function MobEsp:stop()
+    if self._conn then
+        self._conn:Disconnect()
+        self._conn = nil
+    end
+    for model in pairs(self._tracked) do
+        self:clear(model)
+    end
+    self._tracked = {}
+end
+
+return MobEsp]=],
+	["Features/QoL.lua"] = [=[
+local QoL = {}
+QoL.__index = QoL
+
+function QoL.new(app)
+    return setmetatable({
+        app = app,
+        _hb = nil,
+        _jump = nil,
+        _collide = {},
+    }, QoL)
+end
+
+function QoL:_setNoclip(on)
+    local char = self.app.player:character()
+    if not char then
+        return
+    end
+    for _, part in ipairs(char:GetDescendants()) do
+        if part:IsA("BasePart") and part.CanCollide then
+            if on then
+                if not self._collide[part] then
+                    self._collide[part] = true
+                end
+                part.CanCollide = false
+            elseif self._collide[part] then
+                part.CanCollide = true
+                self._collide[part] = nil
+            end
+        end
+    end
+end
+
+function QoL:start()
+    self:stop()
+    local services = self.app.services
+    local uis = services.UserInputService
+
+    self._hb = services.RunService.Heartbeat:Connect(function()
+        local cfg = self.app.config.qol
+        if not cfg then
+            return
+        end
+
+        if cfg.noclip then
+            self:_setNoclip(true)
+        else
+            self:_setNoclip(false)
+        end
+
+        if cfg.infiniteJump then
+            local hum = self.app.player:humanoid()
+            if hum and hum:GetState() == Enum.HumanoidStateType.Freefall then
+                hum:ChangeState(Enum.HumanoidStateType.Jumping)
+            end
+        end
+    end)
+
+    self._jump = uis.JumpRequest:Connect(function()
+        local cfg = self.app.config.qol
+        if not cfg or not cfg.infiniteJump then
+            return
+        end
+        local hum = self.app.player:humanoid()
+        if hum then
+            hum:ChangeState(Enum.HumanoidStateType.Jumping)
+        end
+    end)
+end
+
+function QoL:stop()
+    if self._hb then
+        self._hb:Disconnect()
+        self._hb = nil
+    end
+    if self._jump then
+        self._jump:Disconnect()
+        self._jump = nil
+    end
+    self:_setNoclip(false)
+    self._collide = {}
+end
+
+return QoL]=],
 	["Features/ToolHooks.lua"] = [=[
 local ToolHooks = {}
 ToolHooks.__index = ToolHooks
@@ -1818,13 +2331,7 @@ function ToolHooks:tryEquipCollector()
         return
     end
 
-    pcall(function()
-        self.app.services.ReplicatedStorage.Events.ItemPackageEvent:InvokeServer("Equip", {
-            Mute = true,
-            Type = equippedName,
-            Category = "Collector",
-        })
-    end)
+    -- Never InvokeServer equip here — BSS anti-cheat can kick on scripted ItemPackageEvent.
 end
 
 function ToolHooks:clearToolConn(tool)
@@ -1936,14 +2443,14 @@ function ToolHooks:applyGatherPatch()
 end
 
 function ToolHooks:_toolCollectOnce(lc)
-    local events = self:_getGameEvents()
-    if events and type(events.ClientCall) == "function" then
-        pcall(events.ClientCall, "ToolCollect")
-        return
-    end
     if lc and type(lc.Run) == "function" then
         self:_resetSwingClock(lc)
         pcall(lc.Run)
+        return
+    end
+    local events = self:_getGameEvents()
+    if events and type(events.ClientCall) == "function" then
+        pcall(events.ClientCall, "ToolCollect")
     end
 end
 
@@ -1957,7 +2464,7 @@ function ToolHooks:autoHarvest()
     self:hookCollectorsGetStat()
 
     local h = self.app.config.harvest or {}
-    local bursts = h.bursts or 4
+    local bursts = math.min(h.bursts or 2, 3)
 
     self:_runAsGame(function()
         if not self._collectionStarted and type(lc.StartCollection) == "function" then
@@ -1983,7 +2490,7 @@ function ToolHooks:start()
 
     local services = self.app.services
     local h = self.app.config.harvest or {}
-    local interval = math.max(h.interval or 0.03, 0.02)
+    local interval = math.max(h.interval or 0.03, 0.05)
     self._patchAcc = 0
     self._fireAcc = 0
     self._conn = services.RunService.Heartbeat:Connect(function(dt)
@@ -2016,6 +2523,102 @@ function ToolHooks:stop()
 end
 
 return ToolHooks]=],
+	["UI/ConfigSection.lua"] = [=[
+local ConfigSection = {}
+
+function ConfigSection.build(tab, library, store, afterLoad)
+    local section = tab:AddLeftGroupbox("Configuration")
+
+    if not store:hasFilesystem() then
+        section:AddLabel("This executor cannot save files (need writefile + isfolder).", true)
+        return section
+    end
+
+    local names, listErr = store:list()
+    if listErr then
+        section:AddLabel("Config folder error: " .. tostring(listErr), true)
+    end
+
+    section:AddLabel("HiveLine/settings — saves every toggle & slider.", true)
+    section:AddInput("HiveLine_ConfigName", { Text = "Config name", Default = "default" })
+    section:AddDropdown("HiveLine_ConfigList", {
+        Text = "Saved configs",
+        Values = names,
+        AllowNull = true,
+    })
+
+    local function refreshList()
+        local n = store:list()
+        Options.HiveLine_ConfigList:SetValues(n)
+        Options.HiveLine_ConfigList:SetValue(nil)
+    end
+
+    section:AddDivider()
+
+    section:AddButton("Save new", function()
+        local name = Options.HiveLine_ConfigName.Value
+        local ok, err = store:save(name)
+        if not ok then
+            return library:Notify("Save failed: " .. tostring(err), 4)
+        end
+        library:Notify(("Saved config %q"):format(name), 3)
+        refreshList()
+    end):AddButton("Load", function()
+        local name = Options.HiveLine_ConfigList.Value or Options.HiveLine_ConfigName.Value
+        local ok, err = store:load(name, afterLoad)
+        if not ok then
+            return library:Notify("Load failed: " .. tostring(err), 4)
+        end
+        library:Notify(("Loaded config %q"):format(name), 3)
+    end)
+
+    section:AddButton("Overwrite selected", function()
+        local name = Options.HiveLine_ConfigList.Value
+        if not name then
+            return library:Notify("Pick a config from the list", 2)
+        end
+        local ok, err = store:save(name)
+        if not ok then
+            return library:Notify("Overwrite failed: " .. tostring(err), 4)
+        end
+        library:Notify(("Updated config %q"):format(name), 3)
+        refreshList()
+    end)
+
+    section:AddButton("Refresh list", refreshList)
+
+    section:AddButton("Set autoload", function()
+        local name = Options.HiveLine_ConfigList.Value or Options.HiveLine_ConfigName.Value
+        if not name or name == "" then
+            return library:Notify("Pick or type a config name", 2)
+        end
+        local ok, err = store:setAutoload(name)
+        if not ok then
+            return library:Notify("Autoload failed: " .. tostring(err), 4)
+        end
+        autoloadLabel:SetText("Autoload: " .. name)
+        library:Notify(("Autoload set to %q"):format(name), 3)
+    end)
+
+    local autoloadName = store:getAutoload()
+    local autoloadLabel = section:AddLabel(
+        autoloadName and ("Autoload: " .. autoloadName) or "Autoload: none",
+        true
+    )
+
+    section:AddButton("Test save (diagnostic)", function()
+        local ok, err = store:save("_diag_test")
+        library:Notify(
+            ok and "Wrote HiveLine/settings/_diag_test.json" or ("Test save failed: " .. tostring(err)),
+            4
+        )
+        refreshList()
+    end)
+
+    return section
+end
+
+return ConfigSection]=],
 	["UI/Linoria.lua"] = [=[
 local LINORIA = "https://raw.githubusercontent.com/violin-suzutsuki/LinoriaLib/main/"
 
@@ -2030,6 +2633,11 @@ local UI = {}
 
 function UI.build(ctx)
     local state = ctx.state
+    local ConfigSection = ctx.configSection
+    local ConfigStoreMod = ctx.configStore
+    if not ConfigSection or not ConfigStoreMod then
+        error("[HiveLine] UI.build missing configSection or configStore")
+    end
     local Library = loadstring(httpGet(LINORIA .. "Library.lua"))()
     local ThemeManager = loadstring(httpGet(LINORIA .. "addons/ThemeManager.lua"))()
     local SaveManager = loadstring(httpGet(LINORIA .. "addons/SaveManager.lua"))()
@@ -2052,6 +2660,7 @@ function UI.build(ctx)
         Main = Window:AddTab("Main"),
         ["Mob avoid"] = Window:AddTab("Mob avoid"),
         Rage = Window:AddTab("Rage"),
+        QoL = Window:AddTab("QoL"),
         Teleport = Window:AddTab("Teleport"),
         ["UI Settings"] = Window:AddTab("UI Settings"),
     }
@@ -2085,6 +2694,14 @@ function UI.build(ctx)
     VisualBox:AddToggle("TokenEsp", {
         Text = "Token ESP (name + highlight)",
         Default = state.config.visual.tokenEsp,
+    })
+    VisualBox:AddToggle("MobEsp", {
+        Text = "Mob ESP (monsters + bosses)",
+        Default = state.config.visual.mobEsp == true,
+    })
+    VisualBox:AddToggle("SessionHud", {
+        Text = "Honey / pollen in watermark",
+        Default = state.config.visual.sessionHud ~= false,
     })
 
     local TokenTpBox = Tabs.Main:AddLeftGroupbox("Token teleport farm")
@@ -2130,6 +2747,19 @@ function UI.build(ctx)
         Rounding = 2,
         Suffix = " s",
         Tooltip = "How long you stay snapped on the token before returning.",
+    })
+    TokenTpBox:AddDropdown("TokenPickMode", {
+        Text = "Token pick mode",
+        Values = { "Priority", "Nearest" },
+        Default = state.config.tokenFarm.tokenPick or "Priority",
+    })
+    TokenTpBox:AddSlider("TokenCandidates", {
+        Text = "Priority scan pool",
+        Default = state.config.tokenFarm.tokenCandidates or 16,
+        Min = 1,
+        Max = 80,
+        Rounding = 0,
+        Tooltip = "How many tokens to rank when using Priority (more = smarter, slightly heavier).",
     })
     TokenTpBox:AddSlider("TokenMobRadius", {
         Text = "Mob avoid radius",
@@ -2238,6 +2868,24 @@ function UI.build(ctx)
         Text = "Field",
     })
     TpBox:AddButton({
+        Text = "Teleport to hive",
+        Func = function()
+            local root = state.player:root()
+            if root and state.gameApi:teleportToHive(nil, root) then
+                Library:Notify("Teleported to hive", 3)
+            end
+        end,
+    })
+    TpBox:AddButton({
+        Text = "Teleport to spawn",
+        Func = function()
+            local root = state.player:root()
+            if root and state.gameApi:teleportToSpawn(root) then
+                Library:Notify("Teleported to spawn", 3)
+            end
+        end,
+    })
+    TpBox:AddButton({
         Text = "Teleport to field (ground snap)",
         Func = function()
             local field = Options.FieldSelect.Value
@@ -2250,7 +2898,22 @@ function UI.build(ctx)
         end,
     })
 
-    local MenuGroup = Tabs["UI Settings"]:AddLeftGroupbox("Menu")
+    local QoLBox = Tabs.QoL:AddLeftGroupbox("Character")
+    QoLBox:AddLabel("Client-side only — use on your own risk in public servers.", true)
+    QoLBox:AddToggle("NoClip", {
+        Text = "Noclip",
+        Default = state.config.qol.noclip == true,
+    })
+    QoLBox:AddToggle("InfiniteJump", {
+        Text = "Infinite jump",
+        Default = state.config.qol.infiniteJump == true,
+    })
+
+    local QoLInfo = Tabs.QoL:AddRightGroupbox("Probe notes")
+    QoLInfo:AddLabel("Live scan saw ~590 field tokens + 23 FlowerZones.", true)
+    QoLInfo:AddLabel("Priority favors Sprout/Gift/Star over plain pollen.", true)
+
+    local MenuGroup = Tabs["UI Settings"]:AddRightGroupbox("Menu")
     MenuGroup:AddButton("Unload", unloadScript)
     MenuGroup:AddLabel("Menu bind"):AddKeyPicker("MenuKeybind", {
         Default = "End",
@@ -2329,12 +2992,10 @@ function UI.build(ctx)
     ThemeManager:SetLibrary(Library)
     SaveManager:SetLibrary(Library)
     SaveManager:IgnoreThemeSettings()
-    SaveManager:SetIgnoreIndexes({ "MenuKeybind" })
     ThemeManager:SetFolder("HiveLine")
     SaveManager:SetFolder("HiveLine/bss")
-    SaveManager:BuildConfigSection(Tabs["UI Settings"])
-    ThemeManager:ApplyToTab(Tabs["UI Settings"])
-    SaveManager:LoadAutoloadConfig()
+
+    local configStore = ConfigStoreMod.new("HiveLine/settings")
 
     local function optVal(name, fallback)
         local entry = Options[name]
@@ -2373,9 +3034,41 @@ function UI.build(ctx)
     end
 
     local function syncVisual()
-        local on = toggleVal("TokenEsp", state.config.visual.tokenEsp)
-        state.config.visual.tokenEsp = on
-        state.tokenEsp:setEnabled(on)
+        local vis = state.config.visual
+        vis.tokenEsp = toggleVal("TokenEsp", vis.tokenEsp)
+        vis.mobEsp = toggleVal("MobEsp", vis.mobEsp == true)
+        vis.sessionHud = toggleVal("SessionHud", vis.sessionHud ~= false)
+
+        if state.tokenEsp then
+            if vis.tokenEsp then
+                if not state.tokenEsp._conn then
+                    state.tokenEsp:start()
+                end
+                state.tokenEsp:setEnabled(true)
+            else
+                state.tokenEsp:setEnabled(false)
+            end
+        end
+
+        if state.mobEsp then
+            if vis.mobEsp then
+                if not state.mobEsp._conn then
+                    state.mobEsp:start()
+                end
+                state.mobEsp:setEnabled(true)
+            else
+                state.mobEsp:setEnabled(false)
+            end
+        end
+    end
+
+    local function syncQoL()
+        local q = state.config.qol
+        q.noclip = toggleVal("NoClip", q.noclip == true)
+        q.infiniteJump = toggleVal("InfiniteJump", q.infiniteJump == true)
+        if state.qol and not state.qol._hb then
+            state.qol:start()
+        end
     end
 
     local function syncTokenFarm()
@@ -2387,6 +3080,8 @@ function UI.build(ctx)
         tf.scanRadius = optVal("TokenScanRadius", tf.scanRadius or 50)
         tf.actionInterval = optVal("TokenActionInterval", tf.actionInterval or 0.12)
         tf.collectHold = optVal("TokenCollectHold", tf.collectHold or 0.1)
+        tf.tokenPick = optVal("TokenPickMode", tf.tokenPick or "Priority")
+        tf.tokenCandidates = optVal("TokenCandidates", tf.tokenCandidates or 16)
         tf.mobRadius = optVal("TokenMobRadius", tf.mobRadius or 28)
 
         if tf.enabled then
@@ -2421,9 +3116,25 @@ function UI.build(ctx)
         end
     end
 
+    local function resyncAll()
+        syncMovement()
+        syncVisual()
+        syncTokenFarm()
+        syncMobKite()
+        syncQoL()
+        syncSoftFarm()
+    end
+
+    ConfigSection.build(Tabs["UI Settings"], Library, configStore, resyncAll)
+    ThemeManager:ApplyToTab(Tabs["UI Settings"])
+
     bindOpt("WalkSpeed", syncMovement)
     bindOpt("JumpPower", syncMovement)
     bindToggle("TokenEsp", syncVisual)
+    bindToggle("MobEsp", syncVisual)
+    bindToggle("SessionHud", syncVisual)
+    bindToggle("NoClip", syncQoL)
+    bindToggle("InfiniteJump", syncQoL)
     bindToggle("TokenTpEnabled", syncTokenFarm)
     bindToggle("TokenReturnSpot", syncTokenFarm)
     bindToggle("TokenMobAvoid", syncTokenFarm)
@@ -2431,6 +3142,8 @@ function UI.build(ctx)
     bindOpt("TokenScanRadius", syncTokenFarm)
     bindOpt("TokenActionInterval", syncTokenFarm)
     bindOpt("TokenCollectHold", syncTokenFarm)
+    bindOpt("TokenPickMode", syncTokenFarm)
+    bindOpt("TokenCandidates", syncTokenFarm)
     bindOpt("TokenMobRadius", syncTokenFarm)
 
     bindToggle("MobKiteEnabled", syncMobKite)
@@ -2459,7 +3172,18 @@ function UI.build(ctx)
             )
         end)
         local tag = toggleVal("TokenTpEnabled", false) and "token TP" or "harvest"
-        Library:SetWatermark(("HiveLine | %s | %d fps | %d ms"):format(tag, math.floor(fps), ping))
+        local line = ("HiveLine | %s | %d fps | %d ms"):format(tag, math.floor(fps), ping)
+        if toggleVal("SessionHud", state.config.visual.sessionHud ~= false) then
+            local honey, pollen = state.gameApi:readCoreStats()
+            if honey and pollen then
+                line = line
+                    .. (" | honey %s | pollen %s"):format(
+                        tostring(math.floor(honey)),
+                        tostring(math.floor(pollen))
+                    )
+            end
+        end
+        Library:SetWatermark(line)
     end)
 
     Library:OnUnload(function()
@@ -2473,12 +3197,15 @@ function UI.build(ctx)
     end)
 
     task.defer(function()
-        syncMovement()
-        syncVisual()
         state.toolHooks:start()
-        syncTokenFarm()
-        syncMobKite()
-        syncSoftFarm()
+        resyncAll()
+        task.wait(0.15)
+        local loaded, err = configStore:loadAutoload(resyncAll)
+        if loaded then
+            Library:Notify("Autoloaded HiveLine config", 3)
+        elseif err and err ~= "no autoload" then
+            Library:Notify("Autoload skipped: " .. tostring(err), 4)
+        end
     end)
 
     return {

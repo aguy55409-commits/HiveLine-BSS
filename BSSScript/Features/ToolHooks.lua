@@ -481,13 +481,7 @@ function ToolHooks:tryEquipCollector()
         return
     end
 
-    pcall(function()
-        self.app.services.ReplicatedStorage.Events.ItemPackageEvent:InvokeServer("Equip", {
-            Mute = true,
-            Type = equippedName,
-            Category = "Collector",
-        })
-    end)
+    -- Never InvokeServer equip here — BSS anti-cheat can kick on scripted ItemPackageEvent.
 end
 
 function ToolHooks:clearToolConn(tool)
@@ -599,14 +593,14 @@ function ToolHooks:applyGatherPatch()
 end
 
 function ToolHooks:_toolCollectOnce(lc)
-    local events = self:_getGameEvents()
-    if events and type(events.ClientCall) == "function" then
-        pcall(events.ClientCall, "ToolCollect")
-        return
-    end
     if lc and type(lc.Run) == "function" then
         self:_resetSwingClock(lc)
         pcall(lc.Run)
+        return
+    end
+    local events = self:_getGameEvents()
+    if events and type(events.ClientCall) == "function" then
+        pcall(events.ClientCall, "ToolCollect")
     end
 end
 
@@ -620,7 +614,7 @@ function ToolHooks:autoHarvest()
     self:hookCollectorsGetStat()
 
     local h = self.app.config.harvest or {}
-    local bursts = h.bursts or 4
+    local bursts = math.min(h.bursts or 2, 3)
 
     self:_runAsGame(function()
         if not self._collectionStarted and type(lc.StartCollection) == "function" then
@@ -646,7 +640,7 @@ function ToolHooks:start()
 
     local services = self.app.services
     local h = self.app.config.harvest or {}
-    local interval = math.max(h.interval or 0.03, 0.02)
+    local interval = math.max(h.interval or 0.03, 0.05)
     self._patchAcc = 0
     self._fireAcc = 0
     self._conn = services.RunService.Heartbeat:Connect(function(dt)
