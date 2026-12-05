@@ -97,4 +97,4 @@ state.ui = UI.build({
 })
 
 getgenv().HiveLine = state
-print("[HiveLine] loaded v17 — hide menu keeps game mouse visible")
+print("[HiveLine] loaded v18 — token farm range/delay/hang sliders")

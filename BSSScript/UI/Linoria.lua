@@ -91,17 +91,26 @@ function UI.build(ctx)
         Text = "Scan radius",
         Default = state.config.tokenFarm.scanRadius or 50,
         Min = 15,
-        Max = 2500,
+        Max = 5000,
         Rounding = 0,
         Suffix = " studs",
     })
     TokenTpBox:AddSlider("TokenActionInterval", {
         Text = "Time between runs",
         Default = state.config.tokenFarm.actionInterval or 0.12,
-        Min = 0.08,
+        Min = 0.01,
         Max = 0.5,
         Rounding = 2,
         Suffix = " s",
+    })
+    TokenTpBox:AddSlider("TokenCollectHold", {
+        Text = "Hang on token",
+        Default = state.config.tokenFarm.collectHold or 0.1,
+        Min = 0.01,
+        Max = 3,
+        Rounding = 2,
+        Suffix = " s",
+        Tooltip = "How long you stay snapped on the token before returning.",
     })
     TokenTpBox:AddSlider("TokenMobRadius", {
         Text = "Mob avoid radius",
@@ -358,6 +367,7 @@ function UI.build(ctx)
         tf.antiPositionReset = toggleVal("TokenAntiPositionReset", tf.antiPositionReset == true)
         tf.scanRadius = optVal("TokenScanRadius", tf.scanRadius or 50)
         tf.actionInterval = optVal("TokenActionInterval", tf.actionInterval or 0.12)
+        tf.collectHold = optVal("TokenCollectHold", tf.collectHold or 0.1)
         tf.mobRadius = optVal("TokenMobRadius", tf.mobRadius or 28)
 
         if tf.enabled then
@@ -401,6 +411,7 @@ function UI.build(ctx)
     bindToggle("TokenAntiPositionReset", syncTokenFarm)
     bindOpt("TokenScanRadius", syncTokenFarm)
     bindOpt("TokenActionInterval", syncTokenFarm)
+    bindOpt("TokenCollectHold", syncTokenFarm)
     bindOpt("TokenMobRadius", syncTokenFarm)
 
     bindToggle("MobKiteEnabled", syncMobKite)
