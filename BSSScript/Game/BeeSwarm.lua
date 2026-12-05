@@ -1,0 +1,507 @@
+local FALLBACK_FIELDS = {
+    ["Sunflower Field"] = Vector3.new(-206, 4, 179),
+    ["Dandelion Field"] = Vector3.new(-31, 4, 220),
+    ["Mushroom Field"] = Vector3.new(-94, 4, 116),
+    ["Blue Flower Field"] = Vector3.new(113, 4, 104),
+    ["Clover Field"] = Vector3.new(174, 4, 190),
+    ["Strawberry Field"] = Vector3.new(-179, 4, -10),
+    ["Spider Field"] = Vector3.new(-266, 20, -5),
+    ["Bamboo Field"] = Vector3.new(135, 20, -30),
+    ["Pineapple Patch"] = Vector3.new(261, 50, 199),
+    ["Cactus Field"] = Vector3.new(-194, 68, -107),
+    ["Pumpkin Patch"] = Vector3.new(-189, 50, -194),
+    ["Mountain Top Field"] = Vector3.new(72, 176, -167),
+    ["Rose Field"] = Vector3.new(-328, 20, 124),
+    ["Pepper Patch"] = Vector3.new(-487, 100, 48),
+    ["Coconut Field"] = Vector3.new(-255, 72, 471),
+    ["Stump Field"] = Vector3.new(422, 97, -174),
+    ["Pine Tree Forest"] = Vector3.new(-318, 65, -151),
+    ["Cabbage Patch"] = Vector3.new(-420, 40, 100),
+}
+
+local MOB_ROOTS = { "Monsters", "FieldBosses", "Vicious" }
+
+local BeeSwarm = {}
+BeeSwarm.__index = BeeSwarm
+
+function BeeSwarm.new(services)
+    local self = setmetatable({
+        services = services,
+        _fields = {},
+        _fieldsDirty = true,
+        _skipTokens = {},
+        _skipPositions = {},
+        _collectibles = nil,
+        _tokenNameByTexture = nil,
+    }, BeeSwarm)
+    self:refreshFields()
+    return self
+end
+
+function BeeSwarm:_collectiblesFolder()
+    if self._collectibles and self._collectibles.Parent then
+        return self._collectibles
+    end
+    self._collectibles = self.services.Workspace:FindFirstChild("Collectibles")
+    return self._collectibles
+end
+
+function BeeSwarm:_positionKey(pos)
+    return string.format(
+        "%d,%d,%d",
+        math.floor(pos.X + 0.5),
+        math.floor(pos.Y + 0.5),
+        math.floor(pos.Z + 0.5)
+    )
+end
+
+function BeeSwarm:markTokenSkipped(token)
+    if not token then
+        return
+    end
+    self._skipTokens[token] = true
+    if token.Position then
+        self._skipPositions[self:_positionKey(token.Position)] = true
+    end
+    if token.Parent and not token:FindFirstChild("Collected") then
+        local tag = Instance.new("Folder")
+        tag.Name = "Collected"
+        tag.Parent = token
+    end
+end
+
+function BeeSwarm:tokenPickupSucceeded(token)
+    if not token or not token.Parent then
+        return true
+    end
+    if token:FindFirstChild("Collected") then
+        return true
+    end
+    if not self:isUncollectedToken(token) then
+        return true
+    end
+    return false
+end
+
+-- BSS field tokens: server validates you are on/near the part (no public "give all" remote).
+-- CollectibleEvent is mostly server -> client (Spawn/Collect/Destroy animations).
+function BeeSwarm:pulseTouchTokensInRadius(origin, radius, root, maxCount)
+    if not root or not origin then
+        return 0
+    end
+    maxCount = maxCount or 40
+    local tokens = self:collectTokensNear(origin, radius, maxCount)
+    local touch = firetouchinterest
+    local n = 0
+    for _, token in ipairs(tokens) do
+        if self:isUncollectedToken(token) then
+            if touch then
+                pcall(function()
+                    touch(token, root, 0)
+                    touch(token, root, 1)
+                end)
+            end
+            n += 1
+        end
+    end
+    task.defer(function()
+        for _, token in ipairs(tokens) do
+            if self:tokenPickupSucceeded(token) then
+                self:markTokenSkipped(token)
+            end
+        end
+    end)
+    return n
+end
+
+local TOKEN_SNAP_OFFSET = Vector3.new(0, 0.35, 0)
+
+function BeeSwarm:_tokenSnapCFrame(token)
+    return CFrame.new(token.Position + TOKEN_SNAP_OFFSET)
+end
+
+function BeeSwarm:_runHoverCollect(root, token, duration, onPulse, positionGuard)
+    if not root.Parent or not token.Parent then
+        return
+    end
+
+    local hum = root.Parent:FindFirstChildOfClass("Humanoid")
+    local wasPlatform = hum and hum.PlatformStand
+    if hum then
+        hum.PlatformStand = true
+    end
+
+    local rs = self.services.RunService
+    local endsAt = os.clock() + duration
+    local conn = rs.Heartbeat:Connect(function()
+        if not root.Parent or not token.Parent then
+            return
+        end
+        local snap = self:_tokenSnapCFrame(token)
+        root.CFrame = snap
+        root.AssemblyLinearVelocity = Vector3.zero
+        root.AssemblyAngularVelocity = Vector3.zero
+        if positionGuard then
+            positionGuard:setTarget(snap)
+        end
+        if hum and hum.Parent then
+            hum.PlatformStand = true
+        end
+    end)
+
+    if onPulse then
+        onPulse()
+    end
+
+    while os.clock() < endsAt do
+        if not root.Parent or not token.Parent then
+            break
+        end
+        task.wait()
+    end
+
+    conn:Disconnect()
+
+    if hum and hum.Parent then
+        hum.PlatformStand = wasPlatform == true
+    end
+    if root.Parent then
+        root.AssemblyLinearVelocity = Vector3.zero
+        root.AssemblyAngularVelocity = Vector3.zero
+    end
+end
+
+function BeeSwarm:claimToken(token, root, holdSeconds, positionGuard)
+    if not token or not root or not self:isUncollectedToken(token) then
+        return false
+    end
+
+    holdSeconds = holdSeconds or 0.1
+    local touch = firetouchinterest
+
+    local function pulseTouch()
+        if touch and token.Parent then
+            pcall(function()
+                touch(token, root, 0)
+                touch(token, root, 1)
+            end)
+        end
+    end
+
+    self:_runHoverCollect(root, token, holdSeconds, pulseTouch, positionGuard)
+
+    if self:tokenPickupSucceeded(token) then
+        self:markTokenSkipped(token)
+        return true
+    end
+
+    self:_runHoverCollect(root, token, 0.06, pulseTouch, positionGuard)
+
+    local ok = self:tokenPickupSucceeded(token)
+    if ok then
+        self:markTokenSkipped(token)
+    end
+    return ok
+end
+
+function BeeSwarm:tokenTextureId(token)
+    local front = token and token:FindFirstChild("FrontDecal")
+    if not front or not front:IsA("Decal") then
+        return nil
+    end
+    local id = tostring(front.Texture):match("%d+")
+    return id
+end
+
+function BeeSwarm:buildTokenNameCache()
+    if self._tokenNameByTexture then
+        return
+    end
+    local map = {}
+    local rs = self.services.ReplicatedStorage
+
+    local bucket = rs:FindFirstChild("Collectibles")
+    if bucket then
+        for _, child in ipairs(bucket:GetChildren()) do
+            if child:IsA("ModuleScript") then
+                local icon = child:FindFirstChild("Icon")
+                if icon and icon:IsA("Decal") then
+                    local id = tostring(icon.Texture):match("%d+")
+                    if id then
+                        map[id] = child.Name
+                    end
+                end
+                local iconPlus = child:FindFirstChild("IconPlus")
+                if iconPlus and iconPlus:IsA("Decal") then
+                    local id = tostring(iconPlus.Texture):match("%d+")
+                    if id then
+                        map[id] = child.Name .. "+"
+                    end
+                end
+            end
+        end
+    end
+
+    local buffs = rs:FindFirstChild("Buffs")
+    if buffs then
+        for _, child in ipairs(buffs:GetChildren()) do
+            if child:IsA("Decal") and child.Name:find("Icon") then
+                local id = tostring(child.Texture):match("%d+")
+                local name = child.Name:gsub(" Icon", "")
+                if id then
+                    map[id] = name
+                end
+            end
+        end
+    end
+
+    self._tokenNameByTexture = map
+end
+
+function BeeSwarm:tokenDisplayName(token)
+    self:buildTokenNameCache()
+    local id = self:tokenTextureId(token)
+    if id and self._tokenNameByTexture[id] then
+        return self._tokenNameByTexture[id]
+    end
+    if id then
+        return "Token " .. id
+    end
+    return "Token"
+end
+
+function BeeSwarm:markFieldsDirty()
+    self._fieldsDirty = true
+end
+
+function BeeSwarm:_zoneCenter(zone)
+    if zone:IsA("BasePart") then
+        return zone.CFrame.Position
+    end
+    if zone:IsA("Model") then
+        if zone.PrimaryPart then
+            return zone.PrimaryPart.Position
+        end
+        local cf = zone:GetBoundingBox()
+        return cf.Position
+    end
+    local part = zone:FindFirstChildWhichIsA("BasePart", true)
+    return part and part.Position or nil
+end
+
+function BeeSwarm:refreshFields()
+    self._fields = {}
+    for name, pos in pairs(FALLBACK_FIELDS) do
+        self._fields[name] = pos
+    end
+
+    local zones = self.services.Workspace:FindFirstChild("FlowerZones")
+    if zones then
+        for _, zone in ipairs(zones:GetChildren()) do
+            local center = self:_zoneCenter(zone)
+            if center then
+                self._fields[zone.Name] = center
+            end
+        end
+    end
+
+    local map = self.services.Workspace:FindFirstChild("Map")
+    if map then
+        local fz = map:FindFirstChild("FlowerZones")
+        if fz then
+            for _, zone in ipairs(fz:GetChildren()) do
+                local center = self:_zoneCenter(zone)
+                if center then
+                    self._fields[zone.Name] = center
+                end
+            end
+        end
+    end
+
+    self._fieldsDirty = false
+end
+
+function BeeSwarm:fieldNames()
+    if self._fieldsDirty then
+        self:refreshFields()
+    end
+    local names = {}
+    for name in pairs(self._fields) do
+        table.insert(names, name)
+    end
+    table.sort(names)
+    return names
+end
+
+function BeeSwarm:fieldPosition(fieldName)
+    if self._fieldsDirty then
+        self:refreshFields()
+    end
+    return self._fields[fieldName]
+end
+
+function BeeSwarm:raycastStandCFrame(target, lift)
+    lift = lift or 4
+    local character = self.services.Players.LocalPlayer.Character
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Blacklist
+    if character then
+        params.FilterDescendantsInstances = { character }
+    end
+    local origin = target + Vector3.new(0, 250, 0)
+    local result = self.services.Workspace:Raycast(origin, Vector3.new(0, -500, 0), params)
+    if result then
+        return CFrame.new(result.Position + Vector3.new(0, lift, 0))
+    end
+    return CFrame.new(target + Vector3.new(0, lift, 0))
+end
+
+function BeeSwarm:teleportToField(fieldName, root)
+    local pos = self:fieldPosition(fieldName)
+    if not pos or not root then
+        return false
+    end
+    root.CFrame = self:raycastStandCFrame(pos, 4)
+    return true
+end
+
+-- Macro-style collectible check: flat token in Workspace.Collectibles (YVector.Y == 1),
+-- visible part "C" with FrontDecal, no Collected tag.
+function BeeSwarm:isUncollectedToken(token)
+    if not token or not token.Parent then
+        return false
+    end
+    if self._skipTokens[token] then
+        return false
+    end
+    if token.Position then
+        if self._skipPositions[self:_positionKey(token.Position)] then
+            return false
+        end
+    end
+    if token.Parent ~= self:_collectiblesFolder() then
+        return false
+    end
+    if token.Name ~= "C" or not token:IsA("BasePart") then
+        return false
+    end
+    if token.Transparency > 0.05 then
+        return false
+    end
+    if token:FindFirstChild("Collected") then
+        return false
+    end
+    if token.CFrame.YVector.Y ~= 1 then
+        return false
+    end
+    local front = token:FindFirstChild("FrontDecal")
+    if not front or not front:IsA("Decal") or front.Transparency >= 1 then
+        return false
+    end
+    return true
+end
+
+function BeeSwarm:iterTokens()
+    local collectibles = self.services.Workspace:FindFirstChild("Collectibles")
+    if not collectibles then
+        return function() end
+    end
+    local list = collectibles:GetChildren()
+    local i = 0
+    return function()
+        while true do
+            i += 1
+            local child = list[i]
+            if child == nil then
+                return nil
+            end
+            if self:isUncollectedToken(child) then
+                return child
+            end
+        end
+    end
+end
+
+function BeeSwarm:collectTokensNear(origin, radius, maxCount)
+    local found = {}
+    local collectibles = self.services.Workspace:FindFirstChild("Collectibles")
+    if not collectibles then
+        return found
+    end
+
+    for _, part in ipairs(collectibles:GetChildren()) do
+        if self:isUncollectedToken(part) then
+            local dist = (part.Position - origin).Magnitude
+            if dist <= radius then
+                table.insert(found, { part = part, dist = dist })
+            end
+        end
+    end
+
+    table.sort(found, function(a, b)
+        return a.dist < b.dist
+    end)
+
+    local out = {}
+    local limit = maxCount or #found
+    for idx = 1, math.min(limit, #found) do
+        out[idx] = found[idx].part
+    end
+    return out
+end
+
+local THREAT_NAMES = {
+    "snail", "ladybug", "rhino", "spider", "scorpion", "mantis", "werewolf",
+    "vicious", "mondo", "crab", "ant", "ufo", "stump", "king", "rogue",
+}
+
+local function looksThreatening(model, localPlayer)
+    if not model:IsA("Model") then
+        return false
+    end
+    if model == localPlayer.Character then
+        return false
+    end
+    local hum = model:FindFirstChildOfClass("Humanoid")
+    if not hum or hum.Health <= 0 then
+        return false
+    end
+    local name = string.lower(model.Name)
+    for _, key in ipairs(THREAT_NAMES) do
+        if string.find(name, key, 1, true) then
+            return true
+        end
+    end
+    if model.Parent and string.lower(model.Parent.Name) == "monsters" then
+        return true
+    end
+    return false
+end
+
+function BeeSwarm:nearestThreat(origin, radius, localPlayer)
+    local nearest, nearestDist = nil, radius
+    local function scan(container)
+        if not container then
+            return
+        end
+        for _, child in ipairs(container:GetChildren()) do
+            if looksThreatening(child, localPlayer) then
+                local root = child.PrimaryPart or child:FindFirstChild("HumanoidRootPart") or child:FindFirstChildWhichIsA("BasePart")
+                if root then
+                    local d = (root.Position - origin).Magnitude
+                    if d < nearestDist then
+                        nearestDist = d
+                        nearest = root
+                    end
+                end
+            end
+        end
+    end
+
+    for _, rootName in ipairs(MOB_ROOTS) do
+        scan(self.services.Workspace:FindFirstChild(rootName))
+    end
+    return nearest, nearestDist
+end
+
+return BeeSwarm

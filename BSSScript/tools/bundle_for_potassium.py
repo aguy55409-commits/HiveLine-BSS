@@ -1,0 +1,83 @@
+"""Emit args JSON for potassium_call.py execute_script (deploy + load HiveLine)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+ROOT_NAME = "HiveLine"
+BSS = Path(__file__).resolve().parents[1]
+REL_FILES = [
+    "init.lua",
+    "Core/Services.lua",
+    "Core/Player.lua",
+    "Config/Default.lua",
+    "Game/BeeSwarm.lua",
+    "Features/Movement.lua",
+    "Features/Collector.lua",
+    "Features/RageFarm.lua",
+    "Features/PositionGuard.lua",
+    "Features/MobKite.lua",
+    "Features/TokenEsp.lua",
+    "Features/ToolHooks.lua",
+    "UI/Linoria.lua",
+]
+
+
+def lua_quote(s: str) -> str:
+    return s.replace("\\", "\\\\").replace("]", "\\]")
+
+
+def main() -> None:
+    entries: list[tuple[str, str]] = []
+    for rel in REL_FILES:
+        path = BSS / rel.replace("/", "\\") if "\\" not in rel else BSS / rel
+        path = BSS / rel
+        entries.append((rel.replace("\\", "/"), path.read_text(encoding="utf-8")))
+
+    lines = [
+        "-- HiveLine deploy + load (generated)",
+        f'local ROOT = "{ROOT_NAME}"',
+        "local files = {",
+    ]
+    for rel, content in entries:
+        lines.append(f"\t[{json.dumps(rel)}] = [=[\n{content}]=],")
+    lines.append("}")
+    lines.extend(
+        [
+            "local function ensure(p)",
+            "\tif not isfolder(p) then makefolder(p) end",
+            "end",
+            "ensure(ROOT)",
+            'ensure(ROOT .. "/Core")',
+            'ensure(ROOT .. "/Config")',
+            'ensure(ROOT .. "/Game")',
+            'ensure(ROOT .. "/Features")',
+            'ensure(ROOT .. "/UI")',
+            "for rel, src in pairs(files) do",
+            "\twritefile(ROOT .. '/' .. rel, src)",
+            "end",
+            "getgenv().BSS_ROOT = ROOT",
+            'local initPath = ROOT .. "/init.lua"',
+            "local chunk = loadstring(readfile(initPath), initPath)",
+            'if not chunk then error("[HiveLine] compile failed") end',
+            "chunk()",
+            'print("[HiveLine] deployed and loaded from", ROOT)',
+        ]
+    )
+    source = "\n".join(lines)
+
+    tools = Path(__file__).parent
+    out = tools / "args_deploy_hiveline.json"
+    out.write_text(
+        json.dumps({"source": source, "pid": "32552"}, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    loader = BSS / "loader.lua"
+    loader.write_text(source, encoding="utf-8")
+    print("wrote", out, "bytes", len(source))
+    print("wrote", loader, "bytes", len(source))
+
+
+if __name__ == "__main__":
+    main()
