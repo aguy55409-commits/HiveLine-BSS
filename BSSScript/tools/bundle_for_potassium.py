@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 ROOT_NAME = "HiveLine"
+HIVELINE_VERSION = "v26"
 BSS = Path(__file__).resolve().parents[1]
 REL_FILES = [
     "init.lua",
@@ -53,6 +54,8 @@ def main() -> None:
 
     lines = [
         "-- HiveLine deploy + load (generated)",
+        f'getgenv().HIVELINE_VERSION = "{HIVELINE_VERSION}"',
+        f'print("[HiveLine] deploying {HIVELINE_VERSION} bundle to {ROOT_NAME}/")',
         f'local ROOT = "{ROOT_NAME}"',
         "local files = {",
     ]
@@ -73,12 +76,13 @@ def main() -> None:
             "for rel, src in pairs(files) do",
             "\twritefile(ROOT .. '/' .. rel, src)",
             "end",
+            f'writefile(ROOT .. "/VERSION.txt", "{HIVELINE_VERSION}")',
             "getgenv().BSS_ROOT = ROOT",
             'local initPath = ROOT .. "/init.lua"',
             "local chunk = loadstring(readfile(initPath), initPath)",
             'if not chunk then error("[HiveLine] compile failed") end',
             "chunk()",
-            'print("[HiveLine] deployed and loaded from", ROOT)',
+            f'print("[HiveLine] {HIVELINE_VERSION} deployed and loaded from", ROOT)',
         ]
     )
     source = "\n".join(lines)

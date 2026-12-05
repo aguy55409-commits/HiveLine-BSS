@@ -1,3 +1,6 @@
+local HIVELINE_VERSION = "v26"
+getgenv().HIVELINE_VERSION = HIVELINE_VERSION
+
 local ROOT = (getgenv and getgenv().BSS_ROOT) or "BSSScript"
 local PLACE_ID = 1537690962
 
@@ -192,4 +195,12 @@ end
 getgenv().HiveLine = state
 state.promoCodes:maybeAutoRedeem()
 
-print("[HiveLine] loaded v25 — hive HUD, smart farm, codes, convert")
+print("[HiveLine] loaded " .. HIVELINE_VERSION .. " — hive HUD, smart farm, codes, convert")
+
+pcall(function()
+    game:GetService("StarterGui"):SetCore("SendNotification", {
+        Title = "HiveLine " .. HIVELINE_VERSION,
+        Text = "Hive tab + in-game hive card. If tabs are missing, run entry.lua loadstring.",
+        Duration = 8,
+    })
+end)

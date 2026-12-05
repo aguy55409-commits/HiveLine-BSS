@@ -1,7 +1,12 @@
 -- HiveLine deploy + load (generated)
+getgenv().HIVELINE_VERSION = "v26"
+print("[HiveLine] deploying v26 bundle to HiveLine/")
 local ROOT = "HiveLine"
 local files = {
 	["init.lua"] = [=[
+local HIVELINE_VERSION = "v26"
+getgenv().HIVELINE_VERSION = HIVELINE_VERSION
+
 local ROOT = (getgenv and getgenv().BSS_ROOT) or "BSSScript"
 local PLACE_ID = 1537690962
 
@@ -196,7 +201,15 @@ end
 getgenv().HiveLine = state
 state.promoCodes:maybeAutoRedeem()
 
-print("[HiveLine] loaded v25 — hive HUD, smart farm, codes, convert")]=],
+print("[HiveLine] loaded " .. HIVELINE_VERSION .. " — hive HUD, smart farm, codes, convert")
+
+pcall(function()
+    game:GetService("StarterGui"):SetCore("SendNotification", {
+        Title = "HiveLine " .. HIVELINE_VERSION,
+        Text = "Hive tab + in-game hive card. If tabs are missing, run entry.lua loadstring.",
+        Duration = 8,
+    })
+end)]=],
 	["Core/Services.lua"] = [=[
 local cloneref = cloneref or clonereference or function(x)
     return x
@@ -4703,8 +4716,9 @@ function UI.build(ctx)
         end)
     end
 
+    local versionTag = (getgenv().HIVELINE_VERSION or "dev")
     local Window = Library:CreateWindow({
-        Title = "HiveLine · Bee Swarm",
+        Title = "HiveLine · " .. tostring(versionTag) .. " · Bee Swarm",
         Center = true,
         AutoShow = true,
         TabPadding = 8,
@@ -5876,6 +5890,12 @@ function UI.build(ctx)
         elseif err and err ~= "no autoload" then
             Library:Notify("Autoload skipped: " .. tostring(err), 4)
         end
+        Library:Notify(
+            "HiveLine "
+                .. tostring(getgenv().HIVELINE_VERSION or "?")
+                .. " — look for Hive + Zone farm tabs",
+            6
+        )
     end)
 
     return {
@@ -5898,9 +5918,10 @@ ensure(ROOT .. "/UI")
 for rel, src in pairs(files) do
 	writefile(ROOT .. '/' .. rel, src)
 end
+writefile(ROOT .. "/VERSION.txt", "v26")
 getgenv().BSS_ROOT = ROOT
 local initPath = ROOT .. "/init.lua"
 local chunk = loadstring(readfile(initPath), initPath)
 if not chunk then error("[HiveLine] compile failed") end
 chunk()
-print("[HiveLine] deployed and loaded from", ROOT)
+print("[HiveLine] v26 deployed and loaded from", ROOT)

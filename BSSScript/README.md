@@ -23,18 +23,29 @@ BSSScript/
 
 ## Run elsewhere
 
-**Loadstring** (writes `HiveLine/` in the executor workspace, then starts the script):
+**Loadstring (recommended)** — small `entry.lua` re-downloads the full bundle so you do not get stuck on a cached `loader.lua`:
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/aguy55409-commits/HiveLine-BSS/main/BSSScript/loader.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/aguy55409-commits/HiveLine-BSS/main/BSSScript/entry.lua"))()
 ```
 
-**Local files** (Potassium / readfile workspace):
+After inject you should see **`[HiveLine] loaded v26`** in the console, a Roblox notification, and menu title **`HiveLine · v26 · Bee Swarm`** with **Hive** and **Zone farm** tabs.
+
+Direct bundle URL (only if entry fails):
 
 ```lua
-getgenv().BSS_ROOT = "HiveLine" -- or path to BSSScript
+loadstring(game:HttpGet("https://raw.githubusercontent.com/aguy55409-commits/HiveLine-BSS/main/BSSScript/loader.lua?v=v26"))()
+```
+
+**Local files** — never run `init.lua` alone after an update; it uses whatever is already on disk.
+
+```lua
+-- After running entry.lua once, or Potassium deploy:
+getgenv().BSS_ROOT = "HiveLine"
 loadstring(readfile("HiveLine/init.lua"))()
 ```
+
+Redeploy workspace from repo: `python BSSScript/tools/bundle_for_potassium.py` then execute `tools/args_deploy_hiveline.json` in Potassium (writes all modules + `HiveLine/VERSION.txt`).
 
 ## UI
 

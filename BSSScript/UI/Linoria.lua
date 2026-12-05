@@ -26,8 +26,9 @@ function UI.build(ctx)
         end)
     end
 
+    local versionTag = (getgenv().HIVELINE_VERSION or "dev")
     local Window = Library:CreateWindow({
-        Title = "HiveLine · Bee Swarm",
+        Title = "HiveLine · " .. tostring(versionTag) .. " · Bee Swarm",
         Center = true,
         AutoShow = true,
         TabPadding = 8,
@@ -1199,6 +1200,12 @@ function UI.build(ctx)
         elseif err and err ~= "no autoload" then
             Library:Notify("Autoload skipped: " .. tostring(err), 4)
         end
+        Library:Notify(
+            "HiveLine "
+                .. tostring(getgenv().HIVELINE_VERSION or "?")
+                .. " — look for Hive + Zone farm tabs",
+            6
+        )
     end)
 
     return {
