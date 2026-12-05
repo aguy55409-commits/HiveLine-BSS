@@ -115,6 +115,9 @@ function RageFarm:start()
                         break
                     end
 
+                    root.CFrame = gameApi:_tokenSnapCFrame(target)
+                    root.AssemblyLinearVelocity = Vector3.zero
+
                     local ok = gameApi:claimToken(target, root, hold, guard, cfg)
                     if stats then
                         stats:recordCollect(ok)
@@ -126,7 +129,7 @@ function RageFarm:start()
                     else
                         gameApi:markTokenFailed(target, cfg.failCooldown or 8)
                         failures += 1
-                        if failures >= 2 then
+                        if failures >= 3 then
                             break
                         end
                     end

@@ -1,4 +1,7 @@
-local HIVELINE_VERSION = "v31"
+local HIVELINE_VERSION = (getgenv().HIVELINE_VERSION or "v32")
+if type(HIVELINE_VERSION) == "string" then
+    HIVELINE_VERSION = HIVELINE_VERSION:gsub("%s+", "")
+end
 getgenv().HIVELINE_VERSION = HIVELINE_VERSION
 
 local ROOT = (getgenv and getgenv().BSS_ROOT) or "BSSScript"

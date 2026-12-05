@@ -130,6 +130,20 @@ function BeeSwarm:_tokenSnapCFrame(token)
     return CFrame.new(token.Position + TOKEN_SNAP_OFFSET)
 end
 
+function BeeSwarm:_triggerHarvestPulse()
+    local hive = getgenv().HiveLine
+    if not hive or not hive.toolHooks then
+        return
+    end
+    pcall(function()
+        hive.toolHooks:tryEquipCollector()
+        local lc = hive.toolHooks:_getLocalCollect()
+        if lc then
+            hive.toolHooks:_toolCollectOnce(lc)
+        end
+    end)
+end
+
 function BeeSwarm:_runHoverCollect(root, token, duration, onPulse, positionGuard, opts)
     opts = opts or {}
     if not root.Parent or not token.Parent then
@@ -165,11 +179,13 @@ function BeeSwarm:_runHoverCollect(root, token, duration, onPulse, positionGuard
         if onPulse and os.clock() >= nextPulse then
             nextPulse = os.clock() + pulseEvery
             onPulse()
+            self:_triggerHarvestPulse()
         end
     end)
 
     if onPulse then
         onPulse()
+        self:_triggerHarvestPulse()
         nextPulse = os.clock() + pulseEvery
     end
 
@@ -203,52 +219,77 @@ function BeeSwarm:claimToken(token, root, holdSeconds, positionGuard, farmCfg)
     local pulseEvery = farmCfg.touchPulseRate or 0.035
     local verifyDelay = farmCfg.verifyDelay or 0.06
 
+    local function touchPair(a, b)
+        if not touch or not a or not b or not a.Parent or not b.Parent then
+            return
+        end
+        pcall(function()
+            touch(a, b, 0)
+            touch(a, b, 1)
+        end)
+    end
+
     local function pulseTouch()
         if not token.Parent or not root.Parent then
             return
         end
-        if touch then
-            pcall(function()
-                touch(token, root, 0)
-                touch(token, root, 1)
-            end)
-        end
+        touchPair(token, root)
         local char = root.Parent
         if char then
-            local extra = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
-            if extra and touch then
-                pcall(function()
-                    touch(token, extra, 0)
-                    touch(token, extra, 1)
-                end)
+            for _, partName in ipairs({ "UpperTorso", "Torso", "LowerTorso", "Head" }) do
+                local p = char:FindFirstChild(partName)
+                if p then
+                    touchPair(token, p)
+                end
             end
         end
     end
 
     local offsets = {
         TOKEN_SNAP_OFFSET,
-        Vector3.new(0.15, 0.35, 0),
-        Vector3.new(-0.15, 0.35, 0),
-        Vector3.new(0, 0.55, 0),
+        Vector3.new(0, 0.45, 0),
+        Vector3.new(0.12, 0.35, 0.12),
+        Vector3.new(-0.12, 0.35, -0.12),
     }
 
-    for attempt = 1, retries + 1 do
+    root.CFrame = self:_tokenSnapCFrame(token)
+    root.AssemblyLinearVelocity = Vector3.zero
+    root.AssemblyAngularVelocity = Vector3.zero
+
+    for attempt = 1, retries + 2 do
         if not self:isUncollectedToken(token) then
             return self:tokenPickupSucceeded(token)
         end
 
-        local hold = holdSeconds + (attempt - 1) * 0.08
+        local hold = holdSeconds + (attempt - 1) * 0.05
+        if attempt == 1 then
+            hold = math.max(hold, 0.08)
+        end
         local offset = offsets[((attempt - 1) % #offsets) + 1]
         self:_runHoverCollect(root, token, hold, pulseTouch, positionGuard, {
-            pulseEvery = pulseEvery,
+            pulseEvery = math.max(pulseEvery, 0.03),
             snapOffset = offset,
         })
 
         task.wait(verifyDelay)
+        pulseTouch()
+        self:_triggerHarvestPulse()
 
         if self:tokenPickupSucceeded(token) then
             self:markTokenSkipped(token)
             return true
+        end
+
+        if attempt <= retries then
+            self:_runHoverCollect(root, token, 0.07, pulseTouch, positionGuard, {
+                pulseEvery = 0.025,
+                snapOffset = TOKEN_SNAP_OFFSET,
+            })
+            task.wait(verifyDelay)
+            if self:tokenPickupSucceeded(token) then
+                self:markTokenSkipped(token)
+                return true
+            end
         end
     end
 
@@ -649,6 +690,7 @@ end
 function BeeSwarm:pickTokenNear(origin, radius, mode, maxCandidates, farmCfg)
     farmCfg = farmCfg or {}
     maxCandidates = maxCandidates or 12
+    self:refreshTokenCache(true)
     local pool = self:queryTokens(origin, radius, farmCfg, math.max(maxCandidates * 3, 40))
     if #pool == 0 then
         return nil

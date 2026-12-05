@@ -26,10 +26,10 @@ BSSScript/
 **Loadstring (recommended)** — small `entry.lua` re-downloads the full bundle so you do not get stuck on a cached `loader.lua`:
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/aguy55409-commits/HiveLine-BSS/main/BSSScript/entry.lua?v=v31"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/aguy55409-commits/HiveLine-BSS/main/BSSScript/entry.lua?nocache=" .. tostring(os.time())))()
 ```
 
-After inject you should see **`[HiveLine] loaded v31`** in the console and menu title **`HiveLine · v31 · Bee Swarm`** (watermark also shows `HiveLine v31 | …`).
+`entry.lua` resolves the **latest GitHub commit** every run (cache-busted), writes fresh files to `HiveLine/`, then loads. Console shows **`[HiveLine] auto-update → v32 @(commit)`**.
 
 Direct bundle URL (only if entry fails):
 

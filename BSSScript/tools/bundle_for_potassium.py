@@ -8,7 +8,7 @@ import subprocess
 from pathlib import Path
 
 ROOT_NAME = "HiveLine"
-HIVELINE_VERSION = "v31"
+HIVELINE_VERSION = "v32"
 BSS = Path(__file__).resolve().parents[1]
 REL_FILES = [
     "init.lua",
@@ -48,17 +48,7 @@ def lua_quote(s: str) -> str:
 
 
 def sync_entry_version() -> None:
-    entry = BSS / "entry.lua"
-    if not entry.is_file():
-        return
-    text = entry.read_text(encoding="utf-8")
-    text = re.sub(
-        r'local HIVELINE_VERSION = "v\d+"',
-        f'local HIVELINE_VERSION = "{HIVELINE_VERSION}"',
-        text,
-        count=1,
-    )
-    entry.write_text(text, encoding="utf-8")
+    pass
 
 
 def main() -> None:
@@ -112,6 +102,7 @@ def main() -> None:
     )
     loader = BSS / "loader.lua"
     loader.write_text(source, encoding="utf-8")
+    (BSS / "VERSION.txt").write_text(HIVELINE_VERSION + "\n", encoding="utf-8")
     print("wrote", out, "bytes", len(source))
     print("wrote", loader, "bytes", len(source))
 
