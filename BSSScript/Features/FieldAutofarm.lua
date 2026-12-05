@@ -5,6 +5,7 @@ function FieldAutofarm.new(app)
     return setmetatable({
         app = app,
         _startedField = nil,
+        _ownsZone = false,
     }, FieldAutofarm)
 end
 
@@ -31,6 +32,7 @@ function FieldAutofarm:apply(cfg)
     local zf = self.app.config.zoneFarm
     zf.field = fieldName
     zf.enabled = true
+    self._ownsZone = true
     if cfg.pattern and cfg.pattern ~= "" then
         zf.pattern = cfg.pattern
     end
@@ -65,6 +67,14 @@ end
 
 function FieldAutofarm:stop()
     self._startedField = nil
+    if not self._ownsZone then
+        return
+    end
+    self._ownsZone = false
+    self.app.config.zoneFarm.enabled = false
+    if self.app.zoneFarm then
+        self.app.zoneFarm:stop()
+    end
 end
 
 return FieldAutofarm

@@ -1038,6 +1038,14 @@ function UI.build(ctx)
             if state.fieldAutofarm then
                 state.fieldAutofarm:stop()
             end
+            if Toggles.ZoneFarmEnabled then
+                Toggles.ZoneFarmEnabled:SetValue(false)
+            else
+                state.config.zoneFarm.enabled = false
+                if state.zoneFarm then
+                    state.zoneFarm:stop()
+                end
+            end
         end
     end
 

@@ -1,10 +1,10 @@
 -- HiveLine deploy + load (generated)
-getgenv().HIVELINE_VERSION = "v29"
-print("[HiveLine] deploying v29 bundle to HiveLine/")
+getgenv().HIVELINE_VERSION = "v30"
+print("[HiveLine] deploying v30 bundle to HiveLine/")
 local ROOT = "HiveLine"
 local files = {
 	["init.lua"] = [=[
-local HIVELINE_VERSION = "v29"
+local HIVELINE_VERSION = "v30"
 getgenv().HIVELINE_VERSION = HIVELINE_VERSION
 
 local ROOT = (getgenv and getgenv().BSS_ROOT) or "BSSScript"
@@ -3729,6 +3729,7 @@ function FieldAutofarm.new(app)
     return setmetatable({
         app = app,
         _startedField = nil,
+        _ownsZone = false,
     }, FieldAutofarm)
 end
 
@@ -3755,6 +3756,7 @@ function FieldAutofarm:apply(cfg)
     local zf = self.app.config.zoneFarm
     zf.field = fieldName
     zf.enabled = true
+    self._ownsZone = true
     if cfg.pattern and cfg.pattern ~= "" then
         zf.pattern = cfg.pattern
     end
@@ -3789,6 +3791,14 @@ end
 
 function FieldAutofarm:stop()
     self._startedField = nil
+    if not self._ownsZone then
+        return
+    end
+    self._ownsZone = false
+    self.app.config.zoneFarm.enabled = false
+    if self.app.zoneFarm then
+        self.app.zoneFarm:stop()
+    end
 end
 
 return FieldAutofarm]=],
@@ -5728,6 +5738,14 @@ function UI.build(ctx)
             if state.fieldAutofarm then
                 state.fieldAutofarm:stop()
             end
+            if Toggles.ZoneFarmEnabled then
+                Toggles.ZoneFarmEnabled:SetValue(false)
+            else
+                state.config.zoneFarm.enabled = false
+                if state.zoneFarm then
+                    state.zoneFarm:stop()
+                end
+            end
         end
     end
 
@@ -5919,10 +5937,10 @@ ensure(ROOT .. "/UI")
 for rel, src in pairs(files) do
 	writefile(ROOT .. '/' .. rel, src)
 end
-writefile(ROOT .. "/VERSION.txt", "v29")
+writefile(ROOT .. "/VERSION.txt", "v30")
 getgenv().BSS_ROOT = ROOT
 local initPath = ROOT .. "/init.lua"
 local chunk = loadstring(readfile(initPath), initPath)
 if not chunk then error("[HiveLine] compile failed") end
 chunk()
-print("[HiveLine] v29 deployed and loaded from", ROOT)
+print("[HiveLine] v30 deployed and loaded from", ROOT)
