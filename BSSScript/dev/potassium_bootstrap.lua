@@ -5,7 +5,7 @@
 local root = "HiveLine"
 getgenv().BSS_ROOT = root
 
-local EXPECTED = "v30"
+local EXPECTED = "v31"
 local versionPath = root .. "/VERSION.txt"
 local onDisk = readfile(versionPath)
 if onDisk ~= EXPECTED then

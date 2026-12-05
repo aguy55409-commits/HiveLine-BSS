@@ -1,37 +1,31 @@
 --[[
-  HiveLine loadstring entry (small file — use this instead of loader.lua so HttpGet cache cannot stick on an old bundle).
-
-  loadstring(game:HttpGet("https://raw.githubusercontent.com/aguy55409-commits/HiveLine-BSS/main/BSSScript/entry.lua"))()
+  loadstring(game:HttpGet("https://raw.githubusercontent.com/aguy55409-commits/HiveLine-BSS/main/BSSScript/entry.lua?v=v31"))()
 ]]
 
-local HIVELINE_VERSION = "v30"
-local LOADER_BRANCH = "main"
+local HIVELINE_VERSION = "v31"
 
 local url = string.format(
-    "https://raw.githubusercontent.com/aguy55409-commits/HiveLine-BSS/%s/BSSScript/loader.lua?v=%s",
-    LOADER_BRANCH,
+    "https://raw.githubusercontent.com/aguy55409-commits/HiveLine-BSS/main/BSSScript/loader.lua?build=%s",
     HIVELINE_VERSION
 )
 
-print("[HiveLine] downloading bundle", HIVELINE_VERSION, "from GitHub…")
+print("[HiveLine] fetching", HIVELINE_VERSION, "…")
 
 local ok, body = pcall(function()
     return game:HttpGet(url)
 end)
 if not ok or type(body) ~= "string" or #body < 80000 then
+    error("[HiveLine] loader download failed (" .. tostring(body and #body or 0) .. " bytes)")
+end
+
+if not string.find(body, HIVELINE_VERSION, 1, true) then
     error(
-        "[HiveLine] loader download failed or too small ("
-            .. tostring(body and #body or 0)
-            .. " bytes). Check executor HttpGet / internet."
+        "[HiveLine] Cached old loader — use entry.lua with ?v="
+            .. HIVELINE_VERSION
+            .. " on the HttpGet URL, or run full deploy."
     )
 end
 
-if not string.find(body, HIVELINE_VERSION, 1, true) and not string.find(body, "HIVELINE_VERSION", 1, true) then
-    warn("[HiveLine] Bundle may be outdated — expected markers for", HIVELINE_VERSION)
-end
+getgenv().HIVELINE_VERSION = HIVELINE_VERSION
 
-local chunk = loadstring(body, "HiveLine-loader")
-if not chunk then
-    error("[HiveLine] failed to compile downloaded loader")
-end
-chunk()
+loadstring(body, "HiveLine-" .. HIVELINE_VERSION)()

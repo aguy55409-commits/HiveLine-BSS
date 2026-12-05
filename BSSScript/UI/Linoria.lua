@@ -26,7 +26,21 @@ function UI.build(ctx)
         end)
     end
 
-    local versionTag = (getgenv().HIVELINE_VERSION or "dev")
+    local function resolveBuildTag()
+        local tag = getgenv().HIVELINE_VERSION
+        if type(tag) == "string" and tag ~= "" then
+            return tag
+        end
+        if readfile and isfile and isfile("HiveLine/VERSION.txt") then
+            local disk = readfile("HiveLine/VERSION.txt")
+            if type(disk) == "string" and disk ~= "" then
+                return disk
+            end
+        end
+        return "stale — run entry.lua"
+    end
+
+    local versionTag = resolveBuildTag()
     local Window = Library:CreateWindow({
         Title = "HiveLine · " .. tostring(versionTag) .. " · Bee Swarm",
         Center = true,
@@ -1167,7 +1181,14 @@ function UI.build(ctx)
             fieldTag = state.fieldZones:nearestField(root.Position) or "?"
             fieldTag = " @ " .. fieldTag
         end
-        local line = ("HiveLine | %s%s | %d fps | %d ms"):format(tag, fieldTag, math.floor(fps), ping)
+        local build = getgenv().HIVELINE_VERSION or (isfile and isfile("HiveLine/VERSION.txt") and readfile("HiveLine/VERSION.txt")) or "?"
+        local line = ("HiveLine %s | %s%s | %d fps | %d ms"):format(
+            tostring(build),
+            tag,
+            fieldTag,
+            math.floor(fps),
+            ping
+        )
         if toggleVal("SessionHud", state.config.visual.sessionHud ~= false) then
             local honey, pollen = state.gameApi:readCoreStats()
             if honey and pollen then

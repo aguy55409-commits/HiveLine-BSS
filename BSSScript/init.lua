@@ -1,4 +1,4 @@
-local HIVELINE_VERSION = "v30"
+local HIVELINE_VERSION = "v31"
 getgenv().HIVELINE_VERSION = HIVELINE_VERSION
 
 local ROOT = (getgenv and getgenv().BSS_ROOT) or "BSSScript"

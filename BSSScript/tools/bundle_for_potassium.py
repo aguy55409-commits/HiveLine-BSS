@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+import re
+import subprocess
 from pathlib import Path
 
 ROOT_NAME = "HiveLine"
-HIVELINE_VERSION = "v30"
+HIVELINE_VERSION = "v31"
 BSS = Path(__file__).resolve().parents[1]
 REL_FILES = [
     "init.lua",
@@ -45,7 +47,22 @@ def lua_quote(s: str) -> str:
     return s.replace("\\", "\\\\").replace("]", "\\]")
 
 
+def sync_entry_version() -> None:
+    entry = BSS / "entry.lua"
+    if not entry.is_file():
+        return
+    text = entry.read_text(encoding="utf-8")
+    text = re.sub(
+        r'local HIVELINE_VERSION = "v\d+"',
+        f'local HIVELINE_VERSION = "{HIVELINE_VERSION}"',
+        text,
+        count=1,
+    )
+    entry.write_text(text, encoding="utf-8")
+
+
 def main() -> None:
+    sync_entry_version()
     entries: list[tuple[str, str]] = []
     for rel in REL_FILES:
         path = BSS / rel.replace("/", "\\") if "\\" not in rel else BSS / rel

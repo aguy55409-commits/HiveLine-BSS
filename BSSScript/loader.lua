@@ -1,10 +1,10 @@
 -- HiveLine deploy + load (generated)
-getgenv().HIVELINE_VERSION = "v30"
-print("[HiveLine] deploying v30 bundle to HiveLine/")
+getgenv().HIVELINE_VERSION = "v31"
+print("[HiveLine] deploying v31 bundle to HiveLine/")
 local ROOT = "HiveLine"
 local files = {
 	["init.lua"] = [=[
-local HIVELINE_VERSION = "v30"
+local HIVELINE_VERSION = "v31"
 getgenv().HIVELINE_VERSION = HIVELINE_VERSION
 
 local ROOT = (getgenv and getgenv().BSS_ROOT) or "BSSScript"
@@ -4726,7 +4726,21 @@ function UI.build(ctx)
         end)
     end
 
-    local versionTag = (getgenv().HIVELINE_VERSION or "dev")
+    local function resolveBuildTag()
+        local tag = getgenv().HIVELINE_VERSION
+        if type(tag) == "string" and tag ~= "" then
+            return tag
+        end
+        if readfile and isfile and isfile("HiveLine/VERSION.txt") then
+            local disk = readfile("HiveLine/VERSION.txt")
+            if type(disk) == "string" and disk ~= "" then
+                return disk
+            end
+        end
+        return "stale — run entry.lua"
+    end
+
+    local versionTag = resolveBuildTag()
     local Window = Library:CreateWindow({
         Title = "HiveLine · " .. tostring(versionTag) .. " · Bee Swarm",
         Center = true,
@@ -5867,7 +5881,14 @@ function UI.build(ctx)
             fieldTag = state.fieldZones:nearestField(root.Position) or "?"
             fieldTag = " @ " .. fieldTag
         end
-        local line = ("HiveLine | %s%s | %d fps | %d ms"):format(tag, fieldTag, math.floor(fps), ping)
+        local build = getgenv().HIVELINE_VERSION or (isfile and isfile("HiveLine/VERSION.txt") and readfile("HiveLine/VERSION.txt")) or "?"
+        local line = ("HiveLine %s | %s%s | %d fps | %d ms"):format(
+            tostring(build),
+            tag,
+            fieldTag,
+            math.floor(fps),
+            ping
+        )
         if toggleVal("SessionHud", state.config.visual.sessionHud ~= false) then
             local honey, pollen = state.gameApi:readCoreStats()
             if honey and pollen then
@@ -5937,10 +5958,10 @@ ensure(ROOT .. "/UI")
 for rel, src in pairs(files) do
 	writefile(ROOT .. '/' .. rel, src)
 end
-writefile(ROOT .. "/VERSION.txt", "v30")
+writefile(ROOT .. "/VERSION.txt", "v31")
 getgenv().BSS_ROOT = ROOT
 local initPath = ROOT .. "/init.lua"
 local chunk = loadstring(readfile(initPath), initPath)
 if not chunk then error("[HiveLine] compile failed") end
 chunk()
-print("[HiveLine] v30 deployed and loaded from", ROOT)
+print("[HiveLine] v31 deployed and loaded from", ROOT)

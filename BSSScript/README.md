@@ -26,10 +26,10 @@ BSSScript/
 **Loadstring (recommended)** — small `entry.lua` re-downloads the full bundle so you do not get stuck on a cached `loader.lua`:
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/aguy55409-commits/HiveLine-BSS/main/BSSScript/entry.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/aguy55409-commits/HiveLine-BSS/main/BSSScript/entry.lua?v=v31"))()
 ```
 
-After inject you should see **`[HiveLine] loaded v26`** in the console, a Roblox notification, and menu title **`HiveLine · v26 · Bee Swarm`** with **Hive** and **Zone farm** tabs.
+After inject you should see **`[HiveLine] loaded v31`** in the console and menu title **`HiveLine · v31 · Bee Swarm`** (watermark also shows `HiveLine v31 | …`).
 
 Direct bundle URL (only if entry fails):
 
