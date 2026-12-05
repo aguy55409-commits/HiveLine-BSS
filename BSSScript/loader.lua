@@ -1,10 +1,10 @@
 -- HiveLine deploy + load (generated)
-getgenv().HIVELINE_VERSION = "v26"
-print("[HiveLine] deploying v26 bundle to HiveLine/")
+getgenv().HIVELINE_VERSION = "v27"
+print("[HiveLine] deploying v27 bundle to HiveLine/")
 local ROOT = "HiveLine"
 local files = {
 	["init.lua"] = [=[
-local HIVELINE_VERSION = "v26"
+local HIVELINE_VERSION = "v27"
 getgenv().HIVELINE_VERSION = HIVELINE_VERSION
 
 local ROOT = (getgenv and getgenv().BSS_ROOT) or "BSSScript"
@@ -653,7 +653,9 @@ return {
         burstGap = 0.022,
         burstJitter = true,
         breakBurst = true,
-        lockPosition = true,
+        groundedFarm = true,
+        hipHeight = 2.25,
+        lockPosition = false,
         loopRoute = true,
         pulseTokensOnStep = false,
         tokenPulseRadius = 22,
@@ -1094,28 +1096,82 @@ function BeeSwarm:fieldPosition(fieldName)
     return self._fields[fieldName]
 end
 
-function BeeSwarm:raycastStandCFrame(target, lift)
-    lift = lift or 4
+function BeeSwarm:_fieldRaycastInclude(fieldPart)
+    local include = {}
+    if not fieldPart then
+        return include
+    end
+    if fieldPart:IsA("BasePart") then
+        include[#include + 1] = fieldPart
+    end
+    for _, desc in ipairs(fieldPart:GetDescendants()) do
+        if desc:IsA("BasePart") and desc.Transparency < 1 then
+            include[#include + 1] = desc
+        end
+    end
+    return include
+end
+
+-- Stand on the flower patch (FlowerZones part + ZoneGroup), not mid-air above the part center.
+function BeeSwarm:snapToFieldSurface(fieldPart, worldPos, opts)
+    opts = opts or {}
+    local hip = opts.hip or 2.25
+    local xz = Vector3.new(worldPos.X, 0, worldPos.Z)
+
+    local include = self:_fieldRaycastInclude(fieldPart)
+    if #include > 0 then
+        local topHint = worldPos.Y
+        if fieldPart and fieldPart:IsA("BasePart") then
+            topHint = fieldPart.Position.Y + fieldPart.Size.Y * 0.5
+        end
+        local params = RaycastParams.new()
+        params.FilterType = Enum.RaycastFilterType.Include
+        params.FilterDescendantsInstances = include
+        local origin = Vector3.new(worldPos.X, topHint + 60, worldPos.Z)
+        local result = self.services.Workspace:Raycast(origin, Vector3.new(0, -160, 0), params)
+        if result then
+            return CFrame.new(result.Position + Vector3.new(0, hip, 0))
+        end
+        if fieldPart and fieldPart:IsA("BasePart") then
+            local localPt = fieldPart.CFrame:PointToObjectSpace(worldPos)
+            local onTop = fieldPart.CFrame:PointToWorldSpace(
+                Vector3.new(localPt.X, fieldPart.Size.Y * 0.5, localPt.Z)
+            )
+            return CFrame.new(onTop + Vector3.new(0, hip, 0))
+        end
+    end
+
+    return CFrame.new(xz.X, worldPos.Y + hip, xz.Z)
+end
+
+function BeeSwarm:raycastStandCFrame(target, lift, fieldPart)
+    if fieldPart then
+        return self:snapToFieldSurface(fieldPart, target, { hip = lift or 2.25 })
+    end
+    lift = lift or 2.5
     local character = self.services.Players.LocalPlayer.Character
     local params = RaycastParams.new()
     params.FilterType = Enum.RaycastFilterType.Blacklist
     if character then
         params.FilterDescendantsInstances = { character }
     end
-    local origin = target + Vector3.new(0, 250, 0)
-    local result = self.services.Workspace:Raycast(origin, Vector3.new(0, -500, 0), params)
+    local origin = target + Vector3.new(0, 120, 0)
+    local result = self.services.Workspace:Raycast(origin, Vector3.new(0, -280, 0), params)
     if result then
         return CFrame.new(result.Position + Vector3.new(0, lift, 0))
     end
     return CFrame.new(target + Vector3.new(0, lift, 0))
 end
 
-function BeeSwarm:teleportToField(fieldName, root)
+function BeeSwarm:teleportToField(fieldName, root, fieldZones)
     local pos = self:fieldPosition(fieldName)
     if not pos or not root then
         return false
     end
-    root.CFrame = self:raycastStandCFrame(pos, 4)
+    local part = fieldZones and fieldZones.getPlatform and fieldZones:getPlatform(fieldName)
+    root.CFrame = self:raycastStandCFrame(pos, 2.25, part)
+    root.AssemblyLinearVelocity = Vector3.zero
+    root.AssemblyAngularVelocity = Vector3.zero
     return true
 end
 
@@ -1688,50 +1744,47 @@ end
 function FieldZones:buildRoute(fieldName, opts)
     opts = opts or {}
     local part = self:getPlatform(fieldName)
-    if not part then
+    if not part or not part:IsA("BasePart") then
         return {}, nil
     end
 
     local spacing = math.max(opts.spacing or 12, 6)
     local margin = math.max(opts.margin or 6, 2)
     local pattern = opts.pattern or "ZigZag"
-    local pos = part.Position
-    local size = part.Size
+    local cf = part.CFrame
+    local halfX = part.Size.X * 0.5 - margin
+    local halfZ = part.Size.Z * 0.5 - margin
+    local topLocalY = part.Size.Y * 0.5
 
-    local minX = pos.X - size.X / 2 + margin
-    local maxX = pos.X + size.X / 2 - margin
-    local minZ = pos.Z - size.Z / 2 + margin
-    local maxZ = pos.Z + size.Z / 2 - margin
+    local function toWorld(localX, localZ)
+        return cf:PointToWorldSpace(Vector3.new(localX, topLocalY, localZ))
+    end
 
     local points = {}
 
     if pattern == "Spiral" then
-        local maxR = math.min(size.X, size.Z) * 0.46
+        local maxR = math.min(halfX, halfZ)
         local angle = 0
         local radius = margin
         while radius < maxR do
-            points[#points + 1] = Vector3.new(
-                pos.X + math.cos(angle) * radius,
-                pos.Y,
-                pos.Z + math.sin(angle) * radius
-            )
+            points[#points + 1] = toWorld(math.cos(angle) * radius, math.sin(angle) * radius)
             angle += 0.65
             radius += spacing * 0.14
         end
         return points, part
     end
 
-    local z = minZ
+    local z = -halfZ
     local row = 0
-    while z <= maxZ do
-        local xStart, xEnd, step = minX, maxX, spacing
+    while z <= halfZ + 0.01 do
+        local xStart, xEnd, step = -halfX, halfX, spacing
         if (pattern == "ZigZag" or pattern == "BreakBurst") and row % 2 == 1 then
-            xStart, xEnd, step = maxX, minX, -spacing
+            xStart, xEnd, step = halfX, -halfX, -spacing
         end
 
         local x = xStart
         while (step > 0 and x <= xEnd + 0.01) or (step < 0 and x >= xEnd - 0.01) do
-            points[#points + 1] = Vector3.new(x, pos.Y, z)
+            points[#points + 1] = toWorld(x, z)
             x += step
         end
 
@@ -2043,12 +2096,10 @@ local ZoneFarm = {}
 ZoneFarm.__index = ZoneFarm
 
 local BURST_OFFSETS = {
-    Vector3.new(2.5, 0, 0),
-    Vector3.new(-2.5, 0, 0),
-    Vector3.new(0, 0, 2.5),
-    Vector3.new(0, 0, -2.5),
-    Vector3.new(1.8, 0, 1.8),
-    Vector3.new(-1.8, 0, -1.8),
+    Vector3.new(2.2, 0, 0),
+    Vector3.new(-2.2, 0, 0),
+    Vector3.new(0, 0, 2.2),
+    Vector3.new(0, 0, -2.2),
 }
 
 function ZoneFarm.new(app)
@@ -2057,10 +2108,30 @@ function ZoneFarm.new(app)
         _conn = nil,
         _route = nil,
         _routeField = nil,
+        _fieldPart = nil,
         _index = 1,
         _acc = 0,
         _busy = false,
     }, ZoneFarm)
+end
+
+function ZoneFarm:_hip(cfg)
+    return cfg.hipHeight or 2.25
+end
+
+function ZoneFarm:_snap(root, worldPos, cfg)
+    local gameApi = self.app.gameApi
+    local hip = self:_hip(cfg)
+    local cf = gameApi:snapToFieldSurface(self._fieldPart, worldPos, { hip = hip })
+    root.CFrame = cf
+    root.AssemblyLinearVelocity = Vector3.zero
+    root.AssemblyAngularVelocity = Vector3.zero
+    local hum = root.Parent and root.Parent:FindFirstChildOfClass("Humanoid")
+    if hum then
+        hum.PlatformStand = false
+        hum.Sit = false
+    end
+    return cf
 end
 
 function ZoneFarm:_rebuildRoute(cfg, root)
@@ -2068,34 +2139,40 @@ function ZoneFarm:_rebuildRoute(cfg, root)
     if not fieldName then
         return false
     end
-    local points = self.app.fieldZones:buildRoute(fieldName, {
+    local points, part = self.app.fieldZones:buildRoute(fieldName, {
         spacing = cfg.spacing,
         margin = cfg.margin,
         pattern = cfg.pattern,
     })
-    if #points == 0 then
+    if #points == 0 or not part then
         return false
     end
     self._route = points
     self._routeField = fieldName
+    self._fieldPart = part
     self._index = 1
     return true
 end
 
+-- Small horizontal nudges on the same flower surface (no vertical hover).
 function ZoneFarm:_stepBurst(root, center, cfg)
+    if (cfg.burstHops or 0) <= 0 then
+        return
+    end
     local gameApi = self.app.gameApi
     local hops = cfg.burstHops or 4
+    local hip = self:_hip(cfg)
     for i = 1, math.min(hops, #BURST_OFFSETS) do
         local off = BURST_OFFSETS[i]
         if cfg.burstJitter then
-            off = off + Vector3.new(math.random() - 0.5, 0, math.random() - 0.5)
+            off = off + Vector3.new((math.random() - 0.5) * 0.6, 0, (math.random() - 0.5) * 0.6)
         end
-        root.CFrame = gameApi:raycastStandCFrame(center + off, 3.2)
+        local target = center + off
+        root.CFrame = gameApi:snapToFieldSurface(self._fieldPart, target, { hip = hip })
         root.AssemblyLinearVelocity = Vector3.zero
-        task.wait(cfg.burstGap or 0.022)
+        task.wait(cfg.burstGap or 0.02)
     end
-    root.CFrame = gameApi:raycastStandCFrame(center, 3.5)
-    root.AssemblyLinearVelocity = Vector3.zero
+    self:_snap(root, center, cfg)
 end
 
 function ZoneFarm:_pulseNearbyTokens(root, cfg)
@@ -2112,30 +2189,35 @@ function ZoneFarm:_pulseNearbyTokens(root, cfg)
     )
     if token then
         self.app.gameApi:claimToken(token, root, tf.collectHold or 0.12, nil, tf)
+        self:_snap(root, root.Position, cfg)
     end
 end
 
 function ZoneFarm:_visitPoint(root, point, cfg)
-    local gameApi = self.app.gameApi
-    root.CFrame = gameApi:raycastStandCFrame(point, 3.5)
-    root.AssemblyLinearVelocity = Vector3.zero
-    root.AssemblyAngularVelocity = Vector3.zero
+    self:_snap(root, point, cfg)
 
-    if cfg.pattern == "BreakBurst" or cfg.breakBurst then
+    local grounded = cfg.groundedFarm ~= false
+    local useBurst = cfg.pattern == "BreakBurst" or cfg.breakBurst
+    if useBurst and grounded then
+        self:_stepBurst(root, point, cfg)
+    elseif useBurst then
         self:_stepBurst(root, point, cfg)
     end
 
-    local hum = root.Parent and root.Parent:FindFirstChildOfClass("Humanoid")
-    if hum then
-        hum.PlatformStand = false
+    local dwell = cfg.dwell or 0.3
+    local lock = cfg.lockPosition == true and not grounded
+    if grounded and cfg.lockPosition == nil then
+        lock = false
     end
 
-    local dwell = cfg.dwell or 0.3
     local ends = os.clock() + dwell
+    local nextResnap = 0
     while os.clock() < ends do
-        if cfg.lockPosition then
-            root.CFrame = gameApi:raycastStandCFrame(point, 3.5)
-            root.AssemblyLinearVelocity = Vector3.zero
+        if lock then
+            self:_snap(root, point, cfg)
+        elseif grounded and os.clock() >= nextResnap then
+            nextResnap = os.clock() + 0.2
+            self:_snap(root, root.Position, cfg)
         end
         task.wait()
     end
@@ -2202,11 +2284,13 @@ function ZoneFarm:stop()
     end
     self._busy = false
     self._route = nil
+    self._fieldPart = nil
     self._index = 1
 end
 
 function ZoneFarm:rebuildNow()
     self._route = nil
+    self._fieldPart = nil
 end
 
 return ZoneFarm]=],
@@ -3672,7 +3756,7 @@ function HoneyConvert:_runConvert()
     root = self.app.player:root()
     if root then
         if cfg.returnToField ~= false and self._returnField then
-            self.app.gameApi:teleportToField(self._returnField, root)
+            self.app.gameApi:teleportToField(self._returnField, root, self.app.fieldZones)
         elseif self._returnCf then
             root.CFrame = self._returnCf
         end
@@ -3766,7 +3850,7 @@ function FieldAutofarm:apply(cfg)
     end
 
     if cfg.teleportOnStart ~= false and self._startedField ~= fieldName then
-        self.app.gameApi:teleportToField(fieldName, root)
+        self.app.gameApi:teleportToField(fieldName, root, self.app.fieldZones)
         self._startedField = fieldName
         task.defer(function()
             if self.app.zoneFarm then
@@ -5205,7 +5289,8 @@ function UI.build(ctx)
 
     local ZoneBox = Tabs["Zone farm"]:AddLeftGroupbox("Grid autofarm")
     ZoneBox:AddLabel("Uses FlowerZones part bounds from live game.", true)
-    ZoneBox:AddLabel("BreakBurst = grid + micro-TP jitter (client only).", true)
+    ZoneBox:AddLabel("Grounded farm: walks the FlowerZones top surface (not hover).", true)
+    ZoneBox:AddLabel("BreakBurst = small horizontal nudges on the flowers.", true)
     ZoneBox:AddToggle("ZoneFarmEnabled", {
         Text = "Zone grid farm",
         Default = state.config.zoneFarm.enabled == true,
@@ -5311,7 +5396,7 @@ function UI.build(ctx)
         Func = function()
             local field = Options.FieldSelect.Value
             local root = state.player:root()
-            if root and state.gameApi:teleportToField(field, root) then
+            if root and state.gameApi:teleportToField(field, root, state.fieldZones) then
                 Library:Notify("Teleported to " .. field, 3)
             else
                 Library:Notify("Could not teleport", 3)
@@ -5918,10 +6003,10 @@ ensure(ROOT .. "/UI")
 for rel, src in pairs(files) do
 	writefile(ROOT .. '/' .. rel, src)
 end
-writefile(ROOT .. "/VERSION.txt", "v26")
+writefile(ROOT .. "/VERSION.txt", "v27")
 getgenv().BSS_ROOT = ROOT
 local initPath = ROOT .. "/init.lua"
 local chunk = loadstring(readfile(initPath), initPath)
 if not chunk then error("[HiveLine] compile failed") end
 chunk()
-print("[HiveLine] v26 deployed and loaded from", ROOT)
+print("[HiveLine] v27 deployed and loaded from", ROOT)

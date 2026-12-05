@@ -4,7 +4,7 @@
   loadstring(game:HttpGet("https://raw.githubusercontent.com/aguy55409-commits/HiveLine-BSS/main/BSSScript/entry.lua"))()
 ]]
 
-local HIVELINE_VERSION = "v26"
+local HIVELINE_VERSION = "v27"
 local LOADER_BRANCH = "main"
 
 local url = string.format(

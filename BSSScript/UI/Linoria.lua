@@ -515,7 +515,8 @@ function UI.build(ctx)
 
     local ZoneBox = Tabs["Zone farm"]:AddLeftGroupbox("Grid autofarm")
     ZoneBox:AddLabel("Uses FlowerZones part bounds from live game.", true)
-    ZoneBox:AddLabel("BreakBurst = grid + micro-TP jitter (client only).", true)
+    ZoneBox:AddLabel("Grounded farm: walks the FlowerZones top surface (not hover).", true)
+    ZoneBox:AddLabel("BreakBurst = small horizontal nudges on the flowers.", true)
     ZoneBox:AddToggle("ZoneFarmEnabled", {
         Text = "Zone grid farm",
         Default = state.config.zoneFarm.enabled == true,
@@ -621,7 +622,7 @@ function UI.build(ctx)
         Func = function()
             local field = Options.FieldSelect.Value
             local root = state.player:root()
-            if root and state.gameApi:teleportToField(field, root) then
+            if root and state.gameApi:teleportToField(field, root, state.fieldZones) then
                 Library:Notify("Teleported to " .. field, 3)
             else
                 Library:Notify("Could not teleport", 3)

@@ -2,12 +2,10 @@ local ZoneFarm = {}
 ZoneFarm.__index = ZoneFarm
 
 local BURST_OFFSETS = {
-    Vector3.new(2.5, 0, 0),
-    Vector3.new(-2.5, 0, 0),
-    Vector3.new(0, 0, 2.5),
-    Vector3.new(0, 0, -2.5),
-    Vector3.new(1.8, 0, 1.8),
-    Vector3.new(-1.8, 0, -1.8),
+    Vector3.new(2.2, 0, 0),
+    Vector3.new(-2.2, 0, 0),
+    Vector3.new(0, 0, 2.2),
+    Vector3.new(0, 0, -2.2),
 }
 
 function ZoneFarm.new(app)
@@ -16,10 +14,30 @@ function ZoneFarm.new(app)
         _conn = nil,
         _route = nil,
         _routeField = nil,
+        _fieldPart = nil,
         _index = 1,
         _acc = 0,
         _busy = false,
     }, ZoneFarm)
+end
+
+function ZoneFarm:_hip(cfg)
+    return cfg.hipHeight or 2.25
+end
+
+function ZoneFarm:_snap(root, worldPos, cfg)
+    local gameApi = self.app.gameApi
+    local hip = self:_hip(cfg)
+    local cf = gameApi:snapToFieldSurface(self._fieldPart, worldPos, { hip = hip })
+    root.CFrame = cf
+    root.AssemblyLinearVelocity = Vector3.zero
+    root.AssemblyAngularVelocity = Vector3.zero
+    local hum = root.Parent and root.Parent:FindFirstChildOfClass("Humanoid")
+    if hum then
+        hum.PlatformStand = false
+        hum.Sit = false
+    end
+    return cf
 end
 
 function ZoneFarm:_rebuildRoute(cfg, root)
@@ -27,34 +45,40 @@ function ZoneFarm:_rebuildRoute(cfg, root)
     if not fieldName then
         return false
     end
-    local points = self.app.fieldZones:buildRoute(fieldName, {
+    local points, part = self.app.fieldZones:buildRoute(fieldName, {
         spacing = cfg.spacing,
         margin = cfg.margin,
         pattern = cfg.pattern,
     })
-    if #points == 0 then
+    if #points == 0 or not part then
         return false
     end
     self._route = points
     self._routeField = fieldName
+    self._fieldPart = part
     self._index = 1
     return true
 end
 
+-- Small horizontal nudges on the same flower surface (no vertical hover).
 function ZoneFarm:_stepBurst(root, center, cfg)
+    if (cfg.burstHops or 0) <= 0 then
+        return
+    end
     local gameApi = self.app.gameApi
     local hops = cfg.burstHops or 4
+    local hip = self:_hip(cfg)
     for i = 1, math.min(hops, #BURST_OFFSETS) do
         local off = BURST_OFFSETS[i]
         if cfg.burstJitter then
-            off = off + Vector3.new(math.random() - 0.5, 0, math.random() - 0.5)
+            off = off + Vector3.new((math.random() - 0.5) * 0.6, 0, (math.random() - 0.5) * 0.6)
         end
-        root.CFrame = gameApi:raycastStandCFrame(center + off, 3.2)
+        local target = center + off
+        root.CFrame = gameApi:snapToFieldSurface(self._fieldPart, target, { hip = hip })
         root.AssemblyLinearVelocity = Vector3.zero
-        task.wait(cfg.burstGap or 0.022)
+        task.wait(cfg.burstGap or 0.02)
     end
-    root.CFrame = gameApi:raycastStandCFrame(center, 3.5)
-    root.AssemblyLinearVelocity = Vector3.zero
+    self:_snap(root, center, cfg)
 end
 
 function ZoneFarm:_pulseNearbyTokens(root, cfg)
@@ -71,30 +95,35 @@ function ZoneFarm:_pulseNearbyTokens(root, cfg)
     )
     if token then
         self.app.gameApi:claimToken(token, root, tf.collectHold or 0.12, nil, tf)
+        self:_snap(root, root.Position, cfg)
     end
 end
 
 function ZoneFarm:_visitPoint(root, point, cfg)
-    local gameApi = self.app.gameApi
-    root.CFrame = gameApi:raycastStandCFrame(point, 3.5)
-    root.AssemblyLinearVelocity = Vector3.zero
-    root.AssemblyAngularVelocity = Vector3.zero
+    self:_snap(root, point, cfg)
 
-    if cfg.pattern == "BreakBurst" or cfg.breakBurst then
+    local grounded = cfg.groundedFarm ~= false
+    local useBurst = cfg.pattern == "BreakBurst" or cfg.breakBurst
+    if useBurst and grounded then
+        self:_stepBurst(root, point, cfg)
+    elseif useBurst then
         self:_stepBurst(root, point, cfg)
     end
 
-    local hum = root.Parent and root.Parent:FindFirstChildOfClass("Humanoid")
-    if hum then
-        hum.PlatformStand = false
+    local dwell = cfg.dwell or 0.3
+    local lock = cfg.lockPosition == true and not grounded
+    if grounded and cfg.lockPosition == nil then
+        lock = false
     end
 
-    local dwell = cfg.dwell or 0.3
     local ends = os.clock() + dwell
+    local nextResnap = 0
     while os.clock() < ends do
-        if cfg.lockPosition then
-            root.CFrame = gameApi:raycastStandCFrame(point, 3.5)
-            root.AssemblyLinearVelocity = Vector3.zero
+        if lock then
+            self:_snap(root, point, cfg)
+        elseif grounded and os.clock() >= nextResnap then
+            nextResnap = os.clock() + 0.2
+            self:_snap(root, root.Position, cfg)
         end
         task.wait()
     end
@@ -161,11 +190,13 @@ function ZoneFarm:stop()
     end
     self._busy = false
     self._route = nil
+    self._fieldPart = nil
     self._index = 1
 end
 
 function ZoneFarm:rebuildNow()
     self._route = nil
+    self._fieldPart = nil
 end
 
 return ZoneFarm
