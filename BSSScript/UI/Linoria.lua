@@ -184,9 +184,9 @@ function UI.build(ctx)
         Default = state.config.tokenFarm.mobAvoid,
     })
     TokenTpBox:AddToggle("TokenAntiPositionReset", {
-        Text = "Anti position reset (while collecting)",
+        Text = "Anti position reset (advanced)",
         Default = state.config.tokenFarm.antiPositionReset == true,
-        Tooltip = "Re-applies your TP position every frame during a token run (restricted zones).",
+        Tooltip = "Locks PlatformStand during token TP only. Leave OFF for normal movement (v20 default).",
     })
     TokenTpBox:AddSlider("TokenScanRadius", {
         Text = "Scan radius",

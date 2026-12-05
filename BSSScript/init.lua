@@ -130,6 +130,9 @@ if state.config.tokenFarm.enabled then
 end
 
 local function shutdownFeatures()
+    if state.positionGuard then
+        state.positionGuard:endSession()
+    end
     if state.collector then
         state.collector:stop()
     end

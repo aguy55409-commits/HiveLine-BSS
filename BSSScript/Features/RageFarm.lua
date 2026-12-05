@@ -25,6 +25,18 @@ function RageFarm:clearAnchor()
     self._anchor = nil
 end
 
+function RageFarm:_releaseGuard()
+    local guard = self.app.positionGuard
+    if guard then
+        guard:endSession()
+    end
+    local root = self.app.player:root()
+    local hum = root and root.Parent and root.Parent:FindFirstChildOfClass("Humanoid")
+    if hum then
+        hum.PlatformStand = false
+    end
+end
+
 function RageFarm:start()
     self:stop()
     local services = self.app.services
@@ -53,15 +65,6 @@ function RageFarm:start()
             return
         end
 
-        local returnSpot = root.CFrame
-
-        if cfg.fieldOnly and self.app.fieldZones then
-            local onField = self.app.fieldZones:isInAnyField(root.Position)
-            if not onField then
-                return
-            end
-        end
-
         if cfg.mobAvoid then
             local threat, dist = self.app.gameApi:nearestThreat(
                 root.Position,
@@ -69,70 +72,48 @@ function RageFarm:start()
                 localPlayer
             )
             if threat and dist < (cfg.mobRadius or 28) then
-                if cfg.autoSafeSnap and not self:getAnchor() then
-                    self:setAnchor(returnSpot)
-                end
                 local safe = self:getAnchor()
                 if safe then
                     root.CFrame = safe
                 end
-                if cfg.pauseOnMob ~= false then
-                    return
-                end
+                return
             end
         end
 
         local gameApi = self.app.gameApi
+        local token = gameApi:pickTokenNear(
+            root.Position,
+            cfg.scanRadius or 50,
+            cfg.tokenPick or "Priority",
+            cfg.tokenCandidates or 16,
+            cfg
+        )
+
+        if not token then
+            return
+        end
+
+        local returnSpot = root.CFrame
         local hold = cfg.collectHold or TOKEN_HOLD
-        local chainMax = math.clamp(cfg.chainCount or 3, 1, 12)
         self._busy = true
 
         task.spawn(function()
             local guard = nil
-            if cfg.antiPositionReset and self.app.positionGuard then
+            if cfg.antiPositionReset == true and self.app.positionGuard then
                 guard = self.app.positionGuard
                 guard:begin(root)
             end
 
             local stats = self.app.sessionStats
-            local collected = 0
-            local failures = 0
+            local ok = false
 
             pcall(function()
-                while collected < chainMax do
-                    if not root.Parent or not self.app.player:alive() then
-                        break
-                    end
-
-                    local target = gameApi:pickTokenNear(
-                        root.Position,
-                        cfg.scanRadius or 50,
-                        cfg.tokenPick or "Priority",
-                        cfg.tokenCandidates or 16,
-                        cfg
-                    )
-                    if not target then
-                        break
-                    end
-
-                    root.CFrame = gameApi:_tokenSnapCFrame(target)
-                    root.AssemblyLinearVelocity = Vector3.zero
-
-                    local ok = gameApi:claimToken(target, root, hold, guard, cfg)
-                    if stats then
-                        stats:recordCollect(ok)
-                    end
-
-                    if ok then
-                        collected += 1
-                        failures = 0
-                    else
-                        gameApi:markTokenFailed(target, cfg.failCooldown or 8)
-                        failures += 1
-                        if failures >= 3 then
-                            break
-                        end
-                    end
+                ok = gameApi:claimToken(token, root, hold, guard)
+                if stats then
+                    stats:recordCollect(ok)
+                end
+                if not ok and gameApi.markTokenFailed then
+                    gameApi:markTokenFailed(token, cfg.failCooldown or 8)
                 end
 
                 if cfg.returnToSpot ~= false and root.Parent then
@@ -148,7 +129,13 @@ function RageFarm:start()
 
             if guard then
                 guard:endSession()
+            else
+                local hum = root.Parent and root.Parent:FindFirstChildOfClass("Humanoid")
+                if hum then
+                    hum.PlatformStand = false
+                end
             end
+
             self._busy = false
         end)
     end)
@@ -161,6 +148,7 @@ function RageFarm:stop()
     end
     self._busy = false
     self._acc = 0
+    self:_releaseGuard()
 end
 
 return RageFarm

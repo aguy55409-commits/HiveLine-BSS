@@ -70,7 +70,7 @@ function ZoneFarm:_pulseNearbyTokens(root, cfg)
         tf
     )
     if token then
-        self.app.gameApi:claimToken(token, root, tf.collectHold or 0.12, nil, tf)
+        self.app.gameApi:claimToken(token, root, tf.collectHold or 0.12, nil)
     end
 end
 

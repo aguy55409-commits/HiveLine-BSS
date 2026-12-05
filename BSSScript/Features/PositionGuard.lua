@@ -69,8 +69,13 @@ function PositionGuard:endSession()
         root.AssemblyLinearVelocity = Vector3.zero
         root.AssemblyAngularVelocity = Vector3.zero
         local hum = root.Parent:FindFirstChildOfClass("Humanoid")
-        if hum and self._wasPlatformStand ~= nil then
+        if hum then
             hum.PlatformStand = self._wasPlatformStand == true
+            pcall(function()
+                if hum.PlatformStand == false and hum:GetState() == Enum.HumanoidStateType.PlatformStanding then
+                    hum:ChangeState(Enum.HumanoidStateType.Running)
+                end
+            end)
         end
     end
 

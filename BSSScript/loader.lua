@@ -1,6 +1,6 @@
 -- HiveLine deploy + load (generated)
-getgenv().HIVELINE_VERSION = "v32"
-print("[HiveLine] deploying v32 bundle to HiveLine/")
+getgenv().HIVELINE_VERSION = "v33"
+print("[HiveLine] deploying v33 bundle to HiveLine/")
 local ROOT = "HiveLine"
 local files = {
 	["init.lua"] = [=[
@@ -136,6 +136,9 @@ if state.config.tokenFarm.enabled then
 end
 
 local function shutdownFeatures()
+    if state.positionGuard then
+        state.positionGuard:endSession()
+    end
     if state.collector then
         state.collector:stop()
     end
@@ -593,26 +596,26 @@ return {
     tokenFarm = {
         enabled = false,
         returnToSpot = true,
-        scanRadius = 80,
-        actionInterval = 0.08,
-        collectHold = 0.14,
+        scanRadius = 50,
+        actionInterval = 0.12,
+        collectHold = 0.1,
         mobAvoid = true,
         mobRadius = 28,
         antiPositionReset = false,
         tokenPick = "Priority",
-        tokenCandidates = 32,
-        chainCount = 4,
-        retryCount = 2,
+        tokenCandidates = 16,
+        chainCount = 1,
+        retryCount = 0,
         touchPulseRate = 0.035,
         verifyDelay = 0.06,
         minPriority = 0,
         fieldOnly = false,
-        nearestFieldOnly = false,
+        nearestFieldOnly = true,
         allowFilter = "",
-        denyFilter = "bomb,boost",
+        denyFilter = "",
         failCooldown = 8,
-        pauseOnMob = true,
-        autoSafeSnap = true,
+        pauseOnMob = false,
+        autoSafeSnap = false,
         alertMinScore = 88,
     },
     qol = {
@@ -824,22 +827,7 @@ function BeeSwarm:_tokenSnapCFrame(token)
     return CFrame.new(token.Position + TOKEN_SNAP_OFFSET)
 end
 
-function BeeSwarm:_triggerHarvestPulse()
-    local hive = getgenv().HiveLine
-    if not hive or not hive.toolHooks then
-        return
-    end
-    pcall(function()
-        hive.toolHooks:tryEquipCollector()
-        local lc = hive.toolHooks:_getLocalCollect()
-        if lc then
-            hive.toolHooks:_toolCollectOnce(lc)
-        end
-    end)
-end
-
-function BeeSwarm:_runHoverCollect(root, token, duration, onPulse, positionGuard, opts)
-    opts = opts or {}
+function BeeSwarm:_runHoverCollect(root, token, duration, onPulse, positionGuard)
     if not root.Parent or not token.Parent then
         return
     end
@@ -850,17 +838,13 @@ function BeeSwarm:_runHoverCollect(root, token, duration, onPulse, positionGuard
         hum.PlatformStand = true
     end
 
-    local pulseEvery = opts.pulseEvery or 0.04
-    local snapOffset = opts.snapOffset or TOKEN_SNAP_OFFSET
     local rs = self.services.RunService
     local endsAt = os.clock() + duration
-    local nextPulse = 0
-
     local conn = rs.Heartbeat:Connect(function()
         if not root.Parent or not token.Parent then
             return
         end
-        local snap = CFrame.new(token.Position + snapOffset)
+        local snap = self:_tokenSnapCFrame(token)
         root.CFrame = snap
         root.AssemblyLinearVelocity = Vector3.zero
         root.AssemblyAngularVelocity = Vector3.zero
@@ -870,17 +854,10 @@ function BeeSwarm:_runHoverCollect(root, token, duration, onPulse, positionGuard
         if hum and hum.Parent then
             hum.PlatformStand = true
         end
-        if onPulse and os.clock() >= nextPulse then
-            nextPulse = os.clock() + pulseEvery
-            onPulse()
-            self:_triggerHarvestPulse()
-        end
     end)
 
     if onPulse then
         onPulse()
-        self:_triggerHarvestPulse()
-        nextPulse = os.clock() + pulseEvery
     end
 
     while os.clock() < endsAt do
@@ -901,93 +878,37 @@ function BeeSwarm:_runHoverCollect(root, token, duration, onPulse, positionGuard
     end
 end
 
-function BeeSwarm:claimToken(token, root, holdSeconds, positionGuard, farmCfg)
+function BeeSwarm:claimToken(token, root, holdSeconds, positionGuard)
     if not token or not root or not self:isUncollectedToken(token) then
         return false
     end
 
-    farmCfg = farmCfg or {}
     holdSeconds = holdSeconds or 0.1
     local touch = firetouchinterest
-    local retries = math.clamp(farmCfg.retryCount or 2, 0, 4)
-    local pulseEvery = farmCfg.touchPulseRate or 0.035
-    local verifyDelay = farmCfg.verifyDelay or 0.06
-
-    local function touchPair(a, b)
-        if not touch or not a or not b or not a.Parent or not b.Parent then
-            return
-        end
-        pcall(function()
-            touch(a, b, 0)
-            touch(a, b, 1)
-        end)
-    end
 
     local function pulseTouch()
-        if not token.Parent or not root.Parent then
-            return
-        end
-        touchPair(token, root)
-        local char = root.Parent
-        if char then
-            for _, partName in ipairs({ "UpperTorso", "Torso", "LowerTorso", "Head" }) do
-                local p = char:FindFirstChild(partName)
-                if p then
-                    touchPair(token, p)
-                end
-            end
+        if touch and token.Parent and root.Parent then
+            pcall(function()
+                touch(token, root, 0)
+                touch(token, root, 1)
+            end)
         end
     end
 
-    local offsets = {
-        TOKEN_SNAP_OFFSET,
-        Vector3.new(0, 0.45, 0),
-        Vector3.new(0.12, 0.35, 0.12),
-        Vector3.new(-0.12, 0.35, -0.12),
-    }
+    self:_runHoverCollect(root, token, holdSeconds, pulseTouch, positionGuard)
 
-    root.CFrame = self:_tokenSnapCFrame(token)
-    root.AssemblyLinearVelocity = Vector3.zero
-    root.AssemblyAngularVelocity = Vector3.zero
-
-    for attempt = 1, retries + 2 do
-        if not self:isUncollectedToken(token) then
-            return self:tokenPickupSucceeded(token)
-        end
-
-        local hold = holdSeconds + (attempt - 1) * 0.05
-        if attempt == 1 then
-            hold = math.max(hold, 0.08)
-        end
-        local offset = offsets[((attempt - 1) % #offsets) + 1]
-        self:_runHoverCollect(root, token, hold, pulseTouch, positionGuard, {
-            pulseEvery = math.max(pulseEvery, 0.03),
-            snapOffset = offset,
-        })
-
-        task.wait(verifyDelay)
-        pulseTouch()
-        self:_triggerHarvestPulse()
-
-        if self:tokenPickupSucceeded(token) then
-            self:markTokenSkipped(token)
-            return true
-        end
-
-        if attempt <= retries then
-            self:_runHoverCollect(root, token, 0.07, pulseTouch, positionGuard, {
-                pulseEvery = 0.025,
-                snapOffset = TOKEN_SNAP_OFFSET,
-            })
-            task.wait(verifyDelay)
-            if self:tokenPickupSucceeded(token) then
-                self:markTokenSkipped(token)
-                return true
-            end
-        end
+    if self:tokenPickupSucceeded(token) then
+        self:markTokenSkipped(token)
+        return true
     end
 
-    return false
+    self:_runHoverCollect(root, token, 0.06, pulseTouch, positionGuard)
+
+    local ok = self:tokenPickupSucceeded(token)
+    if ok then
+        self:markTokenSkipped(token)
+    end
+    return ok
 end
 
 function BeeSwarm:playerOnField()
@@ -1384,7 +1305,6 @@ end
 function BeeSwarm:pickTokenNear(origin, radius, mode, maxCandidates, farmCfg)
     farmCfg = farmCfg or {}
     maxCandidates = maxCandidates or 12
-    self:refreshTokenCache(true)
     local pool = self:queryTokens(origin, radius, farmCfg, math.max(maxCandidates * 3, 40))
     if #pool == 0 then
         return nil
@@ -1947,6 +1867,18 @@ function RageFarm:clearAnchor()
     self._anchor = nil
 end
 
+function RageFarm:_releaseGuard()
+    local guard = self.app.positionGuard
+    if guard then
+        guard:endSession()
+    end
+    local root = self.app.player:root()
+    local hum = root and root.Parent and root.Parent:FindFirstChildOfClass("Humanoid")
+    if hum then
+        hum.PlatformStand = false
+    end
+end
+
 function RageFarm:start()
     self:stop()
     local services = self.app.services
@@ -1975,15 +1907,6 @@ function RageFarm:start()
             return
         end
 
-        local returnSpot = root.CFrame
-
-        if cfg.fieldOnly and self.app.fieldZones then
-            local onField = self.app.fieldZones:isInAnyField(root.Position)
-            if not onField then
-                return
-            end
-        end
-
         if cfg.mobAvoid then
             local threat, dist = self.app.gameApi:nearestThreat(
                 root.Position,
@@ -1991,70 +1914,48 @@ function RageFarm:start()
                 localPlayer
             )
             if threat and dist < (cfg.mobRadius or 28) then
-                if cfg.autoSafeSnap and not self:getAnchor() then
-                    self:setAnchor(returnSpot)
-                end
                 local safe = self:getAnchor()
                 if safe then
                     root.CFrame = safe
                 end
-                if cfg.pauseOnMob ~= false then
-                    return
-                end
+                return
             end
         end
 
         local gameApi = self.app.gameApi
+        local token = gameApi:pickTokenNear(
+            root.Position,
+            cfg.scanRadius or 50,
+            cfg.tokenPick or "Priority",
+            cfg.tokenCandidates or 16,
+            cfg
+        )
+
+        if not token then
+            return
+        end
+
+        local returnSpot = root.CFrame
         local hold = cfg.collectHold or TOKEN_HOLD
-        local chainMax = math.clamp(cfg.chainCount or 3, 1, 12)
         self._busy = true
 
         task.spawn(function()
             local guard = nil
-            if cfg.antiPositionReset and self.app.positionGuard then
+            if cfg.antiPositionReset == true and self.app.positionGuard then
                 guard = self.app.positionGuard
                 guard:begin(root)
             end
 
             local stats = self.app.sessionStats
-            local collected = 0
-            local failures = 0
+            local ok = false
 
             pcall(function()
-                while collected < chainMax do
-                    if not root.Parent or not self.app.player:alive() then
-                        break
-                    end
-
-                    local target = gameApi:pickTokenNear(
-                        root.Position,
-                        cfg.scanRadius or 50,
-                        cfg.tokenPick or "Priority",
-                        cfg.tokenCandidates or 16,
-                        cfg
-                    )
-                    if not target then
-                        break
-                    end
-
-                    root.CFrame = gameApi:_tokenSnapCFrame(target)
-                    root.AssemblyLinearVelocity = Vector3.zero
-
-                    local ok = gameApi:claimToken(target, root, hold, guard, cfg)
-                    if stats then
-                        stats:recordCollect(ok)
-                    end
-
-                    if ok then
-                        collected += 1
-                        failures = 0
-                    else
-                        gameApi:markTokenFailed(target, cfg.failCooldown or 8)
-                        failures += 1
-                        if failures >= 3 then
-                            break
-                        end
-                    end
+                ok = gameApi:claimToken(token, root, hold, guard)
+                if stats then
+                    stats:recordCollect(ok)
+                end
+                if not ok and gameApi.markTokenFailed then
+                    gameApi:markTokenFailed(token, cfg.failCooldown or 8)
                 end
 
                 if cfg.returnToSpot ~= false and root.Parent then
@@ -2070,7 +1971,13 @@ function RageFarm:start()
 
             if guard then
                 guard:endSession()
+            else
+                local hum = root.Parent and root.Parent:FindFirstChildOfClass("Humanoid")
+                if hum then
+                    hum.PlatformStand = false
+                end
             end
+
             self._busy = false
         end)
     end)
@@ -2083,6 +1990,7 @@ function RageFarm:stop()
     end
     self._busy = false
     self._acc = 0
+    self:_releaseGuard()
 end
 
 return RageFarm]=],
@@ -2159,7 +2067,7 @@ function ZoneFarm:_pulseNearbyTokens(root, cfg)
         tf
     )
     if token then
-        self.app.gameApi:claimToken(token, root, tf.collectHold or 0.12, nil, tf)
+        self.app.gameApi:claimToken(token, root, tf.collectHold or 0.12, nil)
     end
 end
 
@@ -2330,8 +2238,13 @@ function PositionGuard:endSession()
         root.AssemblyLinearVelocity = Vector3.zero
         root.AssemblyAngularVelocity = Vector3.zero
         local hum = root.Parent:FindFirstChildOfClass("Humanoid")
-        if hum and self._wasPlatformStand ~= nil then
+        if hum then
             hum.PlatformStand = self._wasPlatformStand == true
+            pcall(function()
+                if hum.PlatformStand == false and hum:GetState() == Enum.HumanoidStateType.PlatformStanding then
+                    hum:ChangeState(Enum.HumanoidStateType.Running)
+                end
+            end)
         end
     end
 
@@ -4932,9 +4845,9 @@ function UI.build(ctx)
         Default = state.config.tokenFarm.mobAvoid,
     })
     TokenTpBox:AddToggle("TokenAntiPositionReset", {
-        Text = "Anti position reset (while collecting)",
+        Text = "Anti position reset (advanced)",
         Default = state.config.tokenFarm.antiPositionReset == true,
-        Tooltip = "Re-applies your TP position every frame during a token run (restricted zones).",
+        Tooltip = "Locks PlatformStand during token TP only. Leave OFF for normal movement (v20 default).",
     })
     TokenTpBox:AddSlider("TokenScanRadius", {
         Text = "Scan radius",
@@ -6006,10 +5919,10 @@ ensure(ROOT .. "/UI")
 for rel, src in pairs(files) do
 	writefile(ROOT .. '/' .. rel, src)
 end
-writefile(ROOT .. "/VERSION.txt", "v32")
+writefile(ROOT .. "/VERSION.txt", "v33")
 getgenv().BSS_ROOT = ROOT
 local initPath = ROOT .. "/init.lua"
 local chunk = loadstring(readfile(initPath), initPath)
 if not chunk then error("[HiveLine] compile failed") end
 chunk()
-print("[HiveLine] v32 deployed and loaded from", ROOT)
+print("[HiveLine] v33 deployed and loaded from", ROOT)
