@@ -156,7 +156,7 @@ function UI.build(ctx)
     })
 
     local TokenTpBox = Tabs.Main:AddLeftGroupbox("Token teleport farm")
-    TokenTpBox:AddLabel("TP to token → collect → return to your spot.", true)
+    TokenTpBox:AddLabel("Snap tokens on the ground + touch/harvest pulses (not air hover).", true)
     TokenTpBox:AddToggle("TokenTpEnabled", {
         Text = "Token TP farm",
         Default = state.config.tokenFarm.enabled,
@@ -515,8 +515,8 @@ function UI.build(ctx)
 
     local ZoneBox = Tabs["Zone farm"]:AddLeftGroupbox("Grid autofarm")
     ZoneBox:AddLabel("Uses FlowerZones part bounds from live game.", true)
-    ZoneBox:AddLabel("Grounded farm: walks the FlowerZones top surface (not hover).", true)
-    ZoneBox:AddLabel("BreakBurst = small horizontal nudges on the flowers.", true)
+    ZoneBox:AddLabel("Fall-step: drops onto each cell, then walks XZ on the ground.", true)
+    ZoneBox:AddLabel("No air hover — waits until you are grounded in the field.", true)
     ZoneBox:AddToggle("ZoneFarmEnabled", {
         Text = "Zone grid farm",
         Default = state.config.zoneFarm.enabled == true,

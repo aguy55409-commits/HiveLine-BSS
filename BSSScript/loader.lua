@@ -1,10 +1,10 @@
 -- HiveLine deploy + load (generated)
-getgenv().HIVELINE_VERSION = "v27"
-print("[HiveLine] deploying v27 bundle to HiveLine/")
+getgenv().HIVELINE_VERSION = "v28"
+print("[HiveLine] deploying v28 bundle to HiveLine/")
 local ROOT = "HiveLine"
 local files = {
 	["init.lua"] = [=[
-local HIVELINE_VERSION = "v27"
+local HIVELINE_VERSION = "v28"
 getgenv().HIVELINE_VERSION = HIVELINE_VERSION
 
 local ROOT = (getgenv and getgenv().BSS_ROOT) or "BSSScript"
@@ -254,6 +254,42 @@ end
 function PlayerUtil:alive()
     local hum = self:humanoid()
     return hum ~= nil and hum.Health > 0
+end
+
+function PlayerUtil:isGrounded(root)
+    root = root or self:root()
+    local hum = self:humanoid()
+    if not root or not hum then
+        return false
+    end
+
+    if hum.FloorMaterial ~= Enum.Material.Air then
+        return true
+    end
+
+    local state = hum:GetState()
+    if
+        state == Enum.HumanoidStateType.Running
+        or state == Enum.HumanoidStateType.Landed
+        or state == Enum.HumanoidStateType.RunningNoPhysics
+    then
+        return math.abs(root.AssemblyLinearVelocity.Y) < 3.5
+    end
+
+    return false
+end
+
+function PlayerUtil:waitForGrounded(root, timeout)
+    root = root or self:root()
+    timeout = timeout or 5
+    local deadline = os.clock() + timeout
+    while os.clock() < deadline do
+        if self:isGrounded(root) then
+            return true
+        end
+        task.wait(0.03)
+    end
+    return self:isGrounded(root)
 end
 
 function PlayerUtil:waitForCharacter()
@@ -589,19 +625,21 @@ return {
     },
     tokenFarm = {
         enabled = false,
-        returnToSpot = true,
-        scanRadius = 50,
-        actionInterval = 0.12,
-        collectHold = 0.15,
+        returnToSpot = false,
+        groundCollect = true,
+        scanRadius = 120,
+        actionInterval = 0.07,
+        collectHold = 0.11,
         mobAvoid = true,
         mobRadius = 28,
         antiPositionReset = false,
         tokenPick = "Priority",
-        tokenCandidates = 32,
-        chainCount = 4,
-        retryCount = 2,
-        touchPulseRate = 0.035,
-        verifyDelay = 0.06,
+        tokenCandidates = 36,
+        chainCount = 6,
+        retryCount = 3,
+        touchPulseRate = 0.04,
+        verifyDelay = 0.04,
+        distWeight = 0.09,
         minPriority = 0,
         fieldOnly = false,
         nearestFieldOnly = true,
@@ -644,16 +682,20 @@ return {
     zoneFarm = {
         enabled = false,
         field = "Auto",
-        pattern = "BreakBurst",
+        pattern = "ZigZag",
         spacing = 12,
         margin = 8,
-        dwell = 0.28,
-        stepInterval = 0.05,
-        burstHops = 5,
+        dwell = 0.32,
+        stepInterval = 0.08,
+        burstHops = 0,
         burstGap = 0.022,
         burstJitter = true,
-        breakBurst = true,
+        breakBurst = false,
         groundedFarm = true,
+        fallStep = true,
+        dropHeight = 10,
+        groundTimeout = 6,
+        maxHorizontalStep = 14,
         hipHeight = 2.25,
         lockPosition = false,
         loopRoute = true,
@@ -823,6 +865,73 @@ function BeeSwarm:_tokenSnapCFrame(token)
     return CFrame.new(token.Position + TOKEN_SNAP_OFFSET)
 end
 
+function BeeSwarm:_triggerHarvestPulse()
+    local hive = getgenv().HiveLine
+    if not hive or not hive.toolHooks then
+        return
+    end
+    pcall(function()
+        hive.toolHooks:tryEquipCollector()
+        local lc = hive.toolHooks:_getLocalCollect()
+        if lc then
+            hive.toolHooks:_toolCollectOnce(lc)
+        end
+    end)
+end
+
+function BeeSwarm:_runGroundCollect(root, token, duration, onPulse, positionGuard, opts)
+    opts = opts or {}
+    if not root.Parent or not token.Parent then
+        return
+    end
+
+    local hum = root.Parent:FindFirstChildOfClass("Humanoid")
+    if hum then
+        hum.PlatformStand = false
+    end
+
+    local pulseEvery = opts.pulseEvery or 0.05
+    local snapOffset = opts.snapOffset or TOKEN_SNAP_OFFSET
+    local endsAt = os.clock() + duration
+    local attempt = 0
+
+    while os.clock() < endsAt do
+        if not root.Parent or not token.Parent then
+            break
+        end
+        if not self:isUncollectedToken(token) then
+            break
+        end
+
+        attempt += 1
+        local tpos = token.Position
+        local y = tpos.Y + snapOffset.Y
+        if hum and self.services.Players.LocalPlayer then
+            local keepGround = math.abs(tpos.Y - root.Position.Y) < 10
+            if keepGround and hum.FloorMaterial ~= Enum.Material.Air then
+                y = root.Position.Y
+            end
+        end
+
+        local snap = CFrame.new(tpos.X, y, tpos.Z)
+        root.CFrame = snap
+        if positionGuard then
+            positionGuard:setTarget(snap)
+        end
+
+        if onPulse then
+            onPulse()
+        end
+        self:_triggerHarvestPulse()
+
+        if self:tokenPickupSucceeded(token) then
+            break
+        end
+
+        task.wait(pulseEvery)
+    end
+end
+
 function BeeSwarm:_runHoverCollect(root, token, duration, onPulse, positionGuard, opts)
     opts = opts or {}
     if not root.Parent or not token.Parent then
@@ -930,9 +1039,13 @@ function BeeSwarm:claimToken(token, root, holdSeconds, positionGuard, farmCfg)
             return self:tokenPickupSucceeded(token)
         end
 
-        local hold = holdSeconds + (attempt - 1) * 0.08
+        local hold = holdSeconds + (attempt - 1) * 0.06
         local offset = offsets[((attempt - 1) % #offsets) + 1]
-        self:_runHoverCollect(root, token, hold, pulseTouch, positionGuard, {
+        local collectFn = self._runGroundCollect
+        if farmCfg.groundCollect == false then
+            collectFn = self._runHoverCollect
+        end
+        collectFn(self, root, token, hold, pulseTouch, positionGuard, {
             pulseEvery = pulseEvery,
             snapOffset = offset,
         })
@@ -1406,8 +1519,9 @@ function BeeSwarm:pickTokenNear(origin, radius, mode, maxCandidates, farmCfg)
     end
 
     table.sort(pool, function(a, b)
-        local sa = self:tokenPriorityScore(a.part) - a.dist * 0.02
-        local sb = self:tokenPriorityScore(b.part) - b.dist * 0.02
+        local distWeight = farmCfg.distWeight or 0.09
+        local sa = self:tokenPriorityScore(a.part) - a.dist * distWeight
+        local sb = self:tokenPriorityScore(b.part) - b.dist * distWeight
         if sa == sb then
             return a.dist < b.dist
         end
@@ -2036,9 +2150,9 @@ function RageFarm:start()
 
                     local target = gameApi:pickTokenNear(
                         root.Position,
-                        cfg.scanRadius or 50,
+                        cfg.scanRadius or 120,
                         cfg.tokenPick or "Priority",
-                        cfg.tokenCandidates or 16,
+                        cfg.tokenCandidates or 24,
                         cfg
                     )
                     if not target then
@@ -2095,13 +2209,6 @@ return RageFarm]=],
 local ZoneFarm = {}
 ZoneFarm.__index = ZoneFarm
 
-local BURST_OFFSETS = {
-    Vector3.new(2.2, 0, 0),
-    Vector3.new(-2.2, 0, 0),
-    Vector3.new(0, 0, 2.2),
-    Vector3.new(0, 0, -2.2),
-}
-
 function ZoneFarm.new(app)
     return setmetatable({
         app = app,
@@ -2115,23 +2222,61 @@ function ZoneFarm.new(app)
     }, ZoneFarm)
 end
 
-function ZoneFarm:_hip(cfg)
-    return cfg.hipHeight or 2.25
+function ZoneFarm:_inFarmField(root)
+    if not self._routeField or not root then
+        return false
+    end
+    return self.app.fieldZones:isInField(self._routeField, root.Position)
 end
 
-function ZoneFarm:_snap(root, worldPos, cfg)
-    local gameApi = self.app.gameApi
-    local hip = self:_hip(cfg)
-    local cf = gameApi:snapToFieldSurface(self._fieldPart, worldPos, { hip = hip })
-    root.CFrame = cf
-    root.AssemblyLinearVelocity = Vector3.zero
-    root.AssemblyAngularVelocity = Vector3.zero
+function ZoneFarm:_flatDist(a, b)
+    return (Vector3.new(a.X, 0, a.Z) - Vector3.new(b.X, 0, b.Z)).Magnitude
+end
+
+function ZoneFarm:_prepHumanoid(root)
     local hum = root.Parent and root.Parent:FindFirstChildOfClass("Humanoid")
     if hum then
         hum.PlatformStand = false
         hum.Sit = false
+        hum.AutoRotate = true
     end
-    return cf
+end
+
+-- XZ only while already standing on the field.
+function ZoneFarm:_horizontalStep(root, point)
+    self:_prepHumanoid(root)
+    local rot = root.CFrame - root.CFrame.Position
+    root.CFrame = CFrame.new(point.X, root.Position.Y, point.Z) * rot
+    root.AssemblyLinearVelocity = Vector3.new(
+        root.AssemblyLinearVelocity.X * 0.2,
+        root.AssemblyLinearVelocity.Y,
+        root.AssemblyLinearVelocity.Z * 0.2
+    )
+end
+
+-- Place above the patch and let Roblox gravity land the player.
+function ZoneFarm:_dropOnto(root, point, cfg)
+    self:_prepHumanoid(root)
+    local gameApi = self.app.gameApi
+    local drop = cfg.dropHeight or 10
+    local stand = gameApi:snapToFieldSurface(self._fieldPart, point, { hip = 2.25 })
+    local dropPos = stand.Position + Vector3.new(0, drop, 0)
+    local rot = root.CFrame - root.CFrame.Position
+    root.CFrame = CFrame.new(dropPos) * rot
+    root.AssemblyAngularVelocity = Vector3.zero
+    root.AssemblyLinearVelocity = Vector3.zero
+end
+
+function ZoneFarm:_waitGroundedInZone(root, cfg)
+    local timeout = cfg.groundTimeout or 6
+    local deadline = os.clock() + timeout
+    while os.clock() < deadline do
+        if self.app.player:isGrounded(root) and self:_inFarmField(root) then
+            return true
+        end
+        task.wait(0.04)
+    end
+    return self.app.player:isGrounded(root) and self:_inFarmField(root)
 end
 
 function ZoneFarm:_rebuildRoute(cfg, root)
@@ -2154,27 +2299,6 @@ function ZoneFarm:_rebuildRoute(cfg, root)
     return true
 end
 
--- Small horizontal nudges on the same flower surface (no vertical hover).
-function ZoneFarm:_stepBurst(root, center, cfg)
-    if (cfg.burstHops or 0) <= 0 then
-        return
-    end
-    local gameApi = self.app.gameApi
-    local hops = cfg.burstHops or 4
-    local hip = self:_hip(cfg)
-    for i = 1, math.min(hops, #BURST_OFFSETS) do
-        local off = BURST_OFFSETS[i]
-        if cfg.burstJitter then
-            off = off + Vector3.new((math.random() - 0.5) * 0.6, 0, (math.random() - 0.5) * 0.6)
-        end
-        local target = center + off
-        root.CFrame = gameApi:snapToFieldSurface(self._fieldPart, target, { hip = hip })
-        root.AssemblyLinearVelocity = Vector3.zero
-        task.wait(cfg.burstGap or 0.02)
-    end
-    self:_snap(root, center, cfg)
-end
-
 function ZoneFarm:_pulseNearbyTokens(root, cfg)
     if not cfg.pulseTokensOnStep then
         return
@@ -2184,42 +2308,49 @@ function ZoneFarm:_pulseNearbyTokens(root, cfg)
         root.Position,
         cfg.tokenPulseRadius or 25,
         "Nearest",
-        6,
+        8,
         tf
     )
     if token then
-        self.app.gameApi:claimToken(token, root, tf.collectHold or 0.12, nil, tf)
-        self:_snap(root, root.Position, cfg)
+        self.app.gameApi:claimToken(token, root, tf.collectHold or 0.1, nil, tf)
     end
 end
 
 function ZoneFarm:_visitPoint(root, point, cfg)
-    self:_snap(root, point, cfg)
+    local fallStep = cfg.fallStep ~= false
+    local maxH = cfg.maxHorizontalStep or 14
 
-    local grounded = cfg.groundedFarm ~= false
-    local useBurst = cfg.pattern == "BreakBurst" or cfg.breakBurst
-    if useBurst and grounded then
-        self:_stepBurst(root, point, cfg)
-    elseif useBurst then
-        self:_stepBurst(root, point, cfg)
+    if not fallStep then
+        local gameApi = self.app.gameApi
+        root.CFrame = gameApi:snapToFieldSurface(self._fieldPart, point, { hip = cfg.hipHeight or 2.25 })
+        task.wait(cfg.dwell or 0.28)
+        self:_pulseNearbyTokens(root, cfg)
+        return
     end
 
-    local dwell = cfg.dwell or 0.3
-    local lock = cfg.lockPosition == true and not grounded
-    if grounded and cfg.lockPosition == nil then
-        lock = false
-    end
+    local flat = self:_flatDist(root.Position, point)
+    local grounded = self.app.player:isGrounded(root) and self:_inFarmField(root)
 
-    local ends = os.clock() + dwell
-    local nextResnap = 0
-    while os.clock() < ends do
-        if lock then
-            self:_snap(root, point, cfg)
-        elseif grounded and os.clock() >= nextResnap then
-            nextResnap = os.clock() + 0.2
-            self:_snap(root, root.Position, cfg)
+    if grounded and flat <= maxH then
+        self:_horizontalStep(root, point)
+        self.app.player:waitForGrounded(root, 0.8)
+    else
+        self:_dropOnto(root, point, cfg)
+        if not self:_waitGroundedInZone(root, cfg) then
+            return
         end
-        task.wait()
+    end
+
+    local dwell = cfg.dwell or 0.32
+    local ends = os.clock() + dwell
+    while os.clock() < ends do
+        if self.app.player:isGrounded(root) then
+            -- light horizontal correction only if we slid off the cell
+            if self:_flatDist(root.Position, point) > maxH * 0.6 then
+                self:_horizontalStep(root, point)
+            end
+        end
+        task.wait(0.08)
     end
 
     self:_pulseNearbyTokens(root, cfg)
@@ -2245,7 +2376,7 @@ function ZoneFarm:start()
         end
 
         self._acc += dt
-        if self._acc < (cfg.stepInterval or 0.06) then
+        if self._acc < (cfg.stepInterval or 0.08) then
             return
         end
         self._acc = 0
@@ -4930,7 +5061,7 @@ function UI.build(ctx)
     })
 
     local TokenTpBox = Tabs.Main:AddLeftGroupbox("Token teleport farm")
-    TokenTpBox:AddLabel("TP to token → collect → return to your spot.", true)
+    TokenTpBox:AddLabel("Snap tokens on the ground + touch/harvest pulses (not air hover).", true)
     TokenTpBox:AddToggle("TokenTpEnabled", {
         Text = "Token TP farm",
         Default = state.config.tokenFarm.enabled,
@@ -5289,8 +5420,8 @@ function UI.build(ctx)
 
     local ZoneBox = Tabs["Zone farm"]:AddLeftGroupbox("Grid autofarm")
     ZoneBox:AddLabel("Uses FlowerZones part bounds from live game.", true)
-    ZoneBox:AddLabel("Grounded farm: walks the FlowerZones top surface (not hover).", true)
-    ZoneBox:AddLabel("BreakBurst = small horizontal nudges on the flowers.", true)
+    ZoneBox:AddLabel("Fall-step: drops onto each cell, then walks XZ on the ground.", true)
+    ZoneBox:AddLabel("No air hover — waits until you are grounded in the field.", true)
     ZoneBox:AddToggle("ZoneFarmEnabled", {
         Text = "Zone grid farm",
         Default = state.config.zoneFarm.enabled == true,
@@ -6003,10 +6134,10 @@ ensure(ROOT .. "/UI")
 for rel, src in pairs(files) do
 	writefile(ROOT .. '/' .. rel, src)
 end
-writefile(ROOT .. "/VERSION.txt", "v27")
+writefile(ROOT .. "/VERSION.txt", "v28")
 getgenv().BSS_ROOT = ROOT
 local initPath = ROOT .. "/init.lua"
 local chunk = loadstring(readfile(initPath), initPath)
 if not chunk then error("[HiveLine] compile failed") end
 chunk()
-print("[HiveLine] v27 deployed and loaded from", ROOT)
+print("[HiveLine] v28 deployed and loaded from", ROOT)

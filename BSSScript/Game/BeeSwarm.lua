@@ -130,6 +130,73 @@ function BeeSwarm:_tokenSnapCFrame(token)
     return CFrame.new(token.Position + TOKEN_SNAP_OFFSET)
 end
 
+function BeeSwarm:_triggerHarvestPulse()
+    local hive = getgenv().HiveLine
+    if not hive or not hive.toolHooks then
+        return
+    end
+    pcall(function()
+        hive.toolHooks:tryEquipCollector()
+        local lc = hive.toolHooks:_getLocalCollect()
+        if lc then
+            hive.toolHooks:_toolCollectOnce(lc)
+        end
+    end)
+end
+
+function BeeSwarm:_runGroundCollect(root, token, duration, onPulse, positionGuard, opts)
+    opts = opts or {}
+    if not root.Parent or not token.Parent then
+        return
+    end
+
+    local hum = root.Parent:FindFirstChildOfClass("Humanoid")
+    if hum then
+        hum.PlatformStand = false
+    end
+
+    local pulseEvery = opts.pulseEvery or 0.05
+    local snapOffset = opts.snapOffset or TOKEN_SNAP_OFFSET
+    local endsAt = os.clock() + duration
+    local attempt = 0
+
+    while os.clock() < endsAt do
+        if not root.Parent or not token.Parent then
+            break
+        end
+        if not self:isUncollectedToken(token) then
+            break
+        end
+
+        attempt += 1
+        local tpos = token.Position
+        local y = tpos.Y + snapOffset.Y
+        if hum and self.services.Players.LocalPlayer then
+            local keepGround = math.abs(tpos.Y - root.Position.Y) < 10
+            if keepGround and hum.FloorMaterial ~= Enum.Material.Air then
+                y = root.Position.Y
+            end
+        end
+
+        local snap = CFrame.new(tpos.X, y, tpos.Z)
+        root.CFrame = snap
+        if positionGuard then
+            positionGuard:setTarget(snap)
+        end
+
+        if onPulse then
+            onPulse()
+        end
+        self:_triggerHarvestPulse()
+
+        if self:tokenPickupSucceeded(token) then
+            break
+        end
+
+        task.wait(pulseEvery)
+    end
+end
+
 function BeeSwarm:_runHoverCollect(root, token, duration, onPulse, positionGuard, opts)
     opts = opts or {}
     if not root.Parent or not token.Parent then
@@ -237,9 +304,13 @@ function BeeSwarm:claimToken(token, root, holdSeconds, positionGuard, farmCfg)
             return self:tokenPickupSucceeded(token)
         end
 
-        local hold = holdSeconds + (attempt - 1) * 0.08
+        local hold = holdSeconds + (attempt - 1) * 0.06
         local offset = offsets[((attempt - 1) % #offsets) + 1]
-        self:_runHoverCollect(root, token, hold, pulseTouch, positionGuard, {
+        local collectFn = self._runGroundCollect
+        if farmCfg.groundCollect == false then
+            collectFn = self._runHoverCollect
+        end
+        collectFn(self, root, token, hold, pulseTouch, positionGuard, {
             pulseEvery = pulseEvery,
             snapOffset = offset,
         })
@@ -713,8 +784,9 @@ function BeeSwarm:pickTokenNear(origin, radius, mode, maxCandidates, farmCfg)
     end
 
     table.sort(pool, function(a, b)
-        local sa = self:tokenPriorityScore(a.part) - a.dist * 0.02
-        local sb = self:tokenPriorityScore(b.part) - b.dist * 0.02
+        local distWeight = farmCfg.distWeight or 0.09
+        local sa = self:tokenPriorityScore(a.part) - a.dist * distWeight
+        local sb = self:tokenPriorityScore(b.part) - b.dist * distWeight
         if sa == sb then
             return a.dist < b.dist
         end

@@ -106,9 +106,9 @@ function RageFarm:start()
 
                     local target = gameApi:pickTokenNear(
                         root.Position,
-                        cfg.scanRadius or 50,
+                        cfg.scanRadius or 120,
                         cfg.tokenPick or "Priority",
-                        cfg.tokenCandidates or 16,
+                        cfg.tokenCandidates or 24,
                         cfg
                     )
                     if not target then
