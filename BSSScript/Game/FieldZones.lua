@@ -128,47 +128,50 @@ end
 function FieldZones:buildRoute(fieldName, opts)
     opts = opts or {}
     local part = self:getPlatform(fieldName)
-    if not part or not part:IsA("BasePart") then
+    if not part then
         return {}, nil
     end
 
     local spacing = math.max(opts.spacing or 12, 6)
     local margin = math.max(opts.margin or 6, 2)
     local pattern = opts.pattern or "ZigZag"
-    local cf = part.CFrame
-    local halfX = part.Size.X * 0.5 - margin
-    local halfZ = part.Size.Z * 0.5 - margin
-    local topLocalY = part.Size.Y * 0.5
+    local pos = part.Position
+    local size = part.Size
 
-    local function toWorld(localX, localZ)
-        return cf:PointToWorldSpace(Vector3.new(localX, topLocalY, localZ))
-    end
+    local minX = pos.X - size.X / 2 + margin
+    local maxX = pos.X + size.X / 2 - margin
+    local minZ = pos.Z - size.Z / 2 + margin
+    local maxZ = pos.Z + size.Z / 2 - margin
 
     local points = {}
 
     if pattern == "Spiral" then
-        local maxR = math.min(halfX, halfZ)
+        local maxR = math.min(size.X, size.Z) * 0.46
         local angle = 0
         local radius = margin
         while radius < maxR do
-            points[#points + 1] = toWorld(math.cos(angle) * radius, math.sin(angle) * radius)
+            points[#points + 1] = Vector3.new(
+                pos.X + math.cos(angle) * radius,
+                pos.Y,
+                pos.Z + math.sin(angle) * radius
+            )
             angle += 0.65
             radius += spacing * 0.14
         end
         return points, part
     end
 
-    local z = -halfZ
+    local z = minZ
     local row = 0
-    while z <= halfZ + 0.01 do
-        local xStart, xEnd, step = -halfX, halfX, spacing
+    while z <= maxZ do
+        local xStart, xEnd, step = minX, maxX, spacing
         if (pattern == "ZigZag" or pattern == "BreakBurst") and row % 2 == 1 then
-            xStart, xEnd, step = halfX, -halfX, -spacing
+            xStart, xEnd, step = maxX, minX, -spacing
         end
 
         local x = xStart
         while (step > 0 and x <= xEnd + 0.01) or (step < 0 and x >= xEnd - 0.01) do
-            points[#points + 1] = toWorld(x, z)
+            points[#points + 1] = Vector3.new(x, pos.Y, z)
             x += step
         end
 

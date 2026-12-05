@@ -1,74 +1,25 @@
 local ZoneFarm = {}
 ZoneFarm.__index = ZoneFarm
 
+local BURST_OFFSETS = {
+    Vector3.new(2.5, 0, 0),
+    Vector3.new(-2.5, 0, 0),
+    Vector3.new(0, 0, 2.5),
+    Vector3.new(0, 0, -2.5),
+    Vector3.new(1.8, 0, 1.8),
+    Vector3.new(-1.8, 0, -1.8),
+}
+
 function ZoneFarm.new(app)
     return setmetatable({
         app = app,
         _conn = nil,
         _route = nil,
         _routeField = nil,
-        _fieldPart = nil,
         _index = 1,
         _acc = 0,
         _busy = false,
     }, ZoneFarm)
-end
-
-function ZoneFarm:_inFarmField(root)
-    if not self._routeField or not root then
-        return false
-    end
-    return self.app.fieldZones:isInField(self._routeField, root.Position)
-end
-
-function ZoneFarm:_flatDist(a, b)
-    return (Vector3.new(a.X, 0, a.Z) - Vector3.new(b.X, 0, b.Z)).Magnitude
-end
-
-function ZoneFarm:_prepHumanoid(root)
-    local hum = root.Parent and root.Parent:FindFirstChildOfClass("Humanoid")
-    if hum then
-        hum.PlatformStand = false
-        hum.Sit = false
-        hum.AutoRotate = true
-    end
-end
-
--- XZ only while already standing on the field.
-function ZoneFarm:_horizontalStep(root, point)
-    self:_prepHumanoid(root)
-    local rot = root.CFrame - root.CFrame.Position
-    root.CFrame = CFrame.new(point.X, root.Position.Y, point.Z) * rot
-    root.AssemblyLinearVelocity = Vector3.new(
-        root.AssemblyLinearVelocity.X * 0.2,
-        root.AssemblyLinearVelocity.Y,
-        root.AssemblyLinearVelocity.Z * 0.2
-    )
-end
-
--- Place above the patch and let Roblox gravity land the player.
-function ZoneFarm:_dropOnto(root, point, cfg)
-    self:_prepHumanoid(root)
-    local gameApi = self.app.gameApi
-    local drop = cfg.dropHeight or 10
-    local stand = gameApi:snapToFieldSurface(self._fieldPart, point, { hip = 2.25 })
-    local dropPos = stand.Position + Vector3.new(0, drop, 0)
-    local rot = root.CFrame - root.CFrame.Position
-    root.CFrame = CFrame.new(dropPos) * rot
-    root.AssemblyAngularVelocity = Vector3.zero
-    root.AssemblyLinearVelocity = Vector3.zero
-end
-
-function ZoneFarm:_waitGroundedInZone(root, cfg)
-    local timeout = cfg.groundTimeout or 6
-    local deadline = os.clock() + timeout
-    while os.clock() < deadline do
-        if self.app.player:isGrounded(root) and self:_inFarmField(root) then
-            return true
-        end
-        task.wait(0.04)
-    end
-    return self.app.player:isGrounded(root) and self:_inFarmField(root)
 end
 
 function ZoneFarm:_rebuildRoute(cfg, root)
@@ -76,19 +27,34 @@ function ZoneFarm:_rebuildRoute(cfg, root)
     if not fieldName then
         return false
     end
-    local points, part = self.app.fieldZones:buildRoute(fieldName, {
+    local points = self.app.fieldZones:buildRoute(fieldName, {
         spacing = cfg.spacing,
         margin = cfg.margin,
         pattern = cfg.pattern,
     })
-    if #points == 0 or not part then
+    if #points == 0 then
         return false
     end
     self._route = points
     self._routeField = fieldName
-    self._fieldPart = part
     self._index = 1
     return true
+end
+
+function ZoneFarm:_stepBurst(root, center, cfg)
+    local gameApi = self.app.gameApi
+    local hops = cfg.burstHops or 4
+    for i = 1, math.min(hops, #BURST_OFFSETS) do
+        local off = BURST_OFFSETS[i]
+        if cfg.burstJitter then
+            off = off + Vector3.new(math.random() - 0.5, 0, math.random() - 0.5)
+        end
+        root.CFrame = gameApi:raycastStandCFrame(center + off, 3.2)
+        root.AssemblyLinearVelocity = Vector3.zero
+        task.wait(cfg.burstGap or 0.022)
+    end
+    root.CFrame = gameApi:raycastStandCFrame(center, 3.5)
+    root.AssemblyLinearVelocity = Vector3.zero
 end
 
 function ZoneFarm:_pulseNearbyTokens(root, cfg)
@@ -100,49 +66,37 @@ function ZoneFarm:_pulseNearbyTokens(root, cfg)
         root.Position,
         cfg.tokenPulseRadius or 25,
         "Nearest",
-        8,
+        6,
         tf
     )
     if token then
-        self.app.gameApi:claimToken(token, root, tf.collectHold or 0.1, nil, tf)
+        self.app.gameApi:claimToken(token, root, tf.collectHold or 0.12, nil, tf)
     end
 end
 
 function ZoneFarm:_visitPoint(root, point, cfg)
-    local fallStep = cfg.fallStep ~= false
-    local maxH = cfg.maxHorizontalStep or 14
+    local gameApi = self.app.gameApi
+    root.CFrame = gameApi:raycastStandCFrame(point, 3.5)
+    root.AssemblyLinearVelocity = Vector3.zero
+    root.AssemblyAngularVelocity = Vector3.zero
 
-    if not fallStep then
-        local gameApi = self.app.gameApi
-        root.CFrame = gameApi:snapToFieldSurface(self._fieldPart, point, { hip = cfg.hipHeight or 2.25 })
-        task.wait(cfg.dwell or 0.28)
-        self:_pulseNearbyTokens(root, cfg)
-        return
+    if cfg.pattern == "BreakBurst" or cfg.breakBurst then
+        self:_stepBurst(root, point, cfg)
     end
 
-    local flat = self:_flatDist(root.Position, point)
-    local grounded = self.app.player:isGrounded(root) and self:_inFarmField(root)
-
-    if grounded and flat <= maxH then
-        self:_horizontalStep(root, point)
-        self.app.player:waitForGrounded(root, 0.8)
-    else
-        self:_dropOnto(root, point, cfg)
-        if not self:_waitGroundedInZone(root, cfg) then
-            return
-        end
+    local hum = root.Parent and root.Parent:FindFirstChildOfClass("Humanoid")
+    if hum then
+        hum.PlatformStand = false
     end
 
-    local dwell = cfg.dwell or 0.32
+    local dwell = cfg.dwell or 0.3
     local ends = os.clock() + dwell
     while os.clock() < ends do
-        if self.app.player:isGrounded(root) then
-            -- light horizontal correction only if we slid off the cell
-            if self:_flatDist(root.Position, point) > maxH * 0.6 then
-                self:_horizontalStep(root, point)
-            end
+        if cfg.lockPosition then
+            root.CFrame = gameApi:raycastStandCFrame(point, 3.5)
+            root.AssemblyLinearVelocity = Vector3.zero
         end
-        task.wait(0.08)
+        task.wait()
     end
 
     self:_pulseNearbyTokens(root, cfg)
@@ -168,7 +122,7 @@ function ZoneFarm:start()
         end
 
         self._acc += dt
-        if self._acc < (cfg.stepInterval or 0.08) then
+        if self._acc < (cfg.stepInterval or 0.06) then
             return
         end
         self._acc = 0
@@ -207,13 +161,11 @@ function ZoneFarm:stop()
     end
     self._busy = false
     self._route = nil
-    self._fieldPart = nil
     self._index = 1
 end
 
 function ZoneFarm:rebuildNow()
     self._route = nil
-    self._fieldPart = nil
 end
 
 return ZoneFarm

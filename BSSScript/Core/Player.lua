@@ -28,42 +28,6 @@ function PlayerUtil:alive()
     return hum ~= nil and hum.Health > 0
 end
 
-function PlayerUtil:isGrounded(root)
-    root = root or self:root()
-    local hum = self:humanoid()
-    if not root or not hum then
-        return false
-    end
-
-    if hum.FloorMaterial ~= Enum.Material.Air then
-        return true
-    end
-
-    local state = hum:GetState()
-    if
-        state == Enum.HumanoidStateType.Running
-        or state == Enum.HumanoidStateType.Landed
-        or state == Enum.HumanoidStateType.RunningNoPhysics
-    then
-        return math.abs(root.AssemblyLinearVelocity.Y) < 3.5
-    end
-
-    return false
-end
-
-function PlayerUtil:waitForGrounded(root, timeout)
-    root = root or self:root()
-    timeout = timeout or 5
-    local deadline = os.clock() + timeout
-    while os.clock() < deadline do
-        if self:isGrounded(root) then
-            return true
-        end
-        task.wait(0.03)
-    end
-    return self:isGrounded(root)
-end
-
 function PlayerUtil:waitForCharacter()
     local char = self.localPlayer.Character
     if char and char:FindFirstChild("HumanoidRootPart") then

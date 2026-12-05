@@ -42,7 +42,7 @@ function FieldAutofarm:apply(cfg)
     end
 
     if cfg.teleportOnStart ~= false and self._startedField ~= fieldName then
-        self.app.gameApi:teleportToField(fieldName, root, self.app.fieldZones)
+        self.app.gameApi:teleportToField(fieldName, root)
         self._startedField = fieldName
         task.defer(function()
             if self.app.zoneFarm then

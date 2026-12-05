@@ -130,73 +130,6 @@ function BeeSwarm:_tokenSnapCFrame(token)
     return CFrame.new(token.Position + TOKEN_SNAP_OFFSET)
 end
 
-function BeeSwarm:_triggerHarvestPulse()
-    local hive = getgenv().HiveLine
-    if not hive or not hive.toolHooks then
-        return
-    end
-    pcall(function()
-        hive.toolHooks:tryEquipCollector()
-        local lc = hive.toolHooks:_getLocalCollect()
-        if lc then
-            hive.toolHooks:_toolCollectOnce(lc)
-        end
-    end)
-end
-
-function BeeSwarm:_runGroundCollect(root, token, duration, onPulse, positionGuard, opts)
-    opts = opts or {}
-    if not root.Parent or not token.Parent then
-        return
-    end
-
-    local hum = root.Parent:FindFirstChildOfClass("Humanoid")
-    if hum then
-        hum.PlatformStand = false
-    end
-
-    local pulseEvery = opts.pulseEvery or 0.05
-    local snapOffset = opts.snapOffset or TOKEN_SNAP_OFFSET
-    local endsAt = os.clock() + duration
-    local attempt = 0
-
-    while os.clock() < endsAt do
-        if not root.Parent or not token.Parent then
-            break
-        end
-        if not self:isUncollectedToken(token) then
-            break
-        end
-
-        attempt += 1
-        local tpos = token.Position
-        local y = tpos.Y + snapOffset.Y
-        if hum and self.services.Players.LocalPlayer then
-            local keepGround = math.abs(tpos.Y - root.Position.Y) < 10
-            if keepGround and hum.FloorMaterial ~= Enum.Material.Air then
-                y = root.Position.Y
-            end
-        end
-
-        local snap = CFrame.new(tpos.X, y, tpos.Z)
-        root.CFrame = snap
-        if positionGuard then
-            positionGuard:setTarget(snap)
-        end
-
-        if onPulse then
-            onPulse()
-        end
-        self:_triggerHarvestPulse()
-
-        if self:tokenPickupSucceeded(token) then
-            break
-        end
-
-        task.wait(pulseEvery)
-    end
-end
-
 function BeeSwarm:_runHoverCollect(root, token, duration, onPulse, positionGuard, opts)
     opts = opts or {}
     if not root.Parent or not token.Parent then
@@ -304,13 +237,9 @@ function BeeSwarm:claimToken(token, root, holdSeconds, positionGuard, farmCfg)
             return self:tokenPickupSucceeded(token)
         end
 
-        local hold = holdSeconds + (attempt - 1) * 0.06
+        local hold = holdSeconds + (attempt - 1) * 0.08
         local offset = offsets[((attempt - 1) % #offsets) + 1]
-        local collectFn = self._runGroundCollect
-        if farmCfg.groundCollect == false then
-            collectFn = self._runHoverCollect
-        end
-        collectFn(self, root, token, hold, pulseTouch, positionGuard, {
+        self:_runHoverCollect(root, token, hold, pulseTouch, positionGuard, {
             pulseEvery = pulseEvery,
             snapOffset = offset,
         })
@@ -474,82 +403,28 @@ function BeeSwarm:fieldPosition(fieldName)
     return self._fields[fieldName]
 end
 
-function BeeSwarm:_fieldRaycastInclude(fieldPart)
-    local include = {}
-    if not fieldPart then
-        return include
-    end
-    if fieldPart:IsA("BasePart") then
-        include[#include + 1] = fieldPart
-    end
-    for _, desc in ipairs(fieldPart:GetDescendants()) do
-        if desc:IsA("BasePart") and desc.Transparency < 1 then
-            include[#include + 1] = desc
-        end
-    end
-    return include
-end
-
--- Stand on the flower patch (FlowerZones part + ZoneGroup), not mid-air above the part center.
-function BeeSwarm:snapToFieldSurface(fieldPart, worldPos, opts)
-    opts = opts or {}
-    local hip = opts.hip or 2.25
-    local xz = Vector3.new(worldPos.X, 0, worldPos.Z)
-
-    local include = self:_fieldRaycastInclude(fieldPart)
-    if #include > 0 then
-        local topHint = worldPos.Y
-        if fieldPart and fieldPart:IsA("BasePart") then
-            topHint = fieldPart.Position.Y + fieldPart.Size.Y * 0.5
-        end
-        local params = RaycastParams.new()
-        params.FilterType = Enum.RaycastFilterType.Include
-        params.FilterDescendantsInstances = include
-        local origin = Vector3.new(worldPos.X, topHint + 60, worldPos.Z)
-        local result = self.services.Workspace:Raycast(origin, Vector3.new(0, -160, 0), params)
-        if result then
-            return CFrame.new(result.Position + Vector3.new(0, hip, 0))
-        end
-        if fieldPart and fieldPart:IsA("BasePart") then
-            local localPt = fieldPart.CFrame:PointToObjectSpace(worldPos)
-            local onTop = fieldPart.CFrame:PointToWorldSpace(
-                Vector3.new(localPt.X, fieldPart.Size.Y * 0.5, localPt.Z)
-            )
-            return CFrame.new(onTop + Vector3.new(0, hip, 0))
-        end
-    end
-
-    return CFrame.new(xz.X, worldPos.Y + hip, xz.Z)
-end
-
-function BeeSwarm:raycastStandCFrame(target, lift, fieldPart)
-    if fieldPart then
-        return self:snapToFieldSurface(fieldPart, target, { hip = lift or 2.25 })
-    end
-    lift = lift or 2.5
+function BeeSwarm:raycastStandCFrame(target, lift)
+    lift = lift or 4
     local character = self.services.Players.LocalPlayer.Character
     local params = RaycastParams.new()
     params.FilterType = Enum.RaycastFilterType.Blacklist
     if character then
         params.FilterDescendantsInstances = { character }
     end
-    local origin = target + Vector3.new(0, 120, 0)
-    local result = self.services.Workspace:Raycast(origin, Vector3.new(0, -280, 0), params)
+    local origin = target + Vector3.new(0, 250, 0)
+    local result = self.services.Workspace:Raycast(origin, Vector3.new(0, -500, 0), params)
     if result then
         return CFrame.new(result.Position + Vector3.new(0, lift, 0))
     end
     return CFrame.new(target + Vector3.new(0, lift, 0))
 end
 
-function BeeSwarm:teleportToField(fieldName, root, fieldZones)
+function BeeSwarm:teleportToField(fieldName, root)
     local pos = self:fieldPosition(fieldName)
     if not pos or not root then
         return false
     end
-    local part = fieldZones and fieldZones.getPlatform and fieldZones:getPlatform(fieldName)
-    root.CFrame = self:raycastStandCFrame(pos, 2.25, part)
-    root.AssemblyLinearVelocity = Vector3.zero
-    root.AssemblyAngularVelocity = Vector3.zero
+    root.CFrame = self:raycastStandCFrame(pos, 4)
     return true
 end
 
@@ -784,9 +659,8 @@ function BeeSwarm:pickTokenNear(origin, radius, mode, maxCandidates, farmCfg)
     end
 
     table.sort(pool, function(a, b)
-        local distWeight = farmCfg.distWeight or 0.09
-        local sa = self:tokenPriorityScore(a.part) - a.dist * distWeight
-        local sb = self:tokenPriorityScore(b.part) - b.dist * distWeight
+        local sa = self:tokenPriorityScore(a.part) - a.dist * 0.02
+        local sb = self:tokenPriorityScore(b.part) - b.dist * 0.02
         if sa == sb then
             return a.dist < b.dist
         end

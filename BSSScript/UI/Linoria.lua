@@ -156,7 +156,7 @@ function UI.build(ctx)
     })
 
     local TokenTpBox = Tabs.Main:AddLeftGroupbox("Token teleport farm")
-    TokenTpBox:AddLabel("Snap tokens on the ground + touch/harvest pulses (not air hover).", true)
+    TokenTpBox:AddLabel("TP to token → collect → return to your spot.", true)
     TokenTpBox:AddToggle("TokenTpEnabled", {
         Text = "Token TP farm",
         Default = state.config.tokenFarm.enabled,
@@ -515,8 +515,8 @@ function UI.build(ctx)
 
     local ZoneBox = Tabs["Zone farm"]:AddLeftGroupbox("Grid autofarm")
     ZoneBox:AddLabel("Uses FlowerZones part bounds from live game.", true)
-    ZoneBox:AddLabel("Fall-step: drops onto each cell, then walks XZ on the ground.", true)
-    ZoneBox:AddLabel("No air hover — waits until you are grounded in the field.", true)
+    ZoneBox:AddLabel("Uses FlowerZones part bounds from live game.", true)
+    ZoneBox:AddLabel("BreakBurst = grid + micro-TP jitter (client only).", true)
     ZoneBox:AddToggle("ZoneFarmEnabled", {
         Text = "Zone grid farm",
         Default = state.config.zoneFarm.enabled == true,
@@ -622,7 +622,7 @@ function UI.build(ctx)
         Func = function()
             local field = Options.FieldSelect.Value
             local root = state.player:root()
-            if root and state.gameApi:teleportToField(field, root, state.fieldZones) then
+            if root and state.gameApi:teleportToField(field, root) then
                 Library:Notify("Teleported to " .. field, 3)
             else
                 Library:Notify("Could not teleport", 3)

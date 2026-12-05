@@ -94,7 +94,7 @@ function HoneyConvert:_runConvert()
     root = self.app.player:root()
     if root then
         if cfg.returnToField ~= false and self._returnField then
-            self.app.gameApi:teleportToField(self._returnField, root, self.app.fieldZones)
+            self.app.gameApi:teleportToField(self._returnField, root)
         elseif self._returnCf then
             root.CFrame = self._returnCf
         end
