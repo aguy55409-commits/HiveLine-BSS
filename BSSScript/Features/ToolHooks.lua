@@ -650,6 +650,14 @@ function ToolHooks:start()
             self:applyGatherPatch()
         end
 
+        local harvest = self.app.config.harvest or {}
+        if harvest.enabled == false then
+            return
+        end
+        if harvest.onlyOnField and self.app.gameApi and not self.app.gameApi:playerOnField() then
+            return
+        end
+
         self._fireAcc += dt
         if self._fireAcc >= interval then
             self._fireAcc = 0

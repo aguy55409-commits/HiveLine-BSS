@@ -53,6 +53,15 @@ function RageFarm:start()
             return
         end
 
+        local returnSpot = root.CFrame
+
+        if cfg.fieldOnly and self.app.fieldZones then
+            local onField = self.app.fieldZones:isInAnyField(root.Position)
+            if not onField then
+                return
+            end
+        end
+
         if cfg.mobAvoid then
             local threat, dist = self.app.gameApi:nearestThreat(
                 root.Position,
@@ -60,28 +69,22 @@ function RageFarm:start()
                 localPlayer
             )
             if threat and dist < (cfg.mobRadius or 28) then
+                if cfg.autoSafeSnap and not self:getAnchor() then
+                    self:setAnchor(returnSpot)
+                end
                 local safe = self:getAnchor()
                 if safe then
                     root.CFrame = safe
                 end
-                return
+                if cfg.pauseOnMob ~= false then
+                    return
+                end
             end
         end
 
         local gameApi = self.app.gameApi
-        local token = gameApi:pickTokenNear(
-            root.Position,
-            cfg.scanRadius or 50,
-            cfg.tokenPick or "Priority",
-            cfg.tokenCandidates or 16
-        )
-
-        if not token then
-            return
-        end
-
-        local returnSpot = root.CFrame
         local hold = cfg.collectHold or TOKEN_HOLD
+        local chainMax = math.clamp(cfg.chainCount or 3, 1, 12)
         self._busy = true
 
         task.spawn(function()
@@ -91,8 +94,44 @@ function RageFarm:start()
                 guard:begin(root)
             end
 
+            local stats = self.app.sessionStats
+            local collected = 0
+            local failures = 0
+
             pcall(function()
-                gameApi:claimToken(token, root, hold, guard)
+                while collected < chainMax do
+                    if not root.Parent or not self.app.player:alive() then
+                        break
+                    end
+
+                    local target = gameApi:pickTokenNear(
+                        root.Position,
+                        cfg.scanRadius or 50,
+                        cfg.tokenPick or "Priority",
+                        cfg.tokenCandidates or 16,
+                        cfg
+                    )
+                    if not target then
+                        break
+                    end
+
+                    local ok = gameApi:claimToken(target, root, hold, guard, cfg)
+                    if stats then
+                        stats:recordCollect(ok)
+                    end
+
+                    if ok then
+                        collected += 1
+                        failures = 0
+                    else
+                        gameApi:markTokenFailed(target, cfg.failCooldown or 8)
+                        failures += 1
+                        if failures >= 2 then
+                            break
+                        end
+                    end
+                end
+
                 if cfg.returnToSpot ~= false and root.Parent then
                     if guard then
                         guard:setTarget(returnSpot)

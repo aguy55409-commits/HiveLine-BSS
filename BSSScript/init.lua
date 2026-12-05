@@ -23,9 +23,11 @@ local function import(path)
 end
 
 local Services = import("Core/Services.lua")
+local GuiTheme = import("Core/GuiTheme.lua")
 local Config = import("Config/Default.lua")
 local PlayerUtil = import("Core/Player.lua")
 local BeeSwarm = import("Game/BeeSwarm.lua")
+local FieldZones = import("Game/FieldZones.lua")
 local Movement = import("Features/Movement.lua")
 local Collector = import("Features/Collector.lua")
 local RageFarm = import("Features/RageFarm.lua")
@@ -34,6 +36,16 @@ local MobKite = import("Features/MobKite.lua")
 local TokenEsp = import("Features/TokenEsp.lua")
 local MobEsp = import("Features/MobEsp.lua")
 local QoL = import("Features/QoL.lua")
+local SessionStats = import("Features/SessionStats.lua")
+local TokenBeams = import("Features/TokenBeams.lua")
+local FarmBrain = import("Features/FarmBrain.lua")
+local MobRadar = import("Features/MobRadar.lua")
+local ZoneFarm = import("Features/ZoneFarm.lua")
+local AntiAfk = import("Features/AntiAfk.lua")
+local HiveHud = import("Features/HiveHud.lua")
+local HoneyConvert = import("Features/HoneyConvert.lua")
+local FieldAutofarm = import("Features/FieldAutofarm.lua")
+local PromoCodes = import("Features/PromoCodes.lua")
 local ToolHooks = import("Features/ToolHooks.lua")
 local ConfigStore = import("Core/ConfigStore.lua")
 local ConfigSection = import("UI/ConfigSection.lua")
@@ -52,9 +64,24 @@ local state = {
     tokenEsp = nil,
     mobEsp = nil,
     qol = nil,
+    sessionStats = nil,
+    tokenBeams = nil,
+    fieldZones = nil,
+    farmBrain = nil,
+    mobRadar = nil,
+    zoneFarm = nil,
+    antiAfk = nil,
+    hiveHud = nil,
+    honeyConvert = nil,
+    fieldAutofarm = nil,
+    promoCodes = nil,
+    guiTheme = GuiTheme,
     toolHooks = nil,
     ui = nil,
 }
+
+state.fieldZones = FieldZones.new(Services)
+state.gameApi:setFieldZones(state.fieldZones)
 
 state.movement = Movement.new(state)
 state.collector = Collector.new(state)
@@ -64,6 +91,16 @@ state.mobKite = MobKite.new(state)
 state.tokenEsp = TokenEsp.new(state)
 state.mobEsp = MobEsp.new(state)
 state.qol = QoL.new(state)
+state.sessionStats = SessionStats.new()
+state.tokenBeams = TokenBeams.new(state)
+state.farmBrain = FarmBrain.new(state)
+state.mobRadar = MobRadar.new(state)
+state.zoneFarm = ZoneFarm.new(state)
+state.antiAfk = AntiAfk.new(state)
+state.hiveHud = HiveHud.new(state, GuiTheme)
+state.honeyConvert = HoneyConvert.new(state)
+state.fieldAutofarm = FieldAutofarm.new(state)
+state.promoCodes = PromoCodes.new(state)
 state.toolHooks = ToolHooks.new(state)
 
 state.movement:start()
@@ -72,6 +109,15 @@ if state.config.visual.tokenEsp then
 end
 state.toolHooks:start()
 state.qol:start()
+if state.config.qol.antiAfk ~= false then
+    state.antiAfk:start()
+end
+if state.config.hiveHud and state.config.hiveHud.enabled ~= false then
+    state.hiveHud:start()
+end
+if state.config.honeyConvert and state.config.honeyConvert.enabled then
+    state.honeyConvert:start()
+end
 state.mobKite:start()
 if state.config.tokenFarm.enabled then
     state.rageFarm:start()
@@ -96,6 +142,30 @@ local function shutdownFeatures()
     if state.qol then
         state.qol:stop()
     end
+    if state.tokenBeams then
+        state.tokenBeams:stop()
+    end
+    if state.farmBrain then
+        state.farmBrain:stop()
+    end
+    if state.mobRadar then
+        state.mobRadar:stop()
+    end
+    if state.zoneFarm then
+        state.zoneFarm:stop()
+    end
+    if state.antiAfk then
+        state.antiAfk:stop()
+    end
+    if state.hiveHud then
+        state.hiveHud:stop()
+    end
+    if state.honeyConvert then
+        state.honeyConvert:stop()
+    end
+    if state.fieldAutofarm then
+        state.fieldAutofarm:stop()
+    end
     if state.toolHooks then
         state.toolHooks:stop()
     end
@@ -113,5 +183,13 @@ state.ui = UI.build({
     configSection = ConfigSection,
 })
 
+state.farmBrain:start()
+if state.config.visual.mobRadar then
+    state.mobRadar:start()
+    state.mobRadar:setEnabled(true)
+end
+
 getgenv().HiveLine = state
-print("[HiveLine] loaded v20 — ConfigStore save/load + safer harvest (no equip remote)")
+state.promoCodes:maybeAutoRedeem()
+
+print("[HiveLine] loaded v25 — hive HUD, smart farm, codes, convert")
