@@ -19,6 +19,9 @@ function MobKite:_returnHome(root)
         root.AssemblyLinearVelocity = Vector3.zero
         root.AssemblyAngularVelocity = Vector3.zero
     end
+    if self.app.farmAvatar then
+        self.app.farmAvatar:release("mobKite")
+    end
     self._kiting = false
     self._origin = nil
 end
@@ -32,8 +35,12 @@ function MobKite:_orbitAroundMob(root, mobPart, cfg, dt)
     end
 
     local r = cfg.orbitRadius or 16
-    local offset = Vector3.new(math.cos(self._orbitAngle) * r, 3.2, math.sin(self._orbitAngle) * r)
-    local target = mobPos + offset
+    local flat = Vector3.new(math.cos(self._orbitAngle) * r, 0, math.sin(self._orbitAngle) * r)
+    local groundY = self._origin and self._origin.Position.Y or mobPos.Y
+    if cfg.lockGroundHeight ~= false and self._origin then
+        groundY = self._origin.Position.Y
+    end
+    local target = Vector3.new(mobPos.X + flat.X, groundY, mobPos.Z + flat.Z)
     root.CFrame = CFrame.new(target)
     root.AssemblyLinearVelocity = Vector3.zero
     root.AssemblyAngularVelocity = Vector3.zero
@@ -80,6 +87,10 @@ function MobKite:start()
                 self._kiting = true
                 self._orbitAngle = 0
                 self._flip = 1
+                local avatar = self.app.farmAvatar
+                if avatar then
+                    avatar:acquire("mobKite", self._origin)
+                end
             end
             return
         end

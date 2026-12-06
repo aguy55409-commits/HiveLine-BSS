@@ -7,7 +7,6 @@ function HoneyConvert.new(app)
         _conn = nil,
         _busy = false,
         _returnCf = nil,
-        _returnField = nil,
     }, HoneyConvert)
 end
 
@@ -41,6 +40,17 @@ function HoneyConvert:_shouldConvert()
     return self:_pollenRatio(snap) >= (cfg.minFillRatio or 0.92)
 end
 
+function HoneyConvert:_restoreSavedPosition(root)
+    if not root or not self._returnCf then
+        return
+    end
+    root.CFrame = self._returnCf
+    pcall(function()
+        root.AssemblyLinearVelocity = Vector3.zero
+        root.AssemblyAngularVelocity = Vector3.zero
+    end)
+end
+
 function HoneyConvert:_runConvert()
     local cfg = self.app.config.honeyConvert
     local root = self.app.player:root()
@@ -50,13 +60,8 @@ function HoneyConvert:_runConvert()
 
     self._busy = true
     self._returnCf = root.CFrame
-    self._returnField = self.app.fieldZones:nearestField(root.Position)
 
-    local wasZone = self.app.config.zoneFarm and self.app.config.zoneFarm.enabled
     local wasToken = self.app.config.tokenFarm and self.app.config.tokenFarm.enabled
-    if self.app.zoneFarm then
-        self.app.zoneFarm:stop()
-    end
     if self.app.rageFarm then
         self.app.rageFarm:stop()
     end
@@ -92,23 +97,12 @@ function HoneyConvert:_runConvert()
     end
 
     root = self.app.player:root()
-    if root then
-        if cfg.returnToField ~= false and self._returnField then
-            self.app.gameApi:teleportToField(self._returnField, root)
-        elseif self._returnCf then
-            root.CFrame = self._returnCf
-        end
+    if root and cfg.returnToSavedPosition ~= false then
+        self:_restoreSavedPosition(root)
     end
 
     self._busy = false
 
-    if wasZone and self.app.config.zoneFarm then
-        self.app.config.zoneFarm.enabled = true
-        if self.app.zoneFarm then
-            self.app.zoneFarm:rebuildNow()
-            self.app.zoneFarm:start()
-        end
-    end
     if wasToken and self.app.config.tokenFarm and self.app.config.tokenFarm.enabled then
         if self.app.rageFarm then
             self.app.rageFarm:start()

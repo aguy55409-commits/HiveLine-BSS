@@ -8,7 +8,7 @@ import subprocess
 from pathlib import Path
 
 ROOT_NAME = "HiveLine"
-HIVELINE_VERSION = "v33"
+HIVELINE_VERSION = "v36"
 BSS = Path(__file__).resolve().parents[1]
 REL_FILES = [
     "init.lua",
@@ -22,8 +22,8 @@ REL_FILES = [
     "Features/Movement.lua",
     "Features/Collector.lua",
     "Features/RageFarm.lua",
-    "Features/ZoneFarm.lua",
     "Features/PositionGuard.lua",
+    "Features/FarmAvatar.lua",
     "Features/MobKite.lua",
     "Features/TokenEsp.lua",
     "Features/TokenBeams.lua",
@@ -35,7 +35,6 @@ REL_FILES = [
     "Features/AntiAfk.lua",
     "Features/HiveHud.lua",
     "Features/HoneyConvert.lua",
-    "Features/FieldAutofarm.lua",
     "Features/PromoCodes.lua",
     "Features/ToolHooks.lua",
     "UI/ConfigSection.lua",
@@ -103,8 +102,19 @@ def main() -> None:
     loader = BSS / "loader.lua"
     loader.write_text(source, encoding="utf-8")
     (BSS / "VERSION.txt").write_text(HIVELINE_VERSION + "\n", encoding="utf-8")
+    manifest = {
+        "version": HIVELINE_VERSION,
+        "repo": "aguy55409-commits/HiveLine-BSS",
+        "branch": "main",
+        "files": [rel.replace("\\", "/") for rel, _ in entries],
+    }
+    (BSS / "deploy_manifest.json").write_text(
+        json.dumps(manifest, indent=2) + "\n",
+        encoding="utf-8",
+    )
     print("wrote", out, "bytes", len(source))
     print("wrote", loader, "bytes", len(source))
+    print("wrote", BSS / "deploy_manifest.json")
 
 
 if __name__ == "__main__":

@@ -1,71 +1,202 @@
 --[[
-  HiveLine auto-update entry — always pulls latest main from GitHub (no manual version bumps).
+  HiveLine entry — always downloads the newest files from GitHub main, then runs.
 
-  loadstring(game:HttpGet("https://raw.githubusercontent.com/aguy55409-commits/HiveLine-BSS/main/BSSScript/entry.lua?nocache=" .. tostring(os.time())))()
+  loadstring(game:HttpGet("https://raw.githubusercontent.com/aguy55409-commits/HiveLine-BSS/main/BSSScript/entry.lua?nocache=" .. tostring(os.time()) .. "_" .. tostring(math.random(1, 1e9))))()
+
+  Tip: the ?nocache= on entry.lua matters so your executor does not reuse an old copy of this file.
 ]]
 
 local REPO = "aguy55409-commits/HiveLine-BSS"
 local BRANCH = "main"
-local RAW = "https://raw.githubusercontent.com/" .. REPO .. "/" .. BRANCH .. "/BSSScript"
+local SCRIPT_ROOT = "BSSScript"
+local LOCAL_ROOT = "HiveLine"
+
 local Http = game:GetService("HttpService")
 
 local function bust(url)
     local sep = string.find(url, "?", 1, true) and "&" or "?"
-    return url .. sep .. "hlcache=" .. tostring(os.time()) .. "_" .. tostring(math.random(1, 1e9))
+    return url
+        .. sep
+        .. "hlcache="
+        .. tostring(os.time())
+        .. "_"
+        .. tostring(math.random(1, 1e9))
 end
 
-local function fetch(url)
-    return game:HttpGet(bust(url))
+local function httpGet(url)
+    local target = bust(url)
+    local req = (syn and syn.request)
+        or (http and http.request)
+        or (fluxus and fluxus.request)
+        or request
+    if req then
+        local ok, res = pcall(function()
+            return req({
+                Url = target,
+                Method = "GET",
+                Headers = {
+                    ["Cache-Control"] = "no-cache, no-store, must-revalidate",
+                    Pragma = "no-cache",
+                },
+            })
+        end)
+        if ok and res and res.Body and #res.Body > 0 then
+            return res.Body
+        end
+    end
+    if game.HttpGet then
+        return game:HttpGet(target)
+    end
+    return game:HttpGetAsync(target)
 end
 
-local gitRef = BRANCH
-pcall(function()
-    local json = fetch("https://api.github.com/repos/" .. REPO .. "/commits/" .. BRANCH)
-    local data = Http:JSONDecode(json)
-    if data and type(data.sha) == "string" and #data.sha >= 7 then
-        gitRef = data.sha:sub(1, 7)
-    end
-end)
-
-local versionLabel = "latest"
-pcall(function()
-    local ver = fetch(RAW .. "/VERSION.txt")
-    ver = ver and ver:gsub("%s+", "")
-    if ver and ver ~= "" then
-        versionLabel = ver
-    end
-end)
-
-getgenv().HIVELINE_VERSION = versionLabel
-getgenv().HIVELINE_GIT_REF = gitRef
-
-print("[HiveLine] auto-update →", versionLabel, "(@" .. gitRef .. ")")
-
-local loaderUrl = string.format(
-    "https://raw.githubusercontent.com/%s/%s/BSSScript/loader.lua",
-    REPO,
-    gitRef
-)
-
-local ok, body = pcall(function()
-    return fetch(loaderUrl)
-end)
-if not ok or type(body) ~= "string" or #body < 80000 then
-    loaderUrl = RAW .. "/loader.lua"
-    ok, body = pcall(function()
-        return fetch(loaderUrl)
+local function latestCommitRef()
+    local ok, json = pcall(function()
+        return httpGet(
+            "https://api.github.com/repos/"
+                .. REPO
+                .. "/commits/"
+                .. BRANCH
+        )
     end)
+    if not ok or type(json) ~= "string" or json == "" then
+        return BRANCH
+    end
+    local data = nil
+    pcall(function()
+        data = Http:JSONDecode(json)
+    end)
+    if data and type(data.sha) == "string" and #data.sha >= 7 then
+        return data.sha
+    end
+    return BRANCH
 end
-if not ok or type(body) ~= "string" or #body < 80000 then
-    error(
-        "[HiveLine] Could not download loader ("
-            .. tostring(body and #body or 0)
-            .. " bytes). Need HttpGet + HttpService."
+
+local function rawFileUrl(gitRef, relPath)
+    return string.format(
+        "https://raw.githubusercontent.com/%s/%s/%s/%s",
+        REPO,
+        gitRef,
+        SCRIPT_ROOT,
+        relPath
     )
 end
 
-local chunk = loadstring(body, "HiveLine-loader-" .. versionLabel)
-if not chunk then
-    error("[HiveLine] failed to compile loader")
+local function ensureTree()
+    if not isfolder(LOCAL_ROOT) then
+        makefolder(LOCAL_ROOT)
+    end
+    for _, sub in ipairs({ "Core", "Config", "Game", "Features", "UI" }) do
+        local p = LOCAL_ROOT .. "/" .. sub
+        if not isfolder(p) then
+            makefolder(p)
+        end
+    end
 end
-chunk()
+
+local function writeLocal(rel, body)
+    if type(body) ~= "string" or body == "" then
+        return false
+    end
+    writefile(LOCAL_ROOT .. "/" .. rel, body)
+    return true
+end
+
+local function deployFromManifest(gitRef)
+    local manifestSrc = nil
+    pcall(function()
+        manifestSrc = httpGet(rawFileUrl(gitRef, "deploy_manifest.json"))
+    end)
+    if type(manifestSrc) ~= "string" or #manifestSrc < 4 then
+        return false, "no manifest"
+    end
+
+    local manifest = nil
+    local decodeOk = pcall(function()
+        manifest = Http:JSONDecode(manifestSrc)
+    end)
+    if not decodeOk or type(manifest) ~= "table" or type(manifest.files) ~= "table" then
+        return false, "bad manifest"
+    end
+
+    local version = manifest.version or "latest"
+    getgenv().HIVELINE_VERSION = version
+    getgenv().HIVELINE_GIT_REF = gitRef
+
+    ensureTree()
+
+    for _, rel in ipairs(manifest.files) do
+        if type(rel) ~= "string" or rel == "" then
+            return false, "bad manifest entry"
+        end
+        local body = httpGet(rawFileUrl(gitRef, rel))
+        if not writeLocal(rel, body) then
+            return false, "empty file: " .. rel
+        end
+    end
+
+    writefile(LOCAL_ROOT .. "/VERSION.txt", tostring(version))
+    return true, version
+end
+
+local function deployFromLoader(gitRef)
+    local body = httpGet(rawFileUrl(gitRef, "loader.lua"))
+    if type(body) ~= "string" or #body < 50000 then
+        return false
+    end
+    local chunk = loadstring(body, "HiveLine-loader")
+    if not chunk then
+        return false
+    end
+    chunk()
+    return true
+end
+
+local function runInit()
+    getgenv().BSS_ROOT = LOCAL_ROOT
+    local initPath = LOCAL_ROOT .. "/init.lua"
+    if not readfile then
+        error("[HiveLine] readfile is required after deploy")
+    end
+    local src = readfile(initPath)
+    if not src or src == "" then
+        error("[HiveLine] init.lua missing after deploy")
+    end
+    local chunk = loadstring(src, initPath)
+    if not chunk then
+        error("[HiveLine] failed to compile init.lua")
+    end
+    chunk()
+end
+
+local gitRef = latestCommitRef()
+getgenv().HIVELINE_GIT_REF = gitRef
+
+print("[HiveLine] auto-update from", REPO, "@" .. tostring(gitRef))
+
+local ok, detail = deployFromManifest(gitRef)
+if not ok and gitRef ~= BRANCH then
+    ok, detail = deployFromManifest(BRANCH)
+    if ok then
+        gitRef = BRANCH
+        getgenv().HIVELINE_GIT_REF = gitRef
+    end
+end
+
+if ok then
+    print("[HiveLine] deployed", tostring(detail), "from manifest")
+    runInit()
+    return
+end
+
+print("[HiveLine] manifest deploy failed (" .. tostring(detail) .. "), trying loader.lua…")
+
+local loaderOk = deployFromLoader(gitRef)
+if not loaderOk and gitRef ~= BRANCH then
+    loaderOk = deployFromLoader(BRANCH)
+end
+if loaderOk then
+    return
+end
+
+error("[HiveLine] Could not download HiveLine (manifest + loader). Need HttpGet and writefile.")

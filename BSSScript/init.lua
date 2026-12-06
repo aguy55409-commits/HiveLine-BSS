@@ -1,4 +1,4 @@
-local HIVELINE_VERSION = (getgenv().HIVELINE_VERSION or "v32")
+local HIVELINE_VERSION = (getgenv().HIVELINE_VERSION or "v36")
 if type(HIVELINE_VERSION) == "string" then
     HIVELINE_VERSION = HIVELINE_VERSION:gsub("%s+", "")
 end
@@ -38,6 +38,7 @@ local Movement = import("Features/Movement.lua")
 local Collector = import("Features/Collector.lua")
 local RageFarm = import("Features/RageFarm.lua")
 local PositionGuard = import("Features/PositionGuard.lua")
+local FarmAvatar = import("Features/FarmAvatar.lua")
 local MobKite = import("Features/MobKite.lua")
 local TokenEsp = import("Features/TokenEsp.lua")
 local MobEsp = import("Features/MobEsp.lua")
@@ -46,11 +47,9 @@ local SessionStats = import("Features/SessionStats.lua")
 local TokenBeams = import("Features/TokenBeams.lua")
 local FarmBrain = import("Features/FarmBrain.lua")
 local MobRadar = import("Features/MobRadar.lua")
-local ZoneFarm = import("Features/ZoneFarm.lua")
 local AntiAfk = import("Features/AntiAfk.lua")
 local HiveHud = import("Features/HiveHud.lua")
 local HoneyConvert = import("Features/HoneyConvert.lua")
-local FieldAutofarm = import("Features/FieldAutofarm.lua")
 local PromoCodes = import("Features/PromoCodes.lua")
 local ToolHooks = import("Features/ToolHooks.lua")
 local ConfigStore = import("Core/ConfigStore.lua")
@@ -66,6 +65,7 @@ local state = {
     collector = nil,
     rageFarm = nil,
     positionGuard = nil,
+    farmAvatar = nil,
     mobKite = nil,
     tokenEsp = nil,
     mobEsp = nil,
@@ -75,11 +75,9 @@ local state = {
     fieldZones = nil,
     farmBrain = nil,
     mobRadar = nil,
-    zoneFarm = nil,
     antiAfk = nil,
     hiveHud = nil,
     honeyConvert = nil,
-    fieldAutofarm = nil,
     promoCodes = nil,
     guiTheme = GuiTheme,
     toolHooks = nil,
@@ -93,6 +91,7 @@ state.movement = Movement.new(state)
 state.collector = Collector.new(state)
 state.rageFarm = RageFarm.new(state)
 state.positionGuard = PositionGuard.new(state)
+state.farmAvatar = FarmAvatar.new(state)
 state.mobKite = MobKite.new(state)
 state.tokenEsp = TokenEsp.new(state)
 state.mobEsp = MobEsp.new(state)
@@ -101,11 +100,9 @@ state.sessionStats = SessionStats.new()
 state.tokenBeams = TokenBeams.new(state)
 state.farmBrain = FarmBrain.new(state)
 state.mobRadar = MobRadar.new(state)
-state.zoneFarm = ZoneFarm.new(state)
 state.antiAfk = AntiAfk.new(state)
 state.hiveHud = HiveHud.new(state, GuiTheme)
 state.honeyConvert = HoneyConvert.new(state)
-state.fieldAutofarm = FieldAutofarm.new(state)
 state.promoCodes = PromoCodes.new(state)
 state.toolHooks = ToolHooks.new(state)
 
@@ -139,6 +136,9 @@ local function shutdownFeatures()
     if state.rageFarm then
         state.rageFarm:stop()
     end
+    if state.farmAvatar then
+        state.farmAvatar:stop()
+    end
     if state.mobKite then
         state.mobKite:stop()
     end
@@ -160,9 +160,6 @@ local function shutdownFeatures()
     if state.mobRadar then
         state.mobRadar:stop()
     end
-    if state.zoneFarm then
-        state.zoneFarm:stop()
-    end
     if state.antiAfk then
         state.antiAfk:stop()
     end
@@ -171,9 +168,6 @@ local function shutdownFeatures()
     end
     if state.honeyConvert then
         state.honeyConvert:stop()
-    end
-    if state.fieldAutofarm then
-        state.fieldAutofarm:stop()
     end
     if state.toolHooks then
         state.toolHooks:stop()
@@ -201,7 +195,7 @@ end
 getgenv().HiveLine = state
 state.promoCodes:maybeAutoRedeem()
 
-print("[HiveLine] loaded " .. HIVELINE_VERSION .. " — hive HUD, smart farm, codes, convert")
+print("[HiveLine] loaded " .. HIVELINE_VERSION .. " — hive HUD, convert, codes")
 
 pcall(function()
     game:GetService("StarterGui"):SetCore("SendNotification", {

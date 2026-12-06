@@ -1,10 +1,10 @@
 -- HiveLine deploy + load (generated)
-getgenv().HIVELINE_VERSION = "v33"
-print("[HiveLine] deploying v33 bundle to HiveLine/")
+getgenv().HIVELINE_VERSION = "v36"
+print("[HiveLine] deploying v36 bundle to HiveLine/")
 local ROOT = "HiveLine"
 local files = {
 	["init.lua"] = [=[
-local HIVELINE_VERSION = (getgenv().HIVELINE_VERSION or "v32")
+local HIVELINE_VERSION = (getgenv().HIVELINE_VERSION or "v36")
 if type(HIVELINE_VERSION) == "string" then
     HIVELINE_VERSION = HIVELINE_VERSION:gsub("%s+", "")
 end
@@ -44,6 +44,7 @@ local Movement = import("Features/Movement.lua")
 local Collector = import("Features/Collector.lua")
 local RageFarm = import("Features/RageFarm.lua")
 local PositionGuard = import("Features/PositionGuard.lua")
+local FarmAvatar = import("Features/FarmAvatar.lua")
 local MobKite = import("Features/MobKite.lua")
 local TokenEsp = import("Features/TokenEsp.lua")
 local MobEsp = import("Features/MobEsp.lua")
@@ -52,11 +53,9 @@ local SessionStats = import("Features/SessionStats.lua")
 local TokenBeams = import("Features/TokenBeams.lua")
 local FarmBrain = import("Features/FarmBrain.lua")
 local MobRadar = import("Features/MobRadar.lua")
-local ZoneFarm = import("Features/ZoneFarm.lua")
 local AntiAfk = import("Features/AntiAfk.lua")
 local HiveHud = import("Features/HiveHud.lua")
 local HoneyConvert = import("Features/HoneyConvert.lua")
-local FieldAutofarm = import("Features/FieldAutofarm.lua")
 local PromoCodes = import("Features/PromoCodes.lua")
 local ToolHooks = import("Features/ToolHooks.lua")
 local ConfigStore = import("Core/ConfigStore.lua")
@@ -72,6 +71,7 @@ local state = {
     collector = nil,
     rageFarm = nil,
     positionGuard = nil,
+    farmAvatar = nil,
     mobKite = nil,
     tokenEsp = nil,
     mobEsp = nil,
@@ -81,11 +81,9 @@ local state = {
     fieldZones = nil,
     farmBrain = nil,
     mobRadar = nil,
-    zoneFarm = nil,
     antiAfk = nil,
     hiveHud = nil,
     honeyConvert = nil,
-    fieldAutofarm = nil,
     promoCodes = nil,
     guiTheme = GuiTheme,
     toolHooks = nil,
@@ -99,6 +97,7 @@ state.movement = Movement.new(state)
 state.collector = Collector.new(state)
 state.rageFarm = RageFarm.new(state)
 state.positionGuard = PositionGuard.new(state)
+state.farmAvatar = FarmAvatar.new(state)
 state.mobKite = MobKite.new(state)
 state.tokenEsp = TokenEsp.new(state)
 state.mobEsp = MobEsp.new(state)
@@ -107,11 +106,9 @@ state.sessionStats = SessionStats.new()
 state.tokenBeams = TokenBeams.new(state)
 state.farmBrain = FarmBrain.new(state)
 state.mobRadar = MobRadar.new(state)
-state.zoneFarm = ZoneFarm.new(state)
 state.antiAfk = AntiAfk.new(state)
 state.hiveHud = HiveHud.new(state, GuiTheme)
 state.honeyConvert = HoneyConvert.new(state)
-state.fieldAutofarm = FieldAutofarm.new(state)
 state.promoCodes = PromoCodes.new(state)
 state.toolHooks = ToolHooks.new(state)
 
@@ -145,6 +142,9 @@ local function shutdownFeatures()
     if state.rageFarm then
         state.rageFarm:stop()
     end
+    if state.farmAvatar then
+        state.farmAvatar:stop()
+    end
     if state.mobKite then
         state.mobKite:stop()
     end
@@ -166,9 +166,6 @@ local function shutdownFeatures()
     if state.mobRadar then
         state.mobRadar:stop()
     end
-    if state.zoneFarm then
-        state.zoneFarm:stop()
-    end
     if state.antiAfk then
         state.antiAfk:stop()
     end
@@ -177,9 +174,6 @@ local function shutdownFeatures()
     end
     if state.honeyConvert then
         state.honeyConvert:stop()
-    end
-    if state.fieldAutofarm then
-        state.fieldAutofarm:stop()
     end
     if state.toolHooks then
         state.toolHooks:stop()
@@ -207,7 +201,7 @@ end
 getgenv().HiveLine = state
 state.promoCodes:maybeAutoRedeem()
 
-print("[HiveLine] loaded " .. HIVELINE_VERSION .. " — hive HUD, smart farm, codes, convert")
+print("[HiveLine] loaded " .. HIVELINE_VERSION .. " — hive HUD, convert, codes")
 
 pcall(function()
     game:GetService("StarterGui"):SetCore("SendNotification", {
@@ -639,6 +633,12 @@ return {
             [3] = nil,
         },
     },
+    farmPresence = {
+        enabled = true,
+        localDecoy = true,
+        greenBox = true,
+        cameraOnDecoy = true,
+    },
     mobKite = {
         enabled = false,
         triggerRadius = 28,
@@ -646,23 +646,7 @@ return {
         orbitRadius = 16,
         orbitSpeed = 3,
         teleportInterval = 0.07,
-    },
-    zoneFarm = {
-        enabled = false,
-        field = "Auto",
-        pattern = "BreakBurst",
-        spacing = 12,
-        margin = 8,
-        dwell = 0.28,
-        stepInterval = 0.05,
-        burstHops = 5,
-        burstGap = 0.022,
-        burstJitter = true,
-        breakBurst = true,
-        lockPosition = false,
-        loopRoute = true,
-        pulseTokensOnStep = false,
-        tokenPulseRadius = 22,
+        lockGroundHeight = true,
     },
     hiveHud = {
         enabled = true,
@@ -676,15 +660,7 @@ return {
         maxWait = 28,
         pollInterval = 0.2,
         hiveSettle = 0.35,
-        returnToField = true,
-    },
-    fieldAutofarm = {
-        enabled = false,
-        field = "Sunflower Field",
-        pattern = "BreakBurst",
-        teleportOnStart = true,
-        enableHarvest = true,
-        pulseTokens = false,
+        returnToSavedPosition = true,
     },
     promoCodes = {
         autoOnLoad = false,
@@ -1946,6 +1922,12 @@ function RageFarm:start()
                 guard:begin(root)
             end
 
+            local avatar = self.app.farmAvatar
+            local usePresence = avatar and (self.app.config.farmPresence == nil or self.app.config.farmPresence.enabled ~= false)
+            if usePresence then
+                avatar:acquire("tokenFarm", returnSpot)
+            end
+
             local stats = self.app.sessionStats
             local ok = false
 
@@ -1978,6 +1960,10 @@ function RageFarm:start()
                 end
             end
 
+            if usePresence and avatar then
+                avatar:release("tokenFarm")
+            end
+
             self._busy = false
         end)
     end)
@@ -1991,181 +1977,12 @@ function RageFarm:stop()
     self._busy = false
     self._acc = 0
     self:_releaseGuard()
+    if self.app.farmAvatar then
+        self.app.farmAvatar:release("tokenFarm")
+    end
 end
 
 return RageFarm]=],
-	["Features/ZoneFarm.lua"] = [=[
-local ZoneFarm = {}
-ZoneFarm.__index = ZoneFarm
-
-local BURST_OFFSETS = {
-    Vector3.new(2.5, 0, 0),
-    Vector3.new(-2.5, 0, 0),
-    Vector3.new(0, 0, 2.5),
-    Vector3.new(0, 0, -2.5),
-    Vector3.new(1.8, 0, 1.8),
-    Vector3.new(-1.8, 0, -1.8),
-}
-
-function ZoneFarm.new(app)
-    return setmetatable({
-        app = app,
-        _conn = nil,
-        _route = nil,
-        _routeField = nil,
-        _index = 1,
-        _acc = 0,
-        _busy = false,
-    }, ZoneFarm)
-end
-
-function ZoneFarm:_rebuildRoute(cfg, root)
-    local fieldName = self.app.fieldZones:resolveFieldName(cfg.field, root.Position)
-    if not fieldName then
-        return false
-    end
-    local points = self.app.fieldZones:buildRoute(fieldName, {
-        spacing = cfg.spacing,
-        margin = cfg.margin,
-        pattern = cfg.pattern,
-    })
-    if #points == 0 then
-        return false
-    end
-    self._route = points
-    self._routeField = fieldName
-    self._index = 1
-    return true
-end
-
-function ZoneFarm:_stepBurst(root, center, cfg)
-    local gameApi = self.app.gameApi
-    local hops = cfg.burstHops or 4
-    for i = 1, math.min(hops, #BURST_OFFSETS) do
-        local off = BURST_OFFSETS[i]
-        if cfg.burstJitter then
-            off = off + Vector3.new(math.random() - 0.5, 0, math.random() - 0.5)
-        end
-        root.CFrame = gameApi:raycastStandCFrame(center + off, 3.2)
-        root.AssemblyLinearVelocity = Vector3.zero
-        task.wait(cfg.burstGap or 0.022)
-    end
-    root.CFrame = gameApi:raycastStandCFrame(center, 3.5)
-    root.AssemblyLinearVelocity = Vector3.zero
-end
-
-function ZoneFarm:_pulseNearbyTokens(root, cfg)
-    if not cfg.pulseTokensOnStep then
-        return
-    end
-    local tf = self.app.config.tokenFarm
-    local token = self.app.gameApi:pickTokenNear(
-        root.Position,
-        cfg.tokenPulseRadius or 25,
-        "Nearest",
-        6,
-        tf
-    )
-    if token then
-        self.app.gameApi:claimToken(token, root, tf.collectHold or 0.12, nil)
-    end
-end
-
-function ZoneFarm:_visitPoint(root, point, cfg)
-    local gameApi = self.app.gameApi
-    root.CFrame = gameApi:raycastStandCFrame(point, 3.5)
-    root.AssemblyLinearVelocity = Vector3.zero
-    root.AssemblyAngularVelocity = Vector3.zero
-
-    if cfg.pattern == "BreakBurst" or cfg.breakBurst then
-        self:_stepBurst(root, point, cfg)
-    end
-
-    local hum = root.Parent and root.Parent:FindFirstChildOfClass("Humanoid")
-    if hum then
-        hum.PlatformStand = false
-    end
-
-    local dwell = cfg.dwell or 0.3
-    local ends = os.clock() + dwell
-    while os.clock() < ends do
-        if cfg.lockPosition then
-            root.CFrame = gameApi:raycastStandCFrame(point, 3.5)
-            root.AssemblyLinearVelocity = Vector3.zero
-        end
-        task.wait()
-    end
-
-    self:_pulseNearbyTokens(root, cfg)
-end
-
-function ZoneFarm:start()
-    self:stop()
-    self._conn = self.app.services.RunService.Heartbeat:Connect(function(dt)
-        local cfg = self.app.config.zoneFarm
-        if not cfg or not cfg.enabled then
-            return
-        end
-        if self._busy then
-            return
-        end
-        if self.app.honeyConvert and self.app.honeyConvert:blocksFarming() then
-            return
-        end
-
-        local root = self.app.player:root()
-        if not root or not self.app.player:alive() then
-            return
-        end
-
-        self._acc += dt
-        if self._acc < (cfg.stepInterval or 0.06) then
-            return
-        end
-        self._acc = 0
-
-        if not self._route or self._routeField ~= self.app.fieldZones:resolveFieldName(cfg.field, root.Position) then
-            if not self:_rebuildRoute(cfg, root) then
-                return
-            end
-        end
-
-        if self._index > #self._route then
-            self._index = 1
-            if cfg.loopRoute == false then
-                cfg.enabled = false
-                return
-            end
-        end
-
-        local point = self._route[self._index]
-        self._index += 1
-        self._busy = true
-
-        task.spawn(function()
-            pcall(function()
-                self:_visitPoint(root, point, cfg)
-            end)
-            self._busy = false
-        end)
-    end)
-end
-
-function ZoneFarm:stop()
-    if self._conn then
-        self._conn:Disconnect()
-        self._conn = nil
-    end
-    self._busy = false
-    self._route = nil
-    self._index = 1
-end
-
-function ZoneFarm:rebuildNow()
-    self._route = nil
-end
-
-return ZoneFarm]=],
 	["Features/PositionGuard.lua"] = [=[
 local PositionGuard = {}
 PositionGuard.__index = PositionGuard
@@ -2253,6 +2070,284 @@ function PositionGuard:endSession()
 end
 
 return PositionGuard]=],
+	["Features/FarmAvatar.lua"] = [=[
+local FarmAvatar = {}
+FarmAvatar.__index = FarmAvatar
+
+local BOX_NAME = "HiveLine_ServerBox"
+local DECOY_NAME = "HiveLine_LocalDecoy"
+local GREEN = Color3.fromRGB(72, 220, 108)
+
+function FarmAvatar.new(app)
+    local self = setmetatable({
+        app = app,
+        _refs = {},
+        _anchor = nil,
+        _conn = nil,
+        _decoy = nil,
+        _savedCam = nil,
+        _ltm = {},
+        _partState = {},
+        _box = nil,
+        _charConn = nil,
+    }, FarmAvatar)
+    return self
+end
+
+function FarmAvatar:_cfg()
+    local c = self.app.config.farmPresence
+    if not c then
+        return { enabled = true, localDecoy = true, greenBox = true, cameraOnDecoy = true }
+    end
+    return c
+end
+
+function FarmAvatar:active()
+    return next(self._refs) ~= nil
+end
+
+function FarmAvatar:setAnchor(cf)
+    if cf then
+        self._anchor = cf
+    end
+end
+
+function FarmAvatar:_hideRealLocal(char)
+    self._ltm = {}
+    for _, inst in ipairs(char:GetDescendants()) do
+        if inst:IsA("BasePart") then
+            self._ltm[inst] = inst.LocalTransparencyModifier
+            inst.LocalTransparencyModifier = 1
+        end
+    end
+end
+
+function FarmAvatar:_showRealLocal()
+    for part, mod in pairs(self._ltm) do
+        if part and part.Parent then
+            part.LocalTransparencyModifier = mod
+        end
+    end
+    self._ltm = {}
+end
+
+function FarmAvatar:_applyGreenBox(char, root)
+    local cfg = self:_cfg()
+    if not cfg.greenBox then
+        return
+    end
+
+    self._partState = {}
+    for _, inst in ipairs(char:GetDescendants()) do
+        if inst:IsA("BasePart") and inst ~= self._box then
+            self._partState[inst] = {
+                Transparency = inst.Transparency,
+                Material = inst.Material,
+                Color = inst.Color,
+            }
+            inst.Transparency = 1
+            inst.CanCollide = false
+        end
+    end
+
+    if self._box and self._box.Parent then
+        self._box:Destroy()
+    end
+
+    local box = Instance.new("Part")
+    box.Name = BOX_NAME
+    box.Size = Vector3.new(4.2, 5.8, 2.4)
+    box.Color = GREEN
+    box.Material = Enum.Material.Neon
+    box.Transparency = 0.08
+    box.CanCollide = false
+    box.Massless = true
+    box.CFrame = root.CFrame
+    box.Parent = char
+
+    local weld = Instance.new("WeldConstraint")
+    weld.Part0 = root
+    weld.Part1 = box
+    weld.Parent = box
+
+    self._box = box
+end
+
+function FarmAvatar:_removeGreenBox(char)
+    if self._box then
+        pcall(function()
+            self._box:Destroy()
+        end)
+        self._box = nil
+    end
+    for part, state in pairs(self._partState) do
+        if part and part.Parent and part.Name ~= BOX_NAME then
+            part.Transparency = state.Transparency
+            part.Material = state.Material
+            part.Color = state.Color
+        end
+    end
+    self._partState = {}
+end
+
+function FarmAvatar:_destroyDecoy()
+    if self._decoy then
+        pcall(function()
+            self._decoy:Destroy()
+        end)
+        self._decoy = nil
+    end
+end
+
+function FarmAvatar:_buildDecoy(char, anchor)
+    local cfg = self:_cfg()
+    if not cfg.localDecoy then
+        return
+    end
+
+    self:_destroyDecoy()
+
+    local clone = char:Clone()
+    clone.Name = DECOY_NAME
+
+    for _, inst in ipairs(clone:GetDescendants()) do
+        if inst:IsA("Script") or inst:IsA("LocalScript") then
+            inst:Destroy()
+        elseif inst:IsA("BasePart") then
+            inst.Anchored = true
+            inst.CanCollide = false
+            inst.Massless = true
+        end
+    end
+
+    local hum = clone:FindFirstChildOfClass("Humanoid")
+    if hum then
+        hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+        hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+        hum.PlatformStand = false
+    end
+
+    clone.Parent = workspace
+    clone:PivotTo(anchor)
+    self._decoy = clone
+
+    local cam = workspace.CurrentCamera
+    if cfg.cameraOnDecoy and hum and cam then
+        self._savedCam = cam.CameraSubject
+        cam.CameraSubject = hum
+    end
+end
+
+function FarmAvatar:_syncDecoy()
+    local cfg = self:_cfg()
+    if not cfg.localDecoy or not self._decoy or not self._anchor then
+        return
+    end
+    if self._decoy.Parent then
+        self._decoy:PivotTo(self._anchor)
+    end
+end
+
+function FarmAvatar:_start(anchorCf)
+    local cfg = self:_cfg()
+    if not cfg.enabled then
+        return
+    end
+
+    local char = self.app.player:character()
+    local root = self.app.player:root()
+    if not char or not root then
+        return
+    end
+
+    self._anchor = anchorCf or root.CFrame
+
+    self:_hideRealLocal(char)
+    self:_applyGreenBox(char, root)
+    self:_buildDecoy(char, self._anchor)
+
+    if self._conn then
+        self._conn:Disconnect()
+    end
+    self._conn = self.app.services.RunService.RenderStepped:Connect(function()
+        self:_syncDecoy()
+    end)
+
+    if self._charConn then
+        self._charConn:Disconnect()
+    end
+    local lp = self.app.services.Players.LocalPlayer
+    self._charConn = lp.CharacterAdded:Connect(function()
+        self._refs = {}
+        self:_teardown()
+    end)
+end
+
+function FarmAvatar:_teardown()
+    if self._conn then
+        self._conn:Disconnect()
+        self._conn = nil
+    end
+
+    local char = self.app.player:character()
+    if char then
+        self:_removeGreenBox(char)
+        self:_showRealLocal()
+    else
+        self._ltm = {}
+        self._partState = {}
+    end
+
+    self:_destroyDecoy()
+
+    local cam = workspace.CurrentCamera
+    if cam and self._savedCam then
+        cam.CameraSubject = self._savedCam
+    end
+    self._savedCam = nil
+    self._anchor = nil
+end
+
+function FarmAvatar:acquire(reason, anchorCf)
+    if type(reason) ~= "string" then
+        reason = "default"
+    end
+    local wasActive = self:active()
+    self._refs[reason] = true
+    if anchorCf then
+        self._anchor = anchorCf
+    end
+    if not wasActive then
+        self:_start(anchorCf)
+    elseif anchorCf and self._decoy then
+        self._decoy:PivotTo(anchorCf)
+    end
+end
+
+function FarmAvatar:release(reason)
+    if type(reason) ~= "string" then
+        reason = "default"
+    end
+    self._refs[reason] = nil
+    if not self:active() then
+        self:_teardown()
+        if self._charConn then
+            self._charConn:Disconnect()
+            self._charConn = nil
+        end
+    end
+end
+
+function FarmAvatar:stop()
+    self._refs = {}
+    self:_teardown()
+    if self._charConn then
+        self._charConn:Disconnect()
+        self._charConn = nil
+    end
+end
+
+return FarmAvatar]=],
 	["Features/MobKite.lua"] = [=[
 local MobKite = {}
 MobKite.__index = MobKite
@@ -2275,6 +2370,9 @@ function MobKite:_returnHome(root)
         root.AssemblyLinearVelocity = Vector3.zero
         root.AssemblyAngularVelocity = Vector3.zero
     end
+    if self.app.farmAvatar then
+        self.app.farmAvatar:release("mobKite")
+    end
     self._kiting = false
     self._origin = nil
 end
@@ -2288,8 +2386,12 @@ function MobKite:_orbitAroundMob(root, mobPart, cfg, dt)
     end
 
     local r = cfg.orbitRadius or 16
-    local offset = Vector3.new(math.cos(self._orbitAngle) * r, 3.2, math.sin(self._orbitAngle) * r)
-    local target = mobPos + offset
+    local flat = Vector3.new(math.cos(self._orbitAngle) * r, 0, math.sin(self._orbitAngle) * r)
+    local groundY = self._origin and self._origin.Position.Y or mobPos.Y
+    if cfg.lockGroundHeight ~= false and self._origin then
+        groundY = self._origin.Position.Y
+    end
+    local target = Vector3.new(mobPos.X + flat.X, groundY, mobPos.Z + flat.Z)
     root.CFrame = CFrame.new(target)
     root.AssemblyLinearVelocity = Vector3.zero
     root.AssemblyAngularVelocity = Vector3.zero
@@ -2336,6 +2438,10 @@ function MobKite:start()
                 self._kiting = true
                 self._orbitAngle = 0
                 self._flip = 1
+                local avatar = self.app.farmAvatar
+                if avatar then
+                    avatar:acquire("mobKite", self._origin)
+                end
             end
             return
         end
@@ -3447,13 +3553,6 @@ function HiveHud:_farmModeLine()
     if self.app.honeyConvert and self.app.honeyConvert:blocksFarming() then
         return "Converting @ hive"
     end
-    if cfg.fieldAutofarm and cfg.fieldAutofarm.enabled then
-        local f = cfg.fieldAutofarm.field or "Auto"
-        return "Smart farm · " .. f
-    end
-    if cfg.zoneFarm and cfg.zoneFarm.enabled then
-        return "Zone · " .. (cfg.zoneFarm.field or "Auto")
-    end
     if cfg.tokenFarm and cfg.tokenFarm.enabled then
         return "Token TP farm"
     end
@@ -3546,7 +3645,6 @@ function HoneyConvert.new(app)
         _conn = nil,
         _busy = false,
         _returnCf = nil,
-        _returnField = nil,
     }, HoneyConvert)
 end
 
@@ -3580,6 +3678,17 @@ function HoneyConvert:_shouldConvert()
     return self:_pollenRatio(snap) >= (cfg.minFillRatio or 0.92)
 end
 
+function HoneyConvert:_restoreSavedPosition(root)
+    if not root or not self._returnCf then
+        return
+    end
+    root.CFrame = self._returnCf
+    pcall(function()
+        root.AssemblyLinearVelocity = Vector3.zero
+        root.AssemblyAngularVelocity = Vector3.zero
+    end)
+end
+
 function HoneyConvert:_runConvert()
     local cfg = self.app.config.honeyConvert
     local root = self.app.player:root()
@@ -3589,13 +3698,8 @@ function HoneyConvert:_runConvert()
 
     self._busy = true
     self._returnCf = root.CFrame
-    self._returnField = self.app.fieldZones:nearestField(root.Position)
 
-    local wasZone = self.app.config.zoneFarm and self.app.config.zoneFarm.enabled
     local wasToken = self.app.config.tokenFarm and self.app.config.tokenFarm.enabled
-    if self.app.zoneFarm then
-        self.app.zoneFarm:stop()
-    end
     if self.app.rageFarm then
         self.app.rageFarm:stop()
     end
@@ -3631,23 +3735,12 @@ function HoneyConvert:_runConvert()
     end
 
     root = self.app.player:root()
-    if root then
-        if cfg.returnToField ~= false and self._returnField then
-            self.app.gameApi:teleportToField(self._returnField, root)
-        elseif self._returnCf then
-            root.CFrame = self._returnCf
-        end
+    if root and cfg.returnToSavedPosition ~= false then
+        self:_restoreSavedPosition(root)
     end
 
     self._busy = false
 
-    if wasZone and self.app.config.zoneFarm then
-        self.app.config.zoneFarm.enabled = true
-        if self.app.zoneFarm then
-            self.app.zoneFarm:rebuildNow()
-            self.app.zoneFarm:start()
-        end
-    end
     if wasToken and self.app.config.tokenFarm and self.app.config.tokenFarm.enabled then
         if self.app.rageFarm then
             self.app.rageFarm:start()
@@ -3682,87 +3775,6 @@ function HoneyConvert:stop()
 end
 
 return HoneyConvert]=],
-	["Features/FieldAutofarm.lua"] = [=[
-local FieldAutofarm = {}
-FieldAutofarm.__index = FieldAutofarm
-
-function FieldAutofarm.new(app)
-    return setmetatable({
-        app = app,
-        _startedField = nil,
-        _ownsZone = false,
-    }, FieldAutofarm)
-end
-
-function FieldAutofarm:apply(cfg)
-    cfg = cfg or self.app.config.fieldAutofarm
-    if not cfg or not cfg.enabled then
-        self._startedField = nil
-        return
-    end
-
-    local root = self.app.player:root()
-    if not root then
-        return
-    end
-
-    local fieldName = cfg.field
-    if not fieldName or fieldName == "Auto" then
-        fieldName = self.app.fieldZones:nearestField(root.Position)
-    end
-    if not fieldName then
-        return
-    end
-
-    local zf = self.app.config.zoneFarm
-    zf.field = fieldName
-    zf.enabled = true
-    self._ownsZone = true
-    if cfg.pattern and cfg.pattern ~= "" then
-        zf.pattern = cfg.pattern
-    end
-    if cfg.enableHarvest ~= false then
-        self.app.config.harvest.enabled = true
-    end
-    if cfg.pulseTokens == true then
-        zf.pulseTokensOnStep = true
-    end
-
-    if cfg.teleportOnStart ~= false and self._startedField ~= fieldName then
-        self.app.gameApi:teleportToField(fieldName, root)
-        self._startedField = fieldName
-        task.defer(function()
-            if self.app.zoneFarm then
-                self.app.zoneFarm:rebuildNow()
-            end
-        end)
-    end
-
-    if self.app.zoneFarm and not self.app.zoneFarm._conn then
-        self.app.zoneFarm:start()
-    elseif self.app.zoneFarm then
-        self.app.zoneFarm:rebuildNow()
-    end
-
-    if self.app.config.tokenFarm and self.app.config.tokenFarm.enabled and self.app.rageFarm then
-        self.app.config.tokenFarm.enabled = false
-        self.app.rageFarm:stop()
-    end
-end
-
-function FieldAutofarm:stop()
-    self._startedField = nil
-    if not self._ownsZone then
-        return
-    end
-    self._ownsZone = false
-    self.app.config.zoneFarm.enabled = false
-    if self.app.zoneFarm then
-        self.app.zoneFarm:stop()
-    end
-end
-
-return FieldAutofarm]=],
 	["Features/PromoCodes.lua"] = [=[
 local PromoCodes = {}
 PromoCodes.__index = PromoCodes
@@ -4734,7 +4746,6 @@ function UI.build(ctx)
         QoL = Window:AddTab("QoL"),
         Stats = Window:AddTab("Stats"),
         Hive = Window:AddTab("Hive"),
-        ["Zone farm"] = Window:AddTab("Zone farm"),
         Teleport = Window:AddTab("Teleport"),
         ["UI Settings"] = Window:AddTab("UI Settings"),
     }
@@ -4839,6 +4850,15 @@ function UI.build(ctx)
     TokenTpBox:AddToggle("TokenReturnSpot", {
         Text = "Return after each token",
         Default = state.config.tokenFarm.returnToSpot ~= false,
+    })
+    TokenTpBox:AddToggle("FarmPresenceEnabled", {
+        Text = "Hide my TP (local decoy at spot)",
+        Default = state.config.farmPresence.enabled ~= false,
+        Tooltip = "You stay visually on the ground; others see a green box doing the TPs.",
+    })
+    TokenTpBox:AddToggle("FarmPresenceGreenBox", {
+        Text = "Green 3D box on server body",
+        Default = state.config.farmPresence.greenBox ~= false,
     })
     TokenTpBox:AddToggle("TokenMobAvoid", {
         Text = "Mob avoid (use safe anchor on Rage tab)",
@@ -4983,11 +5003,6 @@ function UI.build(ctx)
         true
     )
 
-    local hiveFieldNames = { "Auto" }
-    for _, name in ipairs(state.fieldZones:fieldNames()) do
-        hiveFieldNames[#hiveFieldNames + 1] = name
-    end
-
     local HudBox = Tabs.Hive:AddLeftGroupbox("In-game hive card")
     HudBox:AddLabel("Rendered in PlayerGui — honey, pollen bar, farm mode.", true)
     HudBox:AddToggle("HiveHudEnabled", {
@@ -5000,7 +5015,7 @@ function UI.build(ctx)
     })
 
     local ConvertBox = Tabs.Hive:AddLeftGroupbox("Auto convert")
-    ConvertBox:AddLabel("TP to your hive when pollen is almost full, then return.", true)
+    ConvertBox:AddLabel("Hive TP when pollen is full; then restore your exact pre-TP spot.", true)
     ConvertBox:AddToggle("HoneyConvertEnabled", {
         Text = "Auto convert at hive",
         Default = state.config.honeyConvert.enabled == true,
@@ -5012,51 +5027,6 @@ function UI.build(ctx)
         Max = 100,
         Rounding = 0,
         Suffix = "%",
-    })
-
-    local SmartFarmBox = Tabs.Hive:AddRightGroupbox("Smart field farm")
-    SmartFarmBox:AddLabel("Teleport to a field + zone grid farm inside it.", true)
-    SmartFarmBox:AddToggle("FieldAutofarmEnabled", {
-        Text = "Smart auto farm",
-        Default = state.config.fieldAutofarm.enabled == true,
-    })
-    SmartFarmBox:AddDropdown("FieldAutofarmField", {
-        Text = "Target field",
-        Values = hiveFieldNames,
-        Default = state.config.fieldAutofarm.field or "Sunflower Field",
-    })
-    SmartFarmBox:AddDropdown("FieldAutofarmPattern", {
-        Text = "Grid pattern",
-        Values = { "BreakBurst", "ZigZag", "Rows", "Spiral" },
-        Default = state.config.fieldAutofarm.pattern or "BreakBurst",
-    })
-    SmartFarmBox:AddToggle("FieldAutofarmHarvest", {
-        Text = "Force auto harvest on",
-        Default = state.config.fieldAutofarm.enableHarvest ~= false,
-    })
-    SmartFarmBox:AddToggle("FieldAutofarmTokens", {
-        Text = "Snag tokens each cell",
-        Default = state.config.fieldAutofarm.pulseTokens == true,
-    })
-    SmartFarmBox:AddButton({
-        Text = "TP to field & start now",
-        Func = function()
-            state.config.fieldAutofarm.enabled = true
-            if Toggles.FieldAutofarmEnabled then
-                Toggles.FieldAutofarmEnabled:SetValue(true)
-            end
-            state.fieldAutofarm:apply(state.config.fieldAutofarm)
-            if Toggles.ZoneFarmEnabled then
-                Toggles.ZoneFarmEnabled:SetValue(true)
-            end
-            if Toggles.HarvestEnabled and state.config.fieldAutofarm.enableHarvest ~= false then
-                Toggles.HarvestEnabled:SetValue(true)
-            end
-            if state.zoneFarm and not state.zoneFarm._conn then
-                state.zoneFarm:start()
-            end
-            Library:Notify("Smart farm engaged", 3)
-        end,
     })
 
     local CodeBox = Tabs.Hive:AddRightGroupbox("Promo codes")
@@ -5132,6 +5102,10 @@ function UI.build(ctx)
         Rounding = 0,
         Suffix = " studs",
     })
+    MobKiteBox:AddToggle("MobKiteLockGround", {
+        Text = "Orbit at saved ground height",
+        Default = state.config.mobKite.lockGroundHeight ~= false,
+    })
 
     local AnchorBox = Tabs["Mob avoid"]:AddRightGroupbox("Safe snap (token farm)")
     AnchorBox:AddLabel("Optional — only used when mobs are too close.", true)
@@ -5182,83 +5156,6 @@ function UI.build(ctx)
         Max = 60,
         Rounding = 0,
     })
-
-    local zoneFieldNames = { "Auto" }
-    for _, name in ipairs(state.fieldZones:fieldNames()) do
-        zoneFieldNames[#zoneFieldNames + 1] = name
-    end
-
-    local ZoneBox = Tabs["Zone farm"]:AddLeftGroupbox("Grid autofarm")
-    ZoneBox:AddLabel("Uses FlowerZones part bounds from live game.", true)
-    ZoneBox:AddLabel("Uses FlowerZones part bounds from live game.", true)
-    ZoneBox:AddLabel("BreakBurst = grid + micro-TP jitter (client only).", true)
-    ZoneBox:AddToggle("ZoneFarmEnabled", {
-        Text = "Zone grid farm",
-        Default = state.config.zoneFarm.enabled == true,
-    })
-    ZoneBox:AddDropdown("ZoneFarmField", {
-        Text = "Field",
-        Values = zoneFieldNames,
-        Default = state.config.zoneFarm.field or "Auto",
-    })
-    ZoneBox:AddDropdown("ZoneFarmPattern", {
-        Text = "TP pattern",
-        Values = { "BreakBurst", "ZigZag", "Rows", "Spiral" },
-        Default = state.config.zoneFarm.pattern or "BreakBurst",
-    })
-    ZoneBox:AddSlider("ZoneFarmSpacing", {
-        Text = "Grid spacing",
-        Default = state.config.zoneFarm.spacing or 12,
-        Min = 6,
-        Max = 28,
-        Rounding = 0,
-        Suffix = " studs",
-    })
-    ZoneBox:AddSlider("ZoneFarmDwell", {
-        Text = "Dwell per cell",
-        Default = state.config.zoneFarm.dwell or 0.28,
-        Min = 0.05,
-        Max = 1.5,
-        Rounding = 2,
-        Suffix = " s",
-    })
-    ZoneBox:AddSlider("ZoneFarmStepInterval", {
-        Text = "Step interval",
-        Default = state.config.zoneFarm.stepInterval or 0.05,
-        Min = 0.02,
-        Max = 0.3,
-        Rounding = 2,
-        Suffix = " s",
-    })
-    ZoneBox:AddSlider("ZoneFarmBurstHops", {
-        Text = "Break burst hops",
-        Default = state.config.zoneFarm.burstHops or 5,
-        Min = 0,
-        Max = 6,
-        Rounding = 0,
-    })
-    ZoneBox:AddToggle("ZoneFarmLockPos", {
-        Text = "Lock on cell while dwelling",
-        Default = state.config.zoneFarm.lockPosition ~= false,
-    })
-    ZoneBox:AddToggle("ZoneFarmPulseTokens", {
-        Text = "Snag nearest token each cell",
-        Default = state.config.zoneFarm.pulseTokensOnStep == true,
-    })
-    ZoneBox:AddButton({
-        Text = "Rebuild route now",
-        Func = function()
-            if state.zoneFarm then
-                state.zoneFarm:rebuildNow()
-                Library:Notify("Zone route rebuilt", 2)
-            end
-        end,
-    })
-
-    Tabs["Zone farm"]:AddRightGroupbox("Notes"):AddLabel(
-        "Pauses token TP farm while active. Pair with auto harvest on fields.",
-        true
-    )
 
     local TpBox = Tabs.Teleport:AddLeftGroupbox("Fields")
     TpBox:AddButton({
@@ -5569,42 +5466,9 @@ function UI.build(ctx)
         end
     end
 
-    local function syncZoneFarm()
-        local zf = state.config.zoneFarm
-        zf.enabled = toggleVal("ZoneFarmEnabled", zf.enabled == true)
-        zf.field = optVal("ZoneFarmField", zf.field or "Auto")
-        zf.pattern = optVal("ZoneFarmPattern", zf.pattern or "BreakBurst")
-        zf.spacing = optVal("ZoneFarmSpacing", zf.spacing or 12)
-        zf.dwell = optVal("ZoneFarmDwell", zf.dwell or 0.28)
-        zf.stepInterval = optVal("ZoneFarmStepInterval", zf.stepInterval or 0.05)
-        zf.burstHops = optVal("ZoneFarmBurstHops", zf.burstHops or 5)
-        zf.lockPosition = toggleVal("ZoneFarmLockPos", zf.lockPosition ~= false)
-        zf.pulseTokensOnStep = toggleVal("ZoneFarmPulseTokens", zf.pulseTokensOnStep == true)
-        zf.breakBurst = zf.pattern == "BreakBurst"
-
-        if zf.enabled then
-            if toggleVal("TokenTpEnabled", false) and Toggles.TokenTpEnabled then
-                Toggles.TokenTpEnabled:SetValue(false)
-            end
-            state.rageFarm:stop()
-            if not state.zoneFarm._conn then
-                state.zoneFarm:start()
-            end
-            state.zoneFarm:rebuildNow()
-        else
-            state.zoneFarm:stop()
-        end
-    end
-
     local function syncTokenFarm()
         local tf = state.config.tokenFarm
         tf.enabled = toggleVal("TokenTpEnabled", tf.enabled)
-        if tf.enabled and toggleVal("ZoneFarmEnabled", false) then
-            tf.enabled = false
-            if Toggles.TokenTpEnabled then
-                Toggles.TokenTpEnabled:SetValue(false)
-            end
-        end
         tf.returnToSpot = toggleVal("TokenReturnSpot", tf.returnToSpot ~= false)
         tf.mobAvoid = toggleVal("TokenMobAvoid", tf.mobAvoid)
         tf.antiPositionReset = toggleVal("TokenAntiPositionReset", tf.antiPositionReset == true)
@@ -5636,12 +5500,24 @@ function UI.build(ctx)
         end
     end
 
+    local function syncFarmPresence()
+        local fp = state.config.farmPresence
+        if not fp then
+            return
+        end
+        fp.enabled = toggleVal("FarmPresenceEnabled", fp.enabled ~= false)
+        fp.greenBox = toggleVal("FarmPresenceGreenBox", fp.greenBox ~= false)
+        fp.localDecoy = fp.enabled
+        fp.cameraOnDecoy = fp.enabled
+    end
+
     local function syncMobKite()
         local mk = state.config.mobKite
         mk.enabled = toggleVal("MobKiteEnabled", mk.enabled)
         mk.triggerRadius = optVal("MobKiteTrigger", mk.triggerRadius or 28)
         mk.clearRadius = optVal("MobKiteClear", mk.clearRadius or 28)
         mk.orbitRadius = optVal("MobKiteOrbit", mk.orbitRadius or 16)
+        mk.lockGroundHeight = toggleVal("MobKiteLockGround", mk.lockGroundHeight ~= false)
         if not state.mobKite._conn then
             state.mobKite:start()
         end
@@ -5688,42 +5564,6 @@ function UI.build(ctx)
         end
     end
 
-    local function syncFieldAutofarm()
-        local af = state.config.fieldAutofarm
-        af.enabled = toggleVal("FieldAutofarmEnabled", af.enabled == true)
-        af.field = optVal("FieldAutofarmField", af.field or "Sunflower Field")
-        af.pattern = optVal("FieldAutofarmPattern", af.pattern or "BreakBurst")
-        af.enableHarvest = toggleVal("FieldAutofarmHarvest", af.enableHarvest ~= false)
-        af.pulseTokens = toggleVal("FieldAutofarmTokens", af.pulseTokens == true)
-
-        if af.enabled then
-            if toggleVal("TokenTpEnabled", false) and Toggles.TokenTpEnabled then
-                Toggles.TokenTpEnabled:SetValue(false)
-            end
-            state.fieldAutofarm:apply(af)
-            if Toggles.ZoneFarmEnabled then
-                Toggles.ZoneFarmEnabled:SetValue(true)
-            end
-            if Toggles.HarvestEnabled and af.enableHarvest then
-                Toggles.HarvestEnabled:SetValue(true)
-            end
-            syncZoneFarm()
-            syncHarvest()
-        else
-            if state.fieldAutofarm then
-                state.fieldAutofarm:stop()
-            end
-            if Toggles.ZoneFarmEnabled then
-                Toggles.ZoneFarmEnabled:SetValue(false)
-            else
-                state.config.zoneFarm.enabled = false
-                if state.zoneFarm then
-                    state.zoneFarm:stop()
-                end
-            end
-        end
-    end
-
     local function syncPromoConfig()
         local pc = state.config.promoCodes
         pc.autoOnLoad = toggleVal("PromoAutoLoad", pc.autoOnLoad == true)
@@ -5735,14 +5575,13 @@ function UI.build(ctx)
         syncMovement()
         syncVisual()
         syncTokenFarm()
+        syncFarmPresence()
         syncMobKite()
-        syncZoneFarm()
         syncHarvest()
         syncQoL()
         syncSoftFarm()
         syncHiveHud()
         syncHoneyConvert()
-        syncFieldAutofarm()
         syncPromoConfig()
     end
 
@@ -5769,6 +5608,8 @@ function UI.build(ctx)
     bindToggle("AntiAfk", syncQoL)
     bindToggle("TokenTpEnabled", syncTokenFarm)
     bindToggle("TokenReturnSpot", syncTokenFarm)
+    bindToggle("FarmPresenceEnabled", syncFarmPresence)
+    bindToggle("FarmPresenceGreenBox", syncFarmPresence)
     bindToggle("TokenMobAvoid", syncTokenFarm)
     bindToggle("TokenAntiPositionReset", syncTokenFarm)
     bindOpt("TokenScanRadius", syncTokenFarm)
@@ -5788,20 +5629,11 @@ function UI.build(ctx)
     bindOpt("TokenDenyFilter", syncTokenFarm)
     bindOpt("TokenFailCooldown", syncTokenFarm)
 
-    bindToggle("ZoneFarmEnabled", syncZoneFarm)
-    bindOpt("ZoneFarmField", syncZoneFarm)
-    bindOpt("ZoneFarmPattern", syncZoneFarm)
-    bindOpt("ZoneFarmSpacing", syncZoneFarm)
-    bindOpt("ZoneFarmDwell", syncZoneFarm)
-    bindOpt("ZoneFarmStepInterval", syncZoneFarm)
-    bindOpt("ZoneFarmBurstHops", syncZoneFarm)
-    bindToggle("ZoneFarmLockPos", syncZoneFarm)
-    bindToggle("ZoneFarmPulseTokens", syncZoneFarm)
-
     bindToggle("MobKiteEnabled", syncMobKite)
     bindOpt("MobKiteTrigger", syncMobKite)
     bindOpt("MobKiteClear", syncMobKite)
     bindOpt("MobKiteOrbit", syncMobKite)
+    bindToggle("MobKiteLockGround", syncMobKite)
 
     bindToggle("AutoCollect", syncSoftFarm)
     bindOpt("CollectRadius", syncSoftFarm)
@@ -5809,11 +5641,6 @@ function UI.build(ctx)
     bindToggle("HiveHudCompact", syncHiveHud)
     bindToggle("HoneyConvertEnabled", syncHoneyConvert)
     bindOpt("HoneyConvertFill", syncHoneyConvert)
-    bindToggle("FieldAutofarmEnabled", syncFieldAutofarm)
-    bindOpt("FieldAutofarmField", syncFieldAutofarm)
-    bindOpt("FieldAutofarmPattern", syncFieldAutofarm)
-    bindToggle("FieldAutofarmHarvest", syncFieldAutofarm)
-    bindToggle("FieldAutofarmTokens", syncFieldAutofarm)
     bindToggle("PromoAutoLoad", syncPromoConfig)
     bindToggle("PromoUseDefaults", syncPromoConfig)
     bindOpt("PromoExtraCodes", syncPromoConfig)
@@ -5894,7 +5721,7 @@ function UI.build(ctx)
         Library:Notify(
             "HiveLine "
                 .. tostring(getgenv().HIVELINE_VERSION or "?")
-                .. " — look for Hive + Zone farm tabs",
+                .. " — Hive tab: convert + codes",
             6
         )
     end)
@@ -5919,10 +5746,10 @@ ensure(ROOT .. "/UI")
 for rel, src in pairs(files) do
 	writefile(ROOT .. '/' .. rel, src)
 end
-writefile(ROOT .. "/VERSION.txt", "v33")
+writefile(ROOT .. "/VERSION.txt", "v36")
 getgenv().BSS_ROOT = ROOT
 local initPath = ROOT .. "/init.lua"
 local chunk = loadstring(readfile(initPath), initPath)
 if not chunk then error("[HiveLine] compile failed") end
 chunk()
-print("[HiveLine] v33 deployed and loaded from", ROOT)
+print("[HiveLine] v36 deployed and loaded from", ROOT)

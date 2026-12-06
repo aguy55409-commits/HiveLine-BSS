@@ -104,6 +104,12 @@ function RageFarm:start()
                 guard:begin(root)
             end
 
+            local avatar = self.app.farmAvatar
+            local usePresence = avatar and (self.app.config.farmPresence == nil or self.app.config.farmPresence.enabled ~= false)
+            if usePresence then
+                avatar:acquire("tokenFarm", returnSpot)
+            end
+
             local stats = self.app.sessionStats
             local ok = false
 
@@ -136,6 +142,10 @@ function RageFarm:start()
                 end
             end
 
+            if usePresence and avatar then
+                avatar:release("tokenFarm")
+            end
+
             self._busy = false
         end)
     end)
@@ -149,6 +159,9 @@ function RageFarm:stop()
     self._busy = false
     self._acc = 0
     self:_releaseGuard()
+    if self.app.farmAvatar then
+        self.app.farmAvatar:release("tokenFarm")
+    end
 end
 
 return RageFarm

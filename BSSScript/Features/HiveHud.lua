@@ -136,13 +136,6 @@ function HiveHud:_farmModeLine()
     if self.app.honeyConvert and self.app.honeyConvert:blocksFarming() then
         return "Converting @ hive"
     end
-    if cfg.fieldAutofarm and cfg.fieldAutofarm.enabled then
-        local f = cfg.fieldAutofarm.field or "Auto"
-        return "Smart farm · " .. f
-    end
-    if cfg.zoneFarm and cfg.zoneFarm.enabled then
-        return "Zone · " .. (cfg.zoneFarm.field or "Auto")
-    end
     if cfg.tokenFarm and cfg.tokenFarm.enabled then
         return "Token TP farm"
     end

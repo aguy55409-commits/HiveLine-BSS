@@ -23,19 +23,21 @@ BSSScript/
 
 ## Run elsewhere
 
-**Loadstring (recommended)** — small `entry.lua` re-downloads the full bundle so you do not get stuck on a cached `loader.lua`:
+**Loadstring (recommended)** — always use `entry.lua` with a **cache-busting query** so your executor does not keep an old copy of the entry script:
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/aguy55409-commits/HiveLine-BSS/main/BSSScript/entry.lua?nocache=" .. tostring(os.time())))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/aguy55409-commits/HiveLine-BSS/main/BSSScript/entry.lua?nocache=" .. tostring(os.time()) .. "_" .. tostring(math.random(1, 1e9))))()
 ```
 
-`entry.lua` resolves the **latest GitHub commit** every run (cache-busted), writes fresh files to `HiveLine/`, then loads. Console shows **`[HiveLine] auto-update → v32 @(commit)`**.
+Each run:
 
-Direct bundle URL (only if entry fails):
+1. Resolves the **latest `main` commit** on GitHub (API).
+2. Downloads **`deploy_manifest.json`** and every listed source file at that commit (cache-busted).
+3. Writes into `HiveLine/`, then runs `init.lua`.
 
-```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/aguy55409-commits/HiveLine-BSS/main/BSSScript/loader.lua?v=v26"))()
-```
+If the manifest is missing, it falls back to the bundled `loader.lua`. Console prints the deployed version (e.g. `deployed v35 from manifest`).
+
+Do **not** load `loader.lua` directly in a loadstring unless entry fails — a stale CDN/cache can leave you on an old bundle.
 
 **Local files** — never run `init.lua` alone after an update; it uses whatever is already on disk.
 
