@@ -1,10 +1,10 @@
 -- HiveLine deploy + load (generated)
-getgenv().HIVELINE_VERSION = "v44"
-print("[HiveLine] deploying v44 bundle to HiveLine/")
+getgenv().HIVELINE_VERSION = "v45"
+print("[HiveLine] deploying v45 bundle to HiveLine/")
 local ROOT = "HiveLine"
 local files = {
 	["init.lua"] = [=[
-local HIVELINE_VERSION = (getgenv().HIVELINE_VERSION or "v44")
+local HIVELINE_VERSION = (getgenv().HIVELINE_VERSION or "v45")
 if type(HIVELINE_VERSION) == "string" then
     HIVELINE_VERSION = HIVELINE_VERSION:gsub("%s+", "")
 end
@@ -2412,11 +2412,16 @@ function FarmAvatar:_ensureGhostGroup()
     end
     local ps = game:GetService("PhysicsService")
     pcall(function()
-        ps:RegisterCollisionGroup("HiveLineGhost")
+        ps:RegisterCollisionGroup("HiveLineStandIn")
+        ps:RegisterCollisionGroup("HiveLineReal")
     end)
     pcall(function()
-        ps:CollisionGroupSetCollidable("HiveLineGhost", "HiveLineGhost", false)
-        ps:CollisionGroupSetCollidable("HiveLineGhost", "Default", false)
+        -- Stand-in walks the map. Real body does not push it.
+        ps:CollisionGroupSetCollidable("HiveLineStandIn", "Default", true)
+        ps:CollisionGroupSetCollidable("HiveLineStandIn", "HiveLineStandIn", false)
+        ps:CollisionGroupSetCollidable("HiveLineStandIn", "HiveLineReal", false)
+        ps:CollisionGroupSetCollidable("HiveLineReal", "Default", false)
+        ps:CollisionGroupSetCollidable("HiveLineReal", "HiveLineReal", false)
     end)
     self._ghostReady = true
 end
@@ -2425,26 +2430,40 @@ function FarmAvatar:_markGhost(part)
     self:_ensureGhostGroup()
     part.CanCollide = false
     part.CanQuery = false
-    part.CanTouch = part.Name == "HumanoidRootPart" and part:IsDescendantOf(self.app.player:character() or part)
     pcall(function()
-        part.CollisionGroup = "HiveLineGhost"
+        part.CollisionGroup = "HiveLineReal"
     end)
 end
 
-function FarmAvatar:_anchorStandIn(model)
+function FarmAvatar:_applyStandInPhysics(model, hum, speed)
+    self:_ensureGhostGroup()
     for _, inst in ipairs(model:GetDescendants()) do
         if inst:IsA("BasePart") then
-            inst.Anchored = true
-            inst.CanCollide = false
-            inst.CanQuery = false
+            inst.Anchored = false
+            inst.Massless = false
+            inst.CanQuery = true
             inst.CanTouch = false
-            inst.Massless = true
-            inst.AssemblyLinearVelocity = Vector3.zero
-            inst.AssemblyAngularVelocity = Vector3.zero
+            if inst.Name == "HumanoidRootPart" then
+                inst.CanCollide = false
+            else
+                inst.CanCollide = true
+            end
             pcall(function()
-                inst.CollisionGroup = "HiveLineGhost"
+                inst.CollisionGroup = "HiveLineStandIn"
             end)
         end
+    end
+    if hum then
+        hum.PlatformStand = false
+        hum.AutoRotate = true
+        hum.WalkSpeed = speed or 48
+        hum.JumpPower = 50
+        hum.JumpHeight = 7.2
+        pcall(function()
+            hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
+            hum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
+            hum:ChangeState(Enum.HumanoidStateType.Running)
+        end)
     end
 end
 
@@ -2472,15 +2491,9 @@ function FarmAvatar:_prepareWalkableClone(clone, home, speed)
         return false
     end
 
-    -- Anchored CFrame stand-in: no physics = no flinging into the sky.
-    self:_anchorStandIn(clone)
-
     hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
     hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
-    hum.PlatformStand = true
-    hum.AutoRotate = false
-    hum.WalkSpeed = 0
-    hum.JumpPower = 0
+    self:_applyStandInPhysics(clone, hum, speed)
 
     clone.PrimaryPart = root
     clone.Parent = self:_clientFolder()
@@ -2502,9 +2515,9 @@ function FarmAvatar:_makeDummyWalkable(home, speed)
         p.Name = name
         p.Size = size
         p.CFrame = cf
-        p.Anchored = true
-        p.CanCollide = false
-        p.Massless = true
+        p.Anchored = false
+        p.CanCollide = name ~= "HumanoidRootPart"
+        p.Massless = false
         p.Material = Enum.Material.SmoothPlastic
         p.Color = color or Color3.fromRGB(245, 205, 155)
         p.Parent = model
@@ -2537,10 +2550,9 @@ function FarmAvatar:_makeDummyWalkable(home, speed)
     local hum = Instance.new("Humanoid")
     hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
     hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
-    hum.PlatformStand = true
-    hum.WalkSpeed = 0
-    hum.JumpPower = 0
+    hum.HipHeight = 2
     hum.Parent = model
+    self:_applyStandInPhysics(model, hum, speed)
 
     model.PrimaryPart = root
     model.Parent = self:_clientFolder()
@@ -2609,7 +2621,7 @@ function FarmAvatar:_freezeRealBody(char)
         self._box.CanQuery = false
         self._box.CanTouch = false
         pcall(function()
-            self._box.CollisionGroup = "HiveLineGhost"
+            self._box.CollisionGroup = "HiveLineReal"
         end)
     end
 end
@@ -2691,78 +2703,55 @@ function FarmAvatar:_groundY(atPos)
     return self._floorY or atPos.Y
 end
 
-function FarmAvatar:_moveStandIn(dt)
+function FarmAvatar:_moveStandIn(_dt)
     local cfg = self:_cfg()
-    if cfg.controlStandIn == false then
-        return
-    end
-    local decoy = self._decoy
+    local hum = self._decoyHum
     local root = self._decoyRoot
-    if not decoy or not root or not decoy.Parent or not root.Parent then
+    if not hum or not root or not hum.Parent or not root.Parent then
         return
     end
-
-    -- Keep anchored every frame (game/scripts can unanchor clones).
-    self:_anchorStandIn(decoy)
-
-    local uis = self:_services().UserInputService
-    if not uis or uis:GetFocusedTextBox() then
+    if cfg.controlStandIn == false then
+        hum:Move(Vector3.zero, false)
         self._home = root.CFrame
         return
     end
 
-    local cam = workspace.CurrentCamera
-    if not cam then
+    -- Keep physics on. Do not PivotTo or ray-snap — that walks through walls and drops instantly.
+    hum.PlatformStand = false
+    hum.WalkSpeed = self._standInSpeed or cfg.standInSpeed or 48
+
+    local uis = self:_services().UserInputService
+    if not uis or uis:GetFocusedTextBox() then
+        hum:Move(Vector3.zero, true)
+        self._home = root.CFrame
         return
     end
 
-    local w = uis:IsKeyDown(Enum.KeyCode.W) or uis:IsKeyDown(Enum.KeyCode.Up)
-    local s = uis:IsKeyDown(Enum.KeyCode.S) or uis:IsKeyDown(Enum.KeyCode.Down)
-    local a = uis:IsKeyDown(Enum.KeyCode.A) or uis:IsKeyDown(Enum.KeyCode.Left)
-    local d = uis:IsKeyDown(Enum.KeyCode.D) or uis:IsKeyDown(Enum.KeyCode.Right)
-
-    local look = cam.CFrame.LookVector
-    local flatLook = Vector3.new(look.X, 0, look.Z)
-    if flatLook.Magnitude < 0.05 then
-        flatLook = Vector3.new(0, 0, -1)
-    else
-        flatLook = flatLook.Unit
+    local x, z = 0, 0
+    if uis:IsKeyDown(Enum.KeyCode.D) or uis:IsKeyDown(Enum.KeyCode.Right) then
+        x += 1
     end
-    local flatRight = Vector3.new(flatLook.Z, 0, -flatLook.X)
-
-    local dir = Vector3.zero
-    if w then
-        dir += flatLook
+    if uis:IsKeyDown(Enum.KeyCode.A) or uis:IsKeyDown(Enum.KeyCode.Left) then
+        x -= 1
     end
-    if s then
-        dir -= flatLook
+    if uis:IsKeyDown(Enum.KeyCode.S) or uis:IsKeyDown(Enum.KeyCode.Down) then
+        z += 1
     end
-    if a then
-        dir -= flatRight
-    end
-    if d then
-        dir += flatRight
+    if uis:IsKeyDown(Enum.KeyCode.W) or uis:IsKeyDown(Enum.KeyCode.Up) then
+        z -= 1
     end
 
-    local speed = self._standInSpeed or cfg.standInSpeed or 48
-    local pos = root.Position
-    if dir.Magnitude > 0 then
-        dir = dir.Unit
-        pos = pos + dir * speed * math.clamp(dt or 0.016, 0, 0.05)
+    local move = Vector3.new(x, 0, z)
+    if move.Magnitude > 1 then
+        move = move.Unit
+    end
+    -- relativeToCamera = true uses Roblox's own right/forward, so A/D are not flipped.
+    hum:Move(move, true)
+    if uis:IsKeyDown(Enum.KeyCode.Space) then
+        hum.Jump = true
     end
 
-    local y = self:_groundY(pos)
-    local currentY = root.Position.Y
-    -- Ramps can rise a little. Never levitate off a bad hit (bees, box, character).
-    if y > currentY + 0.75 then
-        y = currentY
-    end
-    self._floorY = y
-
-    local lookAt = pos + flatLook
-    local cf = CFrame.new(Vector3.new(pos.X, y, pos.Z), Vector3.new(lookAt.X, y, lookAt.Z))
-    decoy:PivotTo(cf)
-    self._home = cf
+    self._home = root.CFrame
 end
 
 function FarmAvatar:_syncRealToStandIn()
@@ -6456,10 +6445,10 @@ ensure(ROOT .. "/UI")
 for rel, src in pairs(files) do
 	writefile(ROOT .. '/' .. rel, src)
 end
-writefile(ROOT .. "/VERSION.txt", "v44")
+writefile(ROOT .. "/VERSION.txt", "v45")
 getgenv().BSS_ROOT = ROOT
 local initPath = ROOT .. "/init.lua"
 local chunk = loadstring(readfile(initPath), initPath)
 if not chunk then error("[HiveLine] compile failed") end
 chunk()
-print("[HiveLine] v44 deployed and loaded from", ROOT)
+print("[HiveLine] v45 deployed and loaded from", ROOT)
