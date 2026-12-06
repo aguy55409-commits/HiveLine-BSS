@@ -88,8 +88,11 @@ function MobKite:start()
                 self._orbitAngle = 0
                 self._flip = 1
                 local avatar = self.app.farmAvatar
-                if avatar then
+                local fp = self.app.config.farmPresence
+                if avatar and (not fp or fp.enabled ~= false) then
+                    -- Decoy + camera lock before first orbit hop.
                     avatar:acquire("mobKite", self._origin)
+                    return
                 end
             end
             return

@@ -37,6 +37,19 @@ function RageFarm:_releaseGuard()
     end
 end
 
+function RageFarm:_wantPresence()
+    local avatar = self.app.farmAvatar
+    if not avatar then
+        return false
+    end
+    local fp = self.app.config.farmPresence
+    -- Missing config still means ON (autoload may omit the table).
+    if fp and fp.enabled == false then
+        return false
+    end
+    return true
+end
+
 function RageFarm:start()
     self:stop()
     local services = self.app.services
@@ -94,7 +107,7 @@ function RageFarm:start()
         end
 
         local returnSpot = root.CFrame
-        local hold = math.max(cfg.collectHold or TOKEN_HOLD, 0.18)
+        local hold = math.max(cfg.collectHold or TOKEN_HOLD, 0.12)
         self._busy = true
 
         task.spawn(function()
@@ -105,13 +118,13 @@ function RageFarm:start()
             end
 
             local avatar = self.app.farmAvatar
-            local fp = self.app.config.farmPresence
-            local wantPresence = avatar
-                and fp
-                and fp.enabled ~= false
             local presenceOn = false
-            if wantPresence then
+            if self:_wantPresence() then
+                -- Camera + decoy MUST be ready before claimToken moves HRP.
                 presenceOn = avatar:acquire("tokenFarm", returnSpot) == true
+                if presenceOn then
+                    task.wait()
+                end
             end
 
             local stats = self.app.sessionStats
