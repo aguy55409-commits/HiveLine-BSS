@@ -1,10 +1,10 @@
 -- HiveLine deploy + load (generated)
-getgenv().HIVELINE_VERSION = "v43"
-print("[HiveLine] deploying v43 bundle to HiveLine/")
+getgenv().HIVELINE_VERSION = "v44"
+print("[HiveLine] deploying v44 bundle to HiveLine/")
 local ROOT = "HiveLine"
 local files = {
 	["init.lua"] = [=[
-local HIVELINE_VERSION = (getgenv().HIVELINE_VERSION or "v43")
+local HIVELINE_VERSION = (getgenv().HIVELINE_VERSION or "v44")
 if type(HIVELINE_VERSION) == "string" then
     HIVELINE_VERSION = HIVELINE_VERSION:gsub("%s+", "")
 end
@@ -2155,6 +2155,8 @@ function FarmAvatar.new(app)
         _bound = false,
         _busyLock = false,
         _standInSpeed = 48,
+        _floorY = nil,
+        _ghostReady = false,
     }, FarmAvatar)
 end
 
@@ -2361,6 +2363,8 @@ function FarmAvatar:_ensureGreenBox(char, root)
     box.Material = Enum.Material.Neon
     box.Transparency = 0.05
     box.CanCollide = false
+    box.CanQuery = false
+    box.CanTouch = false
     box.Massless = true
     box.CastShadow = false
     box.CFrame = root.CFrame
@@ -2402,14 +2406,44 @@ function FarmAvatar:_destroyDecoy()
     self._decoyRoot = nil
 end
 
+function FarmAvatar:_ensureGhostGroup()
+    if self._ghostReady then
+        return
+    end
+    local ps = game:GetService("PhysicsService")
+    pcall(function()
+        ps:RegisterCollisionGroup("HiveLineGhost")
+    end)
+    pcall(function()
+        ps:CollisionGroupSetCollidable("HiveLineGhost", "HiveLineGhost", false)
+        ps:CollisionGroupSetCollidable("HiveLineGhost", "Default", false)
+    end)
+    self._ghostReady = true
+end
+
+function FarmAvatar:_markGhost(part)
+    self:_ensureGhostGroup()
+    part.CanCollide = false
+    part.CanQuery = false
+    part.CanTouch = part.Name == "HumanoidRootPart" and part:IsDescendantOf(self.app.player:character() or part)
+    pcall(function()
+        part.CollisionGroup = "HiveLineGhost"
+    end)
+end
+
 function FarmAvatar:_anchorStandIn(model)
     for _, inst in ipairs(model:GetDescendants()) do
         if inst:IsA("BasePart") then
             inst.Anchored = true
             inst.CanCollide = false
+            inst.CanQuery = false
+            inst.CanTouch = false
             inst.Massless = true
             inst.AssemblyLinearVelocity = Vector3.zero
             inst.AssemblyAngularVelocity = Vector3.zero
+            pcall(function()
+                inst.CollisionGroup = "HiveLineGhost"
+            end)
         end
     end
 end
@@ -2543,31 +2577,44 @@ end
 
 function FarmAvatar:_freezeRealBody(char)
     local hum = char and char:FindFirstChildOfClass("Humanoid")
-    if not hum then
+    if hum then
+        if self._savedWalk == nil then
+            self._savedWalk = hum.WalkSpeed
+            self._savedJump = hum.JumpPower
+        end
+        hum.WalkSpeed = 0
+        hum.JumpPower = 0
+    end
+    if not char then
         return
     end
-    if self._savedWalk == nil then
-        self._savedWalk = hum.WalkSpeed
-        self._savedJump = hum.JumpPower
-    end
-    hum.WalkSpeed = 0
-    hum.JumpPower = 0
-    -- Kill collision on the real body so it cannot fling the stand-in.
+    -- Real body never collides with the stand-in or the map while this mode is on.
     for _, inst in ipairs(char:GetDescendants()) do
         if inst:IsA("BasePart") then
-            inst.CanCollide = false
+            self:_markGhost(inst)
+            -- Keep HRP touchable so token claims still register.
+            if inst.Name == "HumanoidRootPart" then
+                inst.CanTouch = true
+                inst.CanQuery = false
+                inst.CanCollide = false
+            end
             if not self._busyLock then
                 inst.AssemblyLinearVelocity = Vector3.zero
                 inst.AssemblyAngularVelocity = Vector3.zero
             end
         end
     end
+    if self._box and self._box.Parent then
+        self._box.CanCollide = false
+        self._box.CanQuery = false
+        self._box.CanTouch = false
+        pcall(function()
+            self._box.CollisionGroup = "HiveLineGhost"
+        end)
+    end
 end
 
-function FarmAvatar:_groundY(atPos)
-    local origin = atPos + Vector3.new(0, 8, 0)
-    local params = RaycastParams.new()
-    params.FilterType = Enum.RaycastFilterType.Exclude
+function FarmAvatar:_rayIgnore()
     local filter = {}
     if self._decoy then
         filter[#filter + 1] = self._decoy
@@ -2580,14 +2627,68 @@ function FarmAvatar:_groundY(atPos)
     if fx then
         filter[#filter + 1] = fx
     end
-    params.FilterDescendantsInstances = filter
-
-    local hit = workspace:Raycast(origin, Vector3.new(0, -60, 0), params)
-    if hit then
-        -- HRP sits ~3 studs above ground for R15-ish; keep stable.
-        return hit.Position.Y + 3
+    for _, plr in ipairs(self:_services().Players:GetPlayers()) do
+        if plr.Character then
+            filter[#filter + 1] = plr.Character
+        end
     end
-    return atPos.Y
+    for _, name in ipairs({
+        "Collectibles",
+        "Monsters",
+        "FieldBosses",
+        "Vicious",
+        "Bees",
+        "Particles",
+        "Camera",
+    }) do
+        local inst = workspace:FindFirstChild(name)
+        if inst then
+            filter[#filter + 1] = inst
+        end
+    end
+    return filter
+end
+
+function FarmAvatar:_isGroundHit(hit)
+    local inst = hit.Instance
+    if not inst then
+        return false
+    end
+    if hit.Normal.Y < 0.65 then
+        return false
+    end
+    if inst:IsA("Terrain") then
+        return true
+    end
+    if not inst:IsA("BasePart") then
+        return false
+    end
+    if inst.Name == BOX_NAME or inst.Name == DECOY_NAME then
+        return false
+    end
+    -- Only solid map geometry. Bees, tokens, and characters get skipped.
+    return inst.Anchored and inst.CanCollide and inst.Transparency < 0.95
+end
+
+function FarmAvatar:_groundY(atPos)
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    local filter = self:_rayIgnore()
+    local origin = Vector3.new(atPos.X, math.max(atPos.Y, self._floorY or atPos.Y) + 10, atPos.Z)
+
+    for _ = 1, 10 do
+        params.FilterDescendantsInstances = filter
+        local hit = workspace:Raycast(origin, Vector3.new(0, -120, 0), params)
+        if not hit then
+            break
+        end
+        if self:_isGroundHit(hit) then
+            return hit.Position.Y + 3
+        end
+        filter[#filter + 1] = hit.Instance
+    end
+
+    return self._floorY or atPos.Y
 end
 
 function FarmAvatar:_moveStandIn(dt)
@@ -2651,6 +2752,13 @@ function FarmAvatar:_moveStandIn(dt)
     end
 
     local y = self:_groundY(pos)
+    local currentY = root.Position.Y
+    -- Ramps can rise a little. Never levitate off a bad hit (bees, box, character).
+    if y > currentY + 0.75 then
+        y = currentY
+    end
+    self._floorY = y
+
     local lookAt = pos + flatLook
     local cf = CFrame.new(Vector3.new(pos.X, y, pos.Z), Vector3.new(lookAt.X, y, lookAt.Z))
     decoy:PivotTo(cf)
@@ -6348,10 +6456,10 @@ ensure(ROOT .. "/UI")
 for rel, src in pairs(files) do
 	writefile(ROOT .. '/' .. rel, src)
 end
-writefile(ROOT .. "/VERSION.txt", "v43")
+writefile(ROOT .. "/VERSION.txt", "v44")
 getgenv().BSS_ROOT = ROOT
 local initPath = ROOT .. "/init.lua"
 local chunk = loadstring(readfile(initPath), initPath)
 if not chunk then error("[HiveLine] compile failed") end
 chunk()
-print("[HiveLine] v43 deployed and loaded from", ROOT)
+print("[HiveLine] v44 deployed and loaded from", ROOT)
