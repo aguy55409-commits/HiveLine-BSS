@@ -3,3 +3,5 @@
 atlas_strings.txt
 BSSScript/tools/args_*.json
 BSSScript/tools/_bundled*
+AuditScript/tools/args_*.json
+AuditScript/tools/args_deploy_audit.json
