@@ -1,10 +1,10 @@
 -- HiveLine deploy + load (generated)
-getgenv().HIVELINE_VERSION = "v42"
-print("[HiveLine] deploying v42 bundle to HiveLine/")
+getgenv().HIVELINE_VERSION = "v43"
+print("[HiveLine] deploying v43 bundle to HiveLine/")
 local ROOT = "HiveLine"
 local files = {
 	["init.lua"] = [=[
-local HIVELINE_VERSION = (getgenv().HIVELINE_VERSION or "v42")
+local HIVELINE_VERSION = (getgenv().HIVELINE_VERSION or "v43")
 if type(HIVELINE_VERSION) == "string" then
     HIVELINE_VERSION = HIVELINE_VERSION:gsub("%s+", "")
 end
@@ -2154,6 +2154,7 @@ function FarmAvatar.new(app)
         _folder = nil,
         _bound = false,
         _busyLock = false,
+        _standInSpeed = 48,
     }, FarmAvatar)
 end
 
@@ -2401,6 +2402,18 @@ function FarmAvatar:_destroyDecoy()
     self._decoyRoot = nil
 end
 
+function FarmAvatar:_anchorStandIn(model)
+    for _, inst in ipairs(model:GetDescendants()) do
+        if inst:IsA("BasePart") then
+            inst.Anchored = true
+            inst.CanCollide = false
+            inst.Massless = true
+            inst.AssemblyLinearVelocity = Vector3.zero
+            inst.AssemblyAngularVelocity = Vector3.zero
+        end
+    end
+end
+
 function FarmAvatar:_prepareWalkableClone(clone, home, speed)
     for _, inst in ipairs(clone:GetDescendants()) do
         if inst.Name == BOX_NAME then
@@ -2416,34 +2429,24 @@ function FarmAvatar:_prepareWalkableClone(clone, home, speed)
             elseif inst.Transparency >= 1 then
                 inst.Transparency = 0
             end
-            inst.Anchored = false
-            inst.Massless = false
-            -- Stand-in is local-only: no collision with world needed for soft move,
-            -- but keep collide so it can stand on fields.
-            if inst.Name == "HumanoidRootPart" then
-                inst.CanCollide = false
-            else
-                inst.CanCollide = true
-            end
         end
     end
 
-    -- Keep Motor6Ds so the rig can walk.
     local root = clone:FindFirstChild("HumanoidRootPart")
     local hum = clone:FindFirstChildOfClass("Humanoid")
     if not root or not hum then
         return false
     end
 
+    -- Anchored CFrame stand-in: no physics = no flinging into the sky.
+    self:_anchorStandIn(clone)
+
     hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
     hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
-    hum.PlatformStand = false
-    hum.AutoRotate = true
-    hum.WalkSpeed = speed or 48
-    hum.JumpPower = 50
-    pcall(function()
-        hum:ChangeState(Enum.HumanoidStateType.Running)
-    end)
+    hum.PlatformStand = true
+    hum.AutoRotate = false
+    hum.WalkSpeed = 0
+    hum.JumpPower = 0
 
     clone.PrimaryPart = root
     clone.Parent = self:_clientFolder()
@@ -2452,6 +2455,7 @@ function FarmAvatar:_prepareWalkableClone(clone, home, speed)
     self._decoy = clone
     self._decoyHum = hum
     self._decoyRoot = root
+    self._standInSpeed = speed or 48
     return true
 end
 
@@ -2464,9 +2468,9 @@ function FarmAvatar:_makeDummyWalkable(home, speed)
         p.Name = name
         p.Size = size
         p.CFrame = cf
-        p.Anchored = false
-        p.CanCollide = name ~= "HumanoidRootPart"
-        p.Massless = name ~= "HumanoidRootPart"
+        p.Anchored = true
+        p.CanCollide = false
+        p.Massless = true
         p.Material = Enum.Material.SmoothPlastic
         p.Color = color or Color3.fromRGB(245, 205, 155)
         p.Parent = model
@@ -2475,7 +2479,6 @@ function FarmAvatar:_makeDummyWalkable(home, speed)
 
     local root = part("HumanoidRootPart", Vector3.new(2, 2, 1), home, Color3.fromRGB(163, 162, 165))
     root.Transparency = 1
-    root.CanCollide = false
 
     local head = part("Head", Vector3.new(1.2, 1.2, 1.2), home * CFrame.new(0, 1.5, 0))
     local torso = part("Torso", Vector3.new(2, 2, 1), home * CFrame.new(0, 0.2, 0), Color3.fromRGB(80, 140, 220))
@@ -2500,8 +2503,9 @@ function FarmAvatar:_makeDummyWalkable(home, speed)
     local hum = Instance.new("Humanoid")
     hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
     hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
-    hum.WalkSpeed = speed or 48
-    hum.JumpPower = 50
+    hum.PlatformStand = true
+    hum.WalkSpeed = 0
+    hum.JumpPower = 0
     hum.Parent = model
 
     model.PrimaryPart = root
@@ -2511,6 +2515,7 @@ function FarmAvatar:_makeDummyWalkable(home, speed)
     self._decoy = model
     self._decoyHum = hum
     self._decoyRoot = root
+    self._standInSpeed = speed or 48
 end
 
 function FarmAvatar:_buildDecoy(char, home)
@@ -2547,8 +2552,42 @@ function FarmAvatar:_freezeRealBody(char)
     end
     hum.WalkSpeed = 0
     hum.JumpPower = 0
-    -- Keep PlatformStand false when idle syncing so physics stay sane;
-    -- farm code may set it during claims.
+    -- Kill collision on the real body so it cannot fling the stand-in.
+    for _, inst in ipairs(char:GetDescendants()) do
+        if inst:IsA("BasePart") then
+            inst.CanCollide = false
+            if not self._busyLock then
+                inst.AssemblyLinearVelocity = Vector3.zero
+                inst.AssemblyAngularVelocity = Vector3.zero
+            end
+        end
+    end
+end
+
+function FarmAvatar:_groundY(atPos)
+    local origin = atPos + Vector3.new(0, 8, 0)
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    local filter = {}
+    if self._decoy then
+        filter[#filter + 1] = self._decoy
+    end
+    local char = self.app.player:character()
+    if char then
+        filter[#filter + 1] = char
+    end
+    local fx = workspace:FindFirstChild("HiveLine_ClientFX")
+    if fx then
+        filter[#filter + 1] = fx
+    end
+    params.FilterDescendantsInstances = filter
+
+    local hit = workspace:Raycast(origin, Vector3.new(0, -60, 0), params)
+    if hit then
+        -- HRP sits ~3 studs above ground for R15-ish; keep stable.
+        return hit.Position.Y + 3
+    end
+    return atPos.Y
 end
 
 function FarmAvatar:_moveStandIn(dt)
@@ -2556,18 +2595,18 @@ function FarmAvatar:_moveStandIn(dt)
     if cfg.controlStandIn == false then
         return
     end
-    local hum = self._decoyHum
+    local decoy = self._decoy
     local root = self._decoyRoot
-    if not hum or not root or not hum.Parent or not root.Parent then
+    if not decoy or not root or not decoy.Parent or not root.Parent then
         return
     end
 
+    -- Keep anchored every frame (game/scripts can unanchor clones).
+    self:_anchorStandIn(decoy)
+
     local uis = self:_services().UserInputService
-    if not uis then
-        return
-    end
-    if uis:GetFocusedTextBox() then
-        hum:Move(Vector3.zero, false)
+    if not uis or uis:GetFocusedTextBox() then
+        self._home = root.CFrame
         return
     end
 
@@ -2580,7 +2619,6 @@ function FarmAvatar:_moveStandIn(dt)
     local s = uis:IsKeyDown(Enum.KeyCode.S) or uis:IsKeyDown(Enum.KeyCode.Down)
     local a = uis:IsKeyDown(Enum.KeyCode.A) or uis:IsKeyDown(Enum.KeyCode.Left)
     local d = uis:IsKeyDown(Enum.KeyCode.D) or uis:IsKeyDown(Enum.KeyCode.Right)
-    local jump = uis:IsKeyDown(Enum.KeyCode.Space)
 
     local look = cam.CFrame.LookVector
     local flatLook = Vector3.new(look.X, 0, look.Z)
@@ -2604,19 +2642,19 @@ function FarmAvatar:_moveStandIn(dt)
     if d then
         dir += flatRight
     end
+
+    local speed = self._standInSpeed or cfg.standInSpeed or 48
+    local pos = root.Position
     if dir.Magnitude > 0 then
         dir = dir.Unit
+        pos = pos + dir * speed * math.clamp(dt or 0.016, 0, 0.05)
     end
 
-    hum.WalkSpeed = cfg.standInSpeed or 48
-    hum:Move(dir, false)
-    if jump then
-        pcall(function()
-            hum.Jump = true
-        end)
-    end
-
-    self._home = root.CFrame
+    local y = self:_groundY(pos)
+    local lookAt = pos + flatLook
+    local cf = CFrame.new(Vector3.new(pos.X, y, pos.Z), Vector3.new(lookAt.X, y, lookAt.Z))
+    decoy:PivotTo(cf)
+    self._home = cf
 end
 
 function FarmAvatar:_syncRealToStandIn()
@@ -2632,12 +2670,10 @@ function FarmAvatar:_syncRealToStandIn()
     if not root or not home then
         return
     end
-    -- Keep server body under the stand-in while you walk (until a TP job starts).
-    if (root.Position - home.Position).Magnitude > 0.35 then
-        root.CFrame = home
-        root.AssemblyLinearVelocity = Vector3.zero
-        root.AssemblyAngularVelocity = Vector3.zero
-    end
+    -- Soft-follow under the stand-in; velocity killed so no fling.
+    root.CFrame = home
+    root.AssemblyLinearVelocity = Vector3.zero
+    root.AssemblyAngularVelocity = Vector3.zero
 end
 
 function FarmAvatar:_lockCameraToStandIn()
@@ -6312,10 +6348,10 @@ ensure(ROOT .. "/UI")
 for rel, src in pairs(files) do
 	writefile(ROOT .. '/' .. rel, src)
 end
-writefile(ROOT .. "/VERSION.txt", "v42")
+writefile(ROOT .. "/VERSION.txt", "v43")
 getgenv().BSS_ROOT = ROOT
 local initPath = ROOT .. "/init.lua"
 local chunk = loadstring(readfile(initPath), initPath)
 if not chunk then error("[HiveLine] compile failed") end
 chunk()
-print("[HiveLine] v42 deployed and loaded from", ROOT)
+print("[HiveLine] v43 deployed and loaded from", ROOT)
