@@ -2,7 +2,7 @@ local FarmAvatar = {}
 FarmAvatar.__index = FarmAvatar
 
 local BOX_NAME = "HiveLine_ServerBox"
-local DECOY_NAME = "HiveLine_LocalDecoy"
+local DECOY_NAME = "HiveLine_LocalStandIn"
 local BIND_NAME = "HiveLineFarmPresenceCam"
 local GREEN = Color3.fromRGB(72, 220, 108)
 
@@ -10,7 +10,7 @@ function FarmAvatar.new(app)
     return setmetatable({
         app = app,
         _refs = {},
-        _anchor = nil,
+        _home = nil,
         _conn = nil,
         _hb = nil,
         _decoy = nil,
@@ -37,11 +37,15 @@ function FarmAvatar:active()
     return next(self._refs) ~= nil
 end
 
-function FarmAvatar:setAnchor(cf)
+function FarmAvatar:getHome()
+    return self._home
+end
+
+function FarmAvatar:setHome(cf)
     if not cf then
         return
     end
-    self._anchor = cf
+    self._home = cf
     if self._decoy and self._decoy.Parent then
         pcall(function()
             self._decoy:PivotTo(cf)
@@ -53,15 +57,15 @@ function FarmAvatar:_clientFolder()
     if self._folder and self._folder.Parent then
         return self._folder
     end
-    local parent = workspace.CurrentCamera
-    if not parent then
-        parent = workspace
-    end
+    local parent = workspace.CurrentCamera or workspace
     pcall(function()
         if gethui then
             parent = gethui()
-        elseif self.app.services.Players.LocalPlayer:FindFirstChild("PlayerGui") then
-            parent = self.app.services.Players.LocalPlayer.PlayerGui
+        else
+            local pg = self.app.services.Players.LocalPlayer:FindFirstChild("PlayerGui")
+            if pg then
+                parent = pg
+            end
         end
     end)
     local folder = Instance.new("Folder")
@@ -84,30 +88,34 @@ function FarmAvatar:_savePartState(part)
     }
 end
 
--- Hard local hide. Runs every frame. Does not rely on decoy success.
-function FarmAvatar:_forceHideLocal(char)
+-- Hide the real avatar mesh locally. Green box stays VISIBLE so you can see server pos.
+function FarmAvatar:_hideRealMesh(char)
     if not char then
         return
     end
     for _, inst in ipairs(char:GetDescendants()) do
         if inst:IsA("BasePart") then
-            self:_savePartState(inst)
-            inst.LocalTransparencyModifier = 1
-            -- Belt-and-suspenders: some clients ignore LTM briefly.
-            if inst.Name ~= "HumanoidRootPart" and inst.Name ~= BOX_NAME then
-                if inst.Transparency < 1 then
+            if inst.Name == BOX_NAME then
+                -- Server marker: visible on our client.
+                inst.LocalTransparencyModifier = 0
+                inst.Transparency = 0.05
+            else
+                self:_savePartState(inst)
+                inst.LocalTransparencyModifier = 1
+                if inst.Name ~= "HumanoidRootPart" then
                     inst.Transparency = 1
+                else
+                    inst.LocalTransparencyModifier = 1
                 end
             end
         elseif inst:IsA("Decal") or inst:IsA("Texture") then
-            inst.LocalTransparencyModifier = 1
-            inst.Transparency = 1
+            if inst.Parent and inst.Parent.Name ~= BOX_NAME then
+                inst.LocalTransparencyModifier = 1
+                inst.Transparency = 1
+            end
         elseif inst:IsA("ParticleEmitter") or inst:IsA("Trail") or inst:IsA("Beam") or inst:IsA("Fire") or inst:IsA("Smoke") then
             inst.Enabled = false
         end
-    end
-    if self._box and self._box.Parent then
-        self._box.LocalTransparencyModifier = 1
     end
 end
 
@@ -131,17 +139,20 @@ function FarmAvatar:_restoreCharacter(char)
     self._partState = {}
 
     if char then
-        for _, inst in ipairs(char:GetDescendants()) do
-            if inst:IsA("BasePart") and inst.Name == BOX_NAME then
+        for _, inst in ipairs(char:GetChildren()) do
+            if inst.Name == BOX_NAME then
                 inst:Destroy()
             end
         end
     end
 end
 
-function FarmAvatar:_applyGreenBox(char, root)
+function FarmAvatar:_ensureGreenBox(char, root)
     local cfg = self:_cfg()
     if not cfg.greenBox then
+        return
+    end
+    if not char or not root then
         return
     end
 
@@ -154,6 +165,13 @@ function FarmAvatar:_applyGreenBox(char, root)
         end
     end
 
+    if self._box and self._box.Parent == char then
+        self._box.LocalTransparencyModifier = 0
+        self._box.Transparency = 0.05
+        self._box.Color = GREEN
+        return
+    end
+
     local old = char:FindFirstChild(BOX_NAME)
     if old then
         old:Destroy()
@@ -164,9 +182,11 @@ function FarmAvatar:_applyGreenBox(char, root)
     box.Size = Vector3.new(4.2, 5.8, 2.4)
     box.Color = GREEN
     box.Material = Enum.Material.Neon
-    box.Transparency = 0.08
+    box.Transparency = 0.05
+    box.LocalTransparencyModifier = 0
     box.CanCollide = false
     box.Massless = true
+    box.CastShadow = false
     box.CFrame = root.CFrame
     box.Parent = char
 
@@ -175,9 +195,23 @@ function FarmAvatar:_applyGreenBox(char, root)
     weld.Part1 = box
     weld.Parent = box
 
+    local bill = Instance.new("BillboardGui")
+    bill.Name = "HiveLine_ServerTag"
+    bill.Size = UDim2.fromOffset(120, 24)
+    bill.StudsOffset = Vector3.new(0, 4, 0)
+    bill.AlwaysOnTop = true
+    bill.Parent = box
+    local label = Instance.new("TextLabel")
+    label.BackgroundTransparency = 1
+    label.Size = UDim2.fromScale(1, 1)
+    label.Font = Enum.Font.GothamBold
+    label.TextSize = 14
+    label.TextColor3 = GREEN
+    label.TextStrokeTransparency = 0.4
+    label.Text = "SERVER"
+    label.Parent = bill
+
     self._box = box
-    self:_savePartState(root)
-    box.LocalTransparencyModifier = 1
 end
 
 function FarmAvatar:_destroyDecoy()
@@ -189,7 +223,7 @@ function FarmAvatar:_destroyDecoy()
     end
 end
 
-function FarmAvatar:_makeDummyDecoy(anchor)
+function FarmAvatar:_makeDummyDecoy(home)
     local model = Instance.new("Model")
     model.Name = DECOY_NAME
 
@@ -207,14 +241,14 @@ function FarmAvatar:_makeDummyDecoy(anchor)
         return p
     end
 
-    local root = part("HumanoidRootPart", Vector3.new(2, 2, 1), anchor, Color3.fromRGB(163, 162, 165))
+    local root = part("HumanoidRootPart", Vector3.new(2, 2, 1), home, Color3.fromRGB(163, 162, 165))
     root.Transparency = 1
-    part("Head", Vector3.new(1.2, 1.2, 1.2), anchor * CFrame.new(0, 1.5, 0))
-    part("Torso", Vector3.new(2, 2, 1), anchor * CFrame.new(0, 0.2, 0), Color3.fromRGB(80, 140, 220))
-    part("Left Arm", Vector3.new(1, 2, 1), anchor * CFrame.new(-1.5, 0.2, 0))
-    part("Right Arm", Vector3.new(1, 2, 1), anchor * CFrame.new(1.5, 0.2, 0))
-    part("Left Leg", Vector3.new(1, 2, 1), anchor * CFrame.new(-0.5, -1.8, 0), Color3.fromRGB(60, 60, 80))
-    part("Right Leg", Vector3.new(1, 2, 1), anchor * CFrame.new(0.5, -1.8, 0), Color3.fromRGB(60, 60, 80))
+    part("Head", Vector3.new(1.2, 1.2, 1.2), home * CFrame.new(0, 1.5, 0))
+    part("Torso", Vector3.new(2, 2, 1), home * CFrame.new(0, 0.2, 0), Color3.fromRGB(80, 140, 220))
+    part("Left Arm", Vector3.new(1, 2, 1), home * CFrame.new(-1.5, 0.2, 0))
+    part("Right Arm", Vector3.new(1, 2, 1), home * CFrame.new(1.5, 0.2, 0))
+    part("Left Leg", Vector3.new(1, 2, 1), home * CFrame.new(-0.5, -1.8, 0), Color3.fromRGB(60, 60, 80))
+    part("Right Leg", Vector3.new(1, 2, 1), home * CFrame.new(0.5, -1.8, 0), Color3.fromRGB(60, 60, 80))
 
     local hum = Instance.new("Humanoid")
     hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
@@ -246,10 +280,10 @@ function FarmAvatar:_stripCloneExtras(model)
     end
 end
 
-function FarmAvatar:_buildDecoy(char, anchor)
+function FarmAvatar:_buildDecoy(char, home)
     local cfg = self:_cfg()
-    if not cfg.localDecoy then
-        return true
+    if cfg.localDecoy == false then
+        return
     end
 
     self:_destroyDecoy()
@@ -268,37 +302,44 @@ function FarmAvatar:_buildDecoy(char, anchor)
         end
         clone.Parent = self:_clientFolder()
         pcall(function()
-            clone:PivotTo(anchor)
+            clone:PivotTo(home)
         end)
         self._decoy = clone
-        return true
+        return
     end
 
-    self:_makeDummyDecoy(anchor)
-    return true
+    self:_makeDummyDecoy(home)
 end
 
-function FarmAvatar:_lockCameraToAnchor()
+function FarmAvatar:_lockCameraToHome()
     local cfg = self:_cfg()
     if cfg.cameraOnDecoy == false then
         return
     end
     local cam = workspace.CurrentCamera
-    local anchor = self._anchor
-    if not cam or not anchor then
+    local home = self._home
+    if not cam or not home then
         return
     end
 
     cam.CameraType = Enum.CameraType.Scriptable
-    local lookFrom = (anchor * CFrame.new(0, 3.5, 12)).Position
-    local lookAt = anchor.Position + Vector3.new(0, 1.6, 0)
-    cam.CFrame = CFrame.lookAt(lookFrom, lookAt)
 
     if self._decoy and self._decoy.Parent then
         pcall(function()
-            self._decoy:PivotTo(anchor)
+            self._decoy:PivotTo(home)
         end)
+        local hum = self._decoy:FindFirstChildOfClass("Humanoid")
+        if hum then
+            -- Prefer Custom follow on the stand-in so it feels like "you".
+            cam.CameraType = Enum.CameraType.Custom
+            cam.CameraSubject = hum
+            return
+        end
     end
+
+    local lookFrom = (home * CFrame.new(0, 3.5, 12)).Position
+    local lookAt = home.Position + Vector3.new(0, 1.6, 0)
+    cam.CFrame = CFrame.lookAt(lookFrom, lookAt)
 end
 
 function FarmAvatar:_tickVisual()
@@ -306,8 +347,10 @@ function FarmAvatar:_tickVisual()
         return
     end
     local char = self.app.player:character()
-    self:_forceHideLocal(char)
-    self:_lockCameraToAnchor()
+    local root = self.app.player:root()
+    self:_ensureGreenBox(char, root)
+    self:_hideRealMesh(char)
+    self:_lockCameraToHome()
 end
 
 function FarmAvatar:_bindLoops()
@@ -363,7 +406,7 @@ function FarmAvatar:_unbindLoops()
     end
 end
 
-function FarmAvatar:_start(anchorCf)
+function FarmAvatar:_start(homeCf)
     local cfg = self:_cfg()
     if cfg.enabled == false then
         return false
@@ -375,7 +418,7 @@ function FarmAvatar:_start(anchorCf)
         return false
     end
 
-    self._anchor = anchorCf or root.CFrame
+    self._home = homeCf or root.CFrame
     self._partState = {}
 
     local cam = workspace.CurrentCamera
@@ -384,24 +427,15 @@ function FarmAvatar:_start(anchorCf)
         self._savedCamType = cam.CameraType
     end
 
-    -- Hide FIRST so the next claimToken/orbit frame cannot flash the real body.
-    self:_forceHideLocal(char)
-    self:_bindLoops()
-    self:_lockCameraToAnchor()
-
-    -- Decoy is visual only; failure must never block hiding.
-    pcall(function()
-        self:_buildDecoy(char, self._anchor)
-    end)
+    self:_buildDecoy(char, self._home)
     if not self._decoy then
-        self:_makeDummyDecoy(self._anchor)
+        self:_makeDummyDecoy(self._home)
     end
 
-    pcall(function()
-        self:_applyGreenBox(char, root)
-    end)
-    self:_forceHideLocal(char)
-    self:_lockCameraToAnchor()
+    self:_ensureGreenBox(char, root)
+    self:_hideRealMesh(char)
+    self:_bindLoops()
+    self:_lockCameraToHome()
 
     if self._descConn then
         self._descConn:Disconnect()
@@ -410,15 +444,12 @@ function FarmAvatar:_start(anchorCf)
         if not self:active() then
             return
         end
-        if inst:IsA("BasePart") then
+        if inst:IsA("BasePart") and inst.Name ~= BOX_NAME then
             self:_savePartState(inst)
             inst.LocalTransparencyModifier = 1
-            if inst.Name ~= BOX_NAME and inst.Name ~= "HumanoidRootPart" then
+            if inst.Name ~= "HumanoidRootPart" then
                 inst.Transparency = 1
             end
-        elseif inst:IsA("Decal") or inst:IsA("Texture") then
-            inst.LocalTransparencyModifier = 1
-            inst.Transparency = 1
         end
     end)
 
@@ -433,7 +464,7 @@ function FarmAvatar:_start(anchorCf)
 
     local lib = self.app.ui and self.app.ui.library
     if lib then
-        lib:Notify("HiveLine — local body hidden (fake stand-in)", 2)
+        lib:Notify("Stand-in locked — green box = server body", 3)
     end
     return true
 end
@@ -466,29 +497,28 @@ function FarmAvatar:_teardown()
     end
     self._savedCam = nil
     self._savedCamType = nil
-    self._anchor = nil
+    self._home = nil
 end
 
-function FarmAvatar:acquire(reason, anchorCf)
+function FarmAvatar:acquire(reason, homeCf)
     if type(reason) ~= "string" then
         reason = "default"
     end
     local wasActive = self:active()
     self._refs[reason] = true
-    if anchorCf then
-        self._anchor = anchorCf
+    if homeCf and not wasActive then
+        self._home = homeCf
+    elseif homeCf and wasActive and not self._home then
+        self._home = homeCf
     end
     if not wasActive then
-        local ok = self:_start(anchorCf)
+        local ok = self:_start(self._home or homeCf)
         if not ok then
-            -- Still force a one-shot hide if start partially failed.
-            local char = self.app.player:character()
-            self:_forceHideLocal(char)
             self._refs[reason] = nil
             return false
         end
     else
-        self:setAnchor(anchorCf)
+        -- Keep existing home as restore point; only refresh visuals.
         self:_tickVisual()
     end
     return true

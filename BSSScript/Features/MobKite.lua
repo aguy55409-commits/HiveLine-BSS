@@ -13,9 +13,30 @@ function MobKite.new(app)
     }, MobKite)
 end
 
+function MobKite:_wantPresence()
+    local avatar = self.app.farmAvatar
+    if not avatar then
+        return false
+    end
+    local fp = self.app.config.farmPresence
+    if fp and fp.enabled == false then
+        return false
+    end
+    return true
+end
+
+function MobKite:_homeCFrame(root)
+    local avatar = self.app.farmAvatar
+    if avatar and avatar:getHome() then
+        return avatar:getHome()
+    end
+    return self._origin or (root and root.CFrame)
+end
+
 function MobKite:_returnHome(root)
-    if self._origin and root and root.Parent then
-        root.CFrame = self._origin
+    local dest = self:_homeCFrame(root)
+    if dest and root and root.Parent then
+        root.CFrame = dest
         root.AssemblyLinearVelocity = Vector3.zero
         root.AssemblyAngularVelocity = Vector3.zero
     end
@@ -36,9 +57,10 @@ function MobKite:_orbitAroundMob(root, mobPart, cfg, dt)
 
     local r = cfg.orbitRadius or 16
     local flat = Vector3.new(math.cos(self._orbitAngle) * r, 0, math.sin(self._orbitAngle) * r)
-    local groundY = self._origin and self._origin.Position.Y or mobPos.Y
-    if cfg.lockGroundHeight ~= false and self._origin then
-        groundY = self._origin.Position.Y
+    local home = self:_homeCFrame(root)
+    local groundY = home and home.Position.Y or mobPos.Y
+    if cfg.lockGroundHeight == false then
+        groundY = mobPos.Y
     end
     local target = Vector3.new(mobPos.X + flat.X, groundY, mobPos.Z + flat.Z)
     root.CFrame = CFrame.new(target)
@@ -81,19 +103,25 @@ function MobKite:start()
             if hum then
                 hum.PlatformStand = false
             end
-            local threat, dist = gameApi:nearestThreat(root.Position, trigger, localPlayer)
+
+            -- Prefer stand-in home as the "player" location for threat checks.
+            local probe = root.Position
+            local avatar = self.app.farmAvatar
+            if avatar and avatar:getHome() then
+                probe = avatar:getHome().Position
+            end
+
+            local threat, dist = gameApi:nearestThreat(probe, trigger, localPlayer)
             if threat and dist < trigger then
-                self._origin = root.CFrame
+                local home = (avatar and avatar:getHome()) or root.CFrame
+                self._origin = home
                 self._kiting = true
                 self._orbitAngle = 0
                 self._flip = 1
-                local avatar = self.app.farmAvatar
-                local fp = self.app.config.farmPresence
-                if avatar and (not fp or fp.enabled ~= false) then
-                    -- Decoy + camera lock before first orbit hop.
-                    avatar:acquire("mobKite", self._origin)
-                    return
+                if self:_wantPresence() and avatar then
+                    avatar:acquire("mobKite", home)
                 end
+                return
             end
             return
         end
@@ -103,13 +131,14 @@ function MobKite:start()
             return
         end
 
-        local threat, _ = gameApi:nearestThreat(root.Position, search, localPlayer)
+        local home = self:_homeCFrame(root)
+        local threat, _ = gameApi:nearestThreat(home.Position, search, localPlayer)
         if not threat then
             self:_returnHome(root)
             return
         end
 
-        local mobDistFromOrigin = (threat.Position - self._origin.Position).Magnitude
+        local mobDistFromOrigin = (threat.Position - home.Position).Magnitude
         if mobDistFromOrigin >= clearDist then
             self:_returnHome(root)
             local hum = root.Parent and root.Parent:FindFirstChildOfClass("Humanoid")

@@ -1,10 +1,10 @@
 -- HiveLine deploy + load (generated)
-getgenv().HIVELINE_VERSION = "v40"
-print("[HiveLine] deploying v40 bundle to HiveLine/")
+getgenv().HIVELINE_VERSION = "v41"
+print("[HiveLine] deploying v41 bundle to HiveLine/")
 local ROOT = "HiveLine"
 local files = {
 	["init.lua"] = [=[
-local HIVELINE_VERSION = (getgenv().HIVELINE_VERSION or "v40")
+local HIVELINE_VERSION = (getgenv().HIVELINE_VERSION or "v41")
 if type(HIVELINE_VERSION) == "string" then
     HIVELINE_VERSION = HIVELINE_VERSION:gsub("%s+", "")
 end
@@ -1828,6 +1828,7 @@ function RageFarm.new(app)
         _anchor = nil,
         _busy = false,
         _acc = 0,
+        _presenceHeld = false,
     }, RageFarm)
 end
 
@@ -1861,11 +1862,40 @@ function RageFarm:_wantPresence()
         return false
     end
     local fp = self.app.config.farmPresence
-    -- Missing config still means ON (autoload may omit the table).
     if fp and fp.enabled == false then
         return false
     end
     return true
+end
+
+function RageFarm:_ensurePresence(root)
+    if not self:_wantPresence() then
+        return false
+    end
+    local avatar = self.app.farmAvatar
+    if not avatar then
+        return false
+    end
+    if not self._presenceHeld then
+        local home = root.CFrame
+        if not avatar:acquire("tokenFarm", home) then
+            return false
+        end
+        self._presenceHeld = true
+        task.wait()
+    end
+    return true
+end
+
+function RageFarm:_homeCFrame(root)
+    local avatar = self.app.farmAvatar
+    if avatar and avatar:getHome() then
+        return avatar:getHome()
+    end
+    if self:getAnchor() then
+        return self:getAnchor()
+    end
+    return root.CFrame
 end
 
 function RageFarm:start()
@@ -1879,6 +1909,10 @@ function RageFarm:start()
     self._conn = services.RunService.Heartbeat:Connect(function(dt)
         local cfg = self.app.config.tokenFarm
         if not cfg or not cfg.enabled then
+            if self._presenceHeld and self.app.farmAvatar then
+                self.app.farmAvatar:release("tokenFarm")
+                self._presenceHeld = false
+            end
             return
         end
         if self._busy then
@@ -1896,24 +1930,27 @@ function RageFarm:start()
             return
         end
 
+        -- Keep stand-in / green box active for the whole farm session.
+        self:_ensurePresence(root)
+
+        local home = self:_homeCFrame(root)
+
         if cfg.mobAvoid then
             local threat, dist = self.app.gameApi:nearestThreat(
-                root.Position,
+                home.Position,
                 cfg.mobRadius or 28,
                 localPlayer
             )
             if threat and dist < (cfg.mobRadius or 28) then
-                local safe = self:getAnchor()
-                if safe then
-                    root.CFrame = safe
-                end
+                local safe = self:getAnchor() or home
+                root.CFrame = safe
                 return
             end
         end
 
         local gameApi = self.app.gameApi
         local token = gameApi:pickTokenNear(
-            root.Position,
+            home.Position,
             cfg.scanRadius or 50,
             cfg.tokenPick or "Priority",
             cfg.tokenCandidates or 16,
@@ -1924,7 +1961,7 @@ function RageFarm:start()
             return
         end
 
-        local returnSpot = root.CFrame
+        local returnSpot = home
         local hold = math.max(cfg.collectHold or TOKEN_HOLD, 0.12)
         self._busy = true
 
@@ -1935,28 +1972,8 @@ function RageFarm:start()
                 guard:begin(root)
             end
 
-            local avatar = self.app.farmAvatar
-            local presenceOn = false
-            if self:_wantPresence() then
-                -- Hide + camera lock BEFORE claimToken moves HRP.
-                presenceOn = avatar:acquire("tokenFarm", returnSpot) == true
-                -- Give one frame for RenderStepped hide to stick.
-                task.wait()
-                if avatar and avatar._forceHideLocal then
-                    avatar:_forceHideLocal(self.app.player:character())
-                    avatar:_lockCameraToAnchor()
-                end
-            end
-
             local stats = self.app.sessionStats
             local ok = false
-
-            local function endPresence()
-                if presenceOn and avatar then
-                    avatar:release("tokenFarm")
-                    presenceOn = false
-                end
-            end
 
             pcall(function()
                 ok = gameApi:claimToken(token, root, hold, guard)
@@ -1968,17 +1985,16 @@ function RageFarm:start()
                 end
 
                 if cfg.returnToSpot ~= false and root.Parent then
+                    local dest = self:_homeCFrame(root)
                     if guard then
-                        guard:setTarget(returnSpot)
+                        guard:setTarget(dest)
                     end
-                    root.CFrame = returnSpot
+                    root.CFrame = dest
                     if guard then
                         guard:holdSeconds(0.12)
                     end
                 end
             end)
-
-            endPresence()
 
             if guard then
                 guard:endSession()
@@ -2005,6 +2021,7 @@ function RageFarm:stop()
     if self.app.farmAvatar then
         self.app.farmAvatar:release("tokenFarm")
     end
+    self._presenceHeld = false
 end
 
 return RageFarm]=],
@@ -2100,7 +2117,7 @@ local FarmAvatar = {}
 FarmAvatar.__index = FarmAvatar
 
 local BOX_NAME = "HiveLine_ServerBox"
-local DECOY_NAME = "HiveLine_LocalDecoy"
+local DECOY_NAME = "HiveLine_LocalStandIn"
 local BIND_NAME = "HiveLineFarmPresenceCam"
 local GREEN = Color3.fromRGB(72, 220, 108)
 
@@ -2108,7 +2125,7 @@ function FarmAvatar.new(app)
     return setmetatable({
         app = app,
         _refs = {},
-        _anchor = nil,
+        _home = nil,
         _conn = nil,
         _hb = nil,
         _decoy = nil,
@@ -2135,11 +2152,15 @@ function FarmAvatar:active()
     return next(self._refs) ~= nil
 end
 
-function FarmAvatar:setAnchor(cf)
+function FarmAvatar:getHome()
+    return self._home
+end
+
+function FarmAvatar:setHome(cf)
     if not cf then
         return
     end
-    self._anchor = cf
+    self._home = cf
     if self._decoy and self._decoy.Parent then
         pcall(function()
             self._decoy:PivotTo(cf)
@@ -2151,15 +2172,15 @@ function FarmAvatar:_clientFolder()
     if self._folder and self._folder.Parent then
         return self._folder
     end
-    local parent = workspace.CurrentCamera
-    if not parent then
-        parent = workspace
-    end
+    local parent = workspace.CurrentCamera or workspace
     pcall(function()
         if gethui then
             parent = gethui()
-        elseif self.app.services.Players.LocalPlayer:FindFirstChild("PlayerGui") then
-            parent = self.app.services.Players.LocalPlayer.PlayerGui
+        else
+            local pg = self.app.services.Players.LocalPlayer:FindFirstChild("PlayerGui")
+            if pg then
+                parent = pg
+            end
         end
     end)
     local folder = Instance.new("Folder")
@@ -2182,30 +2203,34 @@ function FarmAvatar:_savePartState(part)
     }
 end
 
--- Hard local hide. Runs every frame. Does not rely on decoy success.
-function FarmAvatar:_forceHideLocal(char)
+-- Hide the real avatar mesh locally. Green box stays VISIBLE so you can see server pos.
+function FarmAvatar:_hideRealMesh(char)
     if not char then
         return
     end
     for _, inst in ipairs(char:GetDescendants()) do
         if inst:IsA("BasePart") then
-            self:_savePartState(inst)
-            inst.LocalTransparencyModifier = 1
-            -- Belt-and-suspenders: some clients ignore LTM briefly.
-            if inst.Name ~= "HumanoidRootPart" and inst.Name ~= BOX_NAME then
-                if inst.Transparency < 1 then
+            if inst.Name == BOX_NAME then
+                -- Server marker: visible on our client.
+                inst.LocalTransparencyModifier = 0
+                inst.Transparency = 0.05
+            else
+                self:_savePartState(inst)
+                inst.LocalTransparencyModifier = 1
+                if inst.Name ~= "HumanoidRootPart" then
                     inst.Transparency = 1
+                else
+                    inst.LocalTransparencyModifier = 1
                 end
             end
         elseif inst:IsA("Decal") or inst:IsA("Texture") then
-            inst.LocalTransparencyModifier = 1
-            inst.Transparency = 1
+            if inst.Parent and inst.Parent.Name ~= BOX_NAME then
+                inst.LocalTransparencyModifier = 1
+                inst.Transparency = 1
+            end
         elseif inst:IsA("ParticleEmitter") or inst:IsA("Trail") or inst:IsA("Beam") or inst:IsA("Fire") or inst:IsA("Smoke") then
             inst.Enabled = false
         end
-    end
-    if self._box and self._box.Parent then
-        self._box.LocalTransparencyModifier = 1
     end
 end
 
@@ -2229,17 +2254,20 @@ function FarmAvatar:_restoreCharacter(char)
     self._partState = {}
 
     if char then
-        for _, inst in ipairs(char:GetDescendants()) do
-            if inst:IsA("BasePart") and inst.Name == BOX_NAME then
+        for _, inst in ipairs(char:GetChildren()) do
+            if inst.Name == BOX_NAME then
                 inst:Destroy()
             end
         end
     end
 end
 
-function FarmAvatar:_applyGreenBox(char, root)
+function FarmAvatar:_ensureGreenBox(char, root)
     local cfg = self:_cfg()
     if not cfg.greenBox then
+        return
+    end
+    if not char or not root then
         return
     end
 
@@ -2252,6 +2280,13 @@ function FarmAvatar:_applyGreenBox(char, root)
         end
     end
 
+    if self._box and self._box.Parent == char then
+        self._box.LocalTransparencyModifier = 0
+        self._box.Transparency = 0.05
+        self._box.Color = GREEN
+        return
+    end
+
     local old = char:FindFirstChild(BOX_NAME)
     if old then
         old:Destroy()
@@ -2262,9 +2297,11 @@ function FarmAvatar:_applyGreenBox(char, root)
     box.Size = Vector3.new(4.2, 5.8, 2.4)
     box.Color = GREEN
     box.Material = Enum.Material.Neon
-    box.Transparency = 0.08
+    box.Transparency = 0.05
+    box.LocalTransparencyModifier = 0
     box.CanCollide = false
     box.Massless = true
+    box.CastShadow = false
     box.CFrame = root.CFrame
     box.Parent = char
 
@@ -2273,9 +2310,23 @@ function FarmAvatar:_applyGreenBox(char, root)
     weld.Part1 = box
     weld.Parent = box
 
+    local bill = Instance.new("BillboardGui")
+    bill.Name = "HiveLine_ServerTag"
+    bill.Size = UDim2.fromOffset(120, 24)
+    bill.StudsOffset = Vector3.new(0, 4, 0)
+    bill.AlwaysOnTop = true
+    bill.Parent = box
+    local label = Instance.new("TextLabel")
+    label.BackgroundTransparency = 1
+    label.Size = UDim2.fromScale(1, 1)
+    label.Font = Enum.Font.GothamBold
+    label.TextSize = 14
+    label.TextColor3 = GREEN
+    label.TextStrokeTransparency = 0.4
+    label.Text = "SERVER"
+    label.Parent = bill
+
     self._box = box
-    self:_savePartState(root)
-    box.LocalTransparencyModifier = 1
 end
 
 function FarmAvatar:_destroyDecoy()
@@ -2287,7 +2338,7 @@ function FarmAvatar:_destroyDecoy()
     end
 end
 
-function FarmAvatar:_makeDummyDecoy(anchor)
+function FarmAvatar:_makeDummyDecoy(home)
     local model = Instance.new("Model")
     model.Name = DECOY_NAME
 
@@ -2305,14 +2356,14 @@ function FarmAvatar:_makeDummyDecoy(anchor)
         return p
     end
 
-    local root = part("HumanoidRootPart", Vector3.new(2, 2, 1), anchor, Color3.fromRGB(163, 162, 165))
+    local root = part("HumanoidRootPart", Vector3.new(2, 2, 1), home, Color3.fromRGB(163, 162, 165))
     root.Transparency = 1
-    part("Head", Vector3.new(1.2, 1.2, 1.2), anchor * CFrame.new(0, 1.5, 0))
-    part("Torso", Vector3.new(2, 2, 1), anchor * CFrame.new(0, 0.2, 0), Color3.fromRGB(80, 140, 220))
-    part("Left Arm", Vector3.new(1, 2, 1), anchor * CFrame.new(-1.5, 0.2, 0))
-    part("Right Arm", Vector3.new(1, 2, 1), anchor * CFrame.new(1.5, 0.2, 0))
-    part("Left Leg", Vector3.new(1, 2, 1), anchor * CFrame.new(-0.5, -1.8, 0), Color3.fromRGB(60, 60, 80))
-    part("Right Leg", Vector3.new(1, 2, 1), anchor * CFrame.new(0.5, -1.8, 0), Color3.fromRGB(60, 60, 80))
+    part("Head", Vector3.new(1.2, 1.2, 1.2), home * CFrame.new(0, 1.5, 0))
+    part("Torso", Vector3.new(2, 2, 1), home * CFrame.new(0, 0.2, 0), Color3.fromRGB(80, 140, 220))
+    part("Left Arm", Vector3.new(1, 2, 1), home * CFrame.new(-1.5, 0.2, 0))
+    part("Right Arm", Vector3.new(1, 2, 1), home * CFrame.new(1.5, 0.2, 0))
+    part("Left Leg", Vector3.new(1, 2, 1), home * CFrame.new(-0.5, -1.8, 0), Color3.fromRGB(60, 60, 80))
+    part("Right Leg", Vector3.new(1, 2, 1), home * CFrame.new(0.5, -1.8, 0), Color3.fromRGB(60, 60, 80))
 
     local hum = Instance.new("Humanoid")
     hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
@@ -2344,10 +2395,10 @@ function FarmAvatar:_stripCloneExtras(model)
     end
 end
 
-function FarmAvatar:_buildDecoy(char, anchor)
+function FarmAvatar:_buildDecoy(char, home)
     local cfg = self:_cfg()
-    if not cfg.localDecoy then
-        return true
+    if cfg.localDecoy == false then
+        return
     end
 
     self:_destroyDecoy()
@@ -2366,37 +2417,44 @@ function FarmAvatar:_buildDecoy(char, anchor)
         end
         clone.Parent = self:_clientFolder()
         pcall(function()
-            clone:PivotTo(anchor)
+            clone:PivotTo(home)
         end)
         self._decoy = clone
-        return true
+        return
     end
 
-    self:_makeDummyDecoy(anchor)
-    return true
+    self:_makeDummyDecoy(home)
 end
 
-function FarmAvatar:_lockCameraToAnchor()
+function FarmAvatar:_lockCameraToHome()
     local cfg = self:_cfg()
     if cfg.cameraOnDecoy == false then
         return
     end
     local cam = workspace.CurrentCamera
-    local anchor = self._anchor
-    if not cam or not anchor then
+    local home = self._home
+    if not cam or not home then
         return
     end
 
     cam.CameraType = Enum.CameraType.Scriptable
-    local lookFrom = (anchor * CFrame.new(0, 3.5, 12)).Position
-    local lookAt = anchor.Position + Vector3.new(0, 1.6, 0)
-    cam.CFrame = CFrame.lookAt(lookFrom, lookAt)
 
     if self._decoy and self._decoy.Parent then
         pcall(function()
-            self._decoy:PivotTo(anchor)
+            self._decoy:PivotTo(home)
         end)
+        local hum = self._decoy:FindFirstChildOfClass("Humanoid")
+        if hum then
+            -- Prefer Custom follow on the stand-in so it feels like "you".
+            cam.CameraType = Enum.CameraType.Custom
+            cam.CameraSubject = hum
+            return
+        end
     end
+
+    local lookFrom = (home * CFrame.new(0, 3.5, 12)).Position
+    local lookAt = home.Position + Vector3.new(0, 1.6, 0)
+    cam.CFrame = CFrame.lookAt(lookFrom, lookAt)
 end
 
 function FarmAvatar:_tickVisual()
@@ -2404,8 +2462,10 @@ function FarmAvatar:_tickVisual()
         return
     end
     local char = self.app.player:character()
-    self:_forceHideLocal(char)
-    self:_lockCameraToAnchor()
+    local root = self.app.player:root()
+    self:_ensureGreenBox(char, root)
+    self:_hideRealMesh(char)
+    self:_lockCameraToHome()
 end
 
 function FarmAvatar:_bindLoops()
@@ -2461,7 +2521,7 @@ function FarmAvatar:_unbindLoops()
     end
 end
 
-function FarmAvatar:_start(anchorCf)
+function FarmAvatar:_start(homeCf)
     local cfg = self:_cfg()
     if cfg.enabled == false then
         return false
@@ -2473,7 +2533,7 @@ function FarmAvatar:_start(anchorCf)
         return false
     end
 
-    self._anchor = anchorCf or root.CFrame
+    self._home = homeCf or root.CFrame
     self._partState = {}
 
     local cam = workspace.CurrentCamera
@@ -2482,24 +2542,15 @@ function FarmAvatar:_start(anchorCf)
         self._savedCamType = cam.CameraType
     end
 
-    -- Hide FIRST so the next claimToken/orbit frame cannot flash the real body.
-    self:_forceHideLocal(char)
-    self:_bindLoops()
-    self:_lockCameraToAnchor()
-
-    -- Decoy is visual only; failure must never block hiding.
-    pcall(function()
-        self:_buildDecoy(char, self._anchor)
-    end)
+    self:_buildDecoy(char, self._home)
     if not self._decoy then
-        self:_makeDummyDecoy(self._anchor)
+        self:_makeDummyDecoy(self._home)
     end
 
-    pcall(function()
-        self:_applyGreenBox(char, root)
-    end)
-    self:_forceHideLocal(char)
-    self:_lockCameraToAnchor()
+    self:_ensureGreenBox(char, root)
+    self:_hideRealMesh(char)
+    self:_bindLoops()
+    self:_lockCameraToHome()
 
     if self._descConn then
         self._descConn:Disconnect()
@@ -2508,15 +2559,12 @@ function FarmAvatar:_start(anchorCf)
         if not self:active() then
             return
         end
-        if inst:IsA("BasePart") then
+        if inst:IsA("BasePart") and inst.Name ~= BOX_NAME then
             self:_savePartState(inst)
             inst.LocalTransparencyModifier = 1
-            if inst.Name ~= BOX_NAME and inst.Name ~= "HumanoidRootPart" then
+            if inst.Name ~= "HumanoidRootPart" then
                 inst.Transparency = 1
             end
-        elseif inst:IsA("Decal") or inst:IsA("Texture") then
-            inst.LocalTransparencyModifier = 1
-            inst.Transparency = 1
         end
     end)
 
@@ -2531,7 +2579,7 @@ function FarmAvatar:_start(anchorCf)
 
     local lib = self.app.ui and self.app.ui.library
     if lib then
-        lib:Notify("HiveLine — local body hidden (fake stand-in)", 2)
+        lib:Notify("Stand-in locked — green box = server body", 3)
     end
     return true
 end
@@ -2564,29 +2612,28 @@ function FarmAvatar:_teardown()
     end
     self._savedCam = nil
     self._savedCamType = nil
-    self._anchor = nil
+    self._home = nil
 end
 
-function FarmAvatar:acquire(reason, anchorCf)
+function FarmAvatar:acquire(reason, homeCf)
     if type(reason) ~= "string" then
         reason = "default"
     end
     local wasActive = self:active()
     self._refs[reason] = true
-    if anchorCf then
-        self._anchor = anchorCf
+    if homeCf and not wasActive then
+        self._home = homeCf
+    elseif homeCf and wasActive and not self._home then
+        self._home = homeCf
     end
     if not wasActive then
-        local ok = self:_start(anchorCf)
+        local ok = self:_start(self._home or homeCf)
         if not ok then
-            -- Still force a one-shot hide if start partially failed.
-            local char = self.app.player:character()
-            self:_forceHideLocal(char)
             self._refs[reason] = nil
             return false
         end
     else
-        self:setAnchor(anchorCf)
+        -- Keep existing home as restore point; only refresh visuals.
         self:_tickVisual()
     end
     return true
@@ -2638,9 +2685,30 @@ function MobKite.new(app)
     }, MobKite)
 end
 
+function MobKite:_wantPresence()
+    local avatar = self.app.farmAvatar
+    if not avatar then
+        return false
+    end
+    local fp = self.app.config.farmPresence
+    if fp and fp.enabled == false then
+        return false
+    end
+    return true
+end
+
+function MobKite:_homeCFrame(root)
+    local avatar = self.app.farmAvatar
+    if avatar and avatar:getHome() then
+        return avatar:getHome()
+    end
+    return self._origin or (root and root.CFrame)
+end
+
 function MobKite:_returnHome(root)
-    if self._origin and root and root.Parent then
-        root.CFrame = self._origin
+    local dest = self:_homeCFrame(root)
+    if dest and root and root.Parent then
+        root.CFrame = dest
         root.AssemblyLinearVelocity = Vector3.zero
         root.AssemblyAngularVelocity = Vector3.zero
     end
@@ -2661,9 +2729,10 @@ function MobKite:_orbitAroundMob(root, mobPart, cfg, dt)
 
     local r = cfg.orbitRadius or 16
     local flat = Vector3.new(math.cos(self._orbitAngle) * r, 0, math.sin(self._orbitAngle) * r)
-    local groundY = self._origin and self._origin.Position.Y or mobPos.Y
-    if cfg.lockGroundHeight ~= false and self._origin then
-        groundY = self._origin.Position.Y
+    local home = self:_homeCFrame(root)
+    local groundY = home and home.Position.Y or mobPos.Y
+    if cfg.lockGroundHeight == false then
+        groundY = mobPos.Y
     end
     local target = Vector3.new(mobPos.X + flat.X, groundY, mobPos.Z + flat.Z)
     root.CFrame = CFrame.new(target)
@@ -2706,19 +2775,25 @@ function MobKite:start()
             if hum then
                 hum.PlatformStand = false
             end
-            local threat, dist = gameApi:nearestThreat(root.Position, trigger, localPlayer)
+
+            -- Prefer stand-in home as the "player" location for threat checks.
+            local probe = root.Position
+            local avatar = self.app.farmAvatar
+            if avatar and avatar:getHome() then
+                probe = avatar:getHome().Position
+            end
+
+            local threat, dist = gameApi:nearestThreat(probe, trigger, localPlayer)
             if threat and dist < trigger then
-                self._origin = root.CFrame
+                local home = (avatar and avatar:getHome()) or root.CFrame
+                self._origin = home
                 self._kiting = true
                 self._orbitAngle = 0
                 self._flip = 1
-                local avatar = self.app.farmAvatar
-                local fp = self.app.config.farmPresence
-                if avatar and (not fp or fp.enabled ~= false) then
-                    -- Decoy + camera lock before first orbit hop.
-                    avatar:acquire("mobKite", self._origin)
-                    return
+                if self:_wantPresence() and avatar then
+                    avatar:acquire("mobKite", home)
                 end
+                return
             end
             return
         end
@@ -2728,13 +2803,14 @@ function MobKite:start()
             return
         end
 
-        local threat, _ = gameApi:nearestThreat(root.Position, search, localPlayer)
+        local home = self:_homeCFrame(root)
+        local threat, _ = gameApi:nearestThreat(home.Position, search, localPlayer)
         if not threat then
             self:_returnHome(root)
             return
         end
 
-        local mobDistFromOrigin = (threat.Position - self._origin.Position).Magnitude
+        local mobDistFromOrigin = (threat.Position - home.Position).Magnitude
         if mobDistFromOrigin >= clearDist then
             self:_returnHome(root)
             local hum = root.Parent and root.Parent:FindFirstChildOfClass("Humanoid")
@@ -6023,10 +6099,10 @@ ensure(ROOT .. "/UI")
 for rel, src in pairs(files) do
 	writefile(ROOT .. '/' .. rel, src)
 end
-writefile(ROOT .. "/VERSION.txt", "v40")
+writefile(ROOT .. "/VERSION.txt", "v41")
 getgenv().BSS_ROOT = ROOT
 local initPath = ROOT .. "/init.lua"
 local chunk = loadstring(readfile(initPath), initPath)
 if not chunk then error("[HiveLine] compile failed") end
 chunk()
-print("[HiveLine] v40 deployed and loaded from", ROOT)
+print("[HiveLine] v41 deployed and loaded from", ROOT)

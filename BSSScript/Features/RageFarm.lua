@@ -10,6 +10,7 @@ function RageFarm.new(app)
         _anchor = nil,
         _busy = false,
         _acc = 0,
+        _presenceHeld = false,
     }, RageFarm)
 end
 
@@ -43,11 +44,40 @@ function RageFarm:_wantPresence()
         return false
     end
     local fp = self.app.config.farmPresence
-    -- Missing config still means ON (autoload may omit the table).
     if fp and fp.enabled == false then
         return false
     end
     return true
+end
+
+function RageFarm:_ensurePresence(root)
+    if not self:_wantPresence() then
+        return false
+    end
+    local avatar = self.app.farmAvatar
+    if not avatar then
+        return false
+    end
+    if not self._presenceHeld then
+        local home = root.CFrame
+        if not avatar:acquire("tokenFarm", home) then
+            return false
+        end
+        self._presenceHeld = true
+        task.wait()
+    end
+    return true
+end
+
+function RageFarm:_homeCFrame(root)
+    local avatar = self.app.farmAvatar
+    if avatar and avatar:getHome() then
+        return avatar:getHome()
+    end
+    if self:getAnchor() then
+        return self:getAnchor()
+    end
+    return root.CFrame
 end
 
 function RageFarm:start()
@@ -61,6 +91,10 @@ function RageFarm:start()
     self._conn = services.RunService.Heartbeat:Connect(function(dt)
         local cfg = self.app.config.tokenFarm
         if not cfg or not cfg.enabled then
+            if self._presenceHeld and self.app.farmAvatar then
+                self.app.farmAvatar:release("tokenFarm")
+                self._presenceHeld = false
+            end
             return
         end
         if self._busy then
@@ -78,24 +112,27 @@ function RageFarm:start()
             return
         end
 
+        -- Keep stand-in / green box active for the whole farm session.
+        self:_ensurePresence(root)
+
+        local home = self:_homeCFrame(root)
+
         if cfg.mobAvoid then
             local threat, dist = self.app.gameApi:nearestThreat(
-                root.Position,
+                home.Position,
                 cfg.mobRadius or 28,
                 localPlayer
             )
             if threat and dist < (cfg.mobRadius or 28) then
-                local safe = self:getAnchor()
-                if safe then
-                    root.CFrame = safe
-                end
+                local safe = self:getAnchor() or home
+                root.CFrame = safe
                 return
             end
         end
 
         local gameApi = self.app.gameApi
         local token = gameApi:pickTokenNear(
-            root.Position,
+            home.Position,
             cfg.scanRadius or 50,
             cfg.tokenPick or "Priority",
             cfg.tokenCandidates or 16,
@@ -106,7 +143,7 @@ function RageFarm:start()
             return
         end
 
-        local returnSpot = root.CFrame
+        local returnSpot = home
         local hold = math.max(cfg.collectHold or TOKEN_HOLD, 0.12)
         self._busy = true
 
@@ -117,28 +154,8 @@ function RageFarm:start()
                 guard:begin(root)
             end
 
-            local avatar = self.app.farmAvatar
-            local presenceOn = false
-            if self:_wantPresence() then
-                -- Hide + camera lock BEFORE claimToken moves HRP.
-                presenceOn = avatar:acquire("tokenFarm", returnSpot) == true
-                -- Give one frame for RenderStepped hide to stick.
-                task.wait()
-                if avatar and avatar._forceHideLocal then
-                    avatar:_forceHideLocal(self.app.player:character())
-                    avatar:_lockCameraToAnchor()
-                end
-            end
-
             local stats = self.app.sessionStats
             local ok = false
-
-            local function endPresence()
-                if presenceOn and avatar then
-                    avatar:release("tokenFarm")
-                    presenceOn = false
-                end
-            end
 
             pcall(function()
                 ok = gameApi:claimToken(token, root, hold, guard)
@@ -150,17 +167,16 @@ function RageFarm:start()
                 end
 
                 if cfg.returnToSpot ~= false and root.Parent then
+                    local dest = self:_homeCFrame(root)
                     if guard then
-                        guard:setTarget(returnSpot)
+                        guard:setTarget(dest)
                     end
-                    root.CFrame = returnSpot
+                    root.CFrame = dest
                     if guard then
                         guard:holdSeconds(0.12)
                     end
                 end
             end)
-
-            endPresence()
 
             if guard then
                 guard:endSession()
@@ -187,6 +203,7 @@ function RageFarm:stop()
     if self.app.farmAvatar then
         self.app.farmAvatar:release("tokenFarm")
     end
+    self._presenceHeld = false
 end
 
 return RageFarm
