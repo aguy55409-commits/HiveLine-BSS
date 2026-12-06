@@ -1,10 +1,10 @@
 -- HiveLine deploy + load (generated)
-getgenv().HIVELINE_VERSION = "v36"
-print("[HiveLine] deploying v36 bundle to HiveLine/")
+getgenv().HIVELINE_VERSION = "v37"
+print("[HiveLine] deploying v37 bundle to HiveLine/")
 local ROOT = "HiveLine"
 local files = {
 	["init.lua"] = [=[
-local HIVELINE_VERSION = (getgenv().HIVELINE_VERSION or "v36")
+local HIVELINE_VERSION = (getgenv().HIVELINE_VERSION or "v37")
 if type(HIVELINE_VERSION) == "string" then
     HIVELINE_VERSION = HIVELINE_VERSION:gsub("%s+", "")
 end
@@ -1923,13 +1923,24 @@ function RageFarm:start()
             end
 
             local avatar = self.app.farmAvatar
-            local usePresence = avatar and (self.app.config.farmPresence == nil or self.app.config.farmPresence.enabled ~= false)
-            if usePresence then
-                avatar:acquire("tokenFarm", returnSpot)
+            local fp = self.app.config.farmPresence
+            local wantPresence = avatar
+                and fp
+                and fp.enabled ~= false
+            local presenceOn = false
+            if wantPresence then
+                presenceOn = avatar:acquire("tokenFarm", returnSpot) == true
             end
 
             local stats = self.app.sessionStats
             local ok = false
+
+            local function endPresence()
+                if presenceOn and avatar then
+                    avatar:release("tokenFarm")
+                    presenceOn = false
+                end
+            end
 
             pcall(function()
                 ok = gameApi:claimToken(token, root, hold, guard)
@@ -1951,6 +1962,8 @@ function RageFarm:start()
                 end
             end)
 
+            endPresence()
+
             if guard then
                 guard:endSession()
             else
@@ -1958,10 +1971,6 @@ function RageFarm:start()
                 if hum then
                     hum.PlatformStand = false
                 end
-            end
-
-            if usePresence and avatar then
-                avatar:release("tokenFarm")
             end
 
             self._busy = false
@@ -2079,19 +2088,17 @@ local DECOY_NAME = "HiveLine_LocalDecoy"
 local GREEN = Color3.fromRGB(72, 220, 108)
 
 function FarmAvatar.new(app)
-    local self = setmetatable({
+    return setmetatable({
         app = app,
         _refs = {},
         _anchor = nil,
         _conn = nil,
         _decoy = nil,
         _savedCam = nil,
-        _ltm = {},
         _partState = {},
         _box = nil,
         _charConn = nil,
     }, FarmAvatar)
-    return self
 end
 
 function FarmAvatar:_cfg()
@@ -2112,23 +2119,55 @@ function FarmAvatar:setAnchor(cf)
     end
 end
 
-function FarmAvatar:_hideRealLocal(char)
-    self._ltm = {}
+function FarmAvatar:_savePartState(part)
+    if self._partState[part] then
+        return
+    end
+    self._partState[part] = {
+        Transparency = part.Transparency,
+        Material = part.Material,
+        Color = part.Color,
+        CanCollide = part.CanCollide,
+        LocalTransparencyModifier = part.LocalTransparencyModifier,
+    }
+end
+
+function FarmAvatar:_refreshLocalHide(char)
     for _, inst in ipairs(char:GetDescendants()) do
         if inst:IsA("BasePart") then
-            self._ltm[inst] = inst.LocalTransparencyModifier
+            self:_savePartState(inst)
             inst.LocalTransparencyModifier = 1
         end
     end
+    if self._box and self._box.Parent then
+        self._box.LocalTransparencyModifier = 1
+    end
 end
 
-function FarmAvatar:_showRealLocal()
-    for part, mod in pairs(self._ltm) do
+function FarmAvatar:_restoreCharacter(char)
+    if self._box then
+        pcall(function()
+            self._box:Destroy()
+        end)
+        self._box = nil
+    end
+
+    for part, state in pairs(self._partState) do
         if part and part.Parent then
-            part.LocalTransparencyModifier = mod
+            part.Transparency = state.Transparency
+            part.Material = state.Material
+            part.Color = state.Color
+            part.CanCollide = state.CanCollide
+            part.LocalTransparencyModifier = state.LocalTransparencyModifier
         end
     end
-    self._ltm = {}
+    self._partState = {}
+
+    for _, inst in ipairs(char:GetDescendants()) do
+        if inst:IsA("BasePart") and inst.Name == BOX_NAME then
+            inst:Destroy()
+        end
+    end
 end
 
 function FarmAvatar:_applyGreenBox(char, root)
@@ -2137,21 +2176,13 @@ function FarmAvatar:_applyGreenBox(char, root)
         return
     end
 
-    self._partState = {}
     for _, inst in ipairs(char:GetDescendants()) do
-        if inst:IsA("BasePart") and inst ~= self._box then
-            self._partState[inst] = {
-                Transparency = inst.Transparency,
-                Material = inst.Material,
-                Color = inst.Color,
-            }
-            inst.Transparency = 1
-            inst.CanCollide = false
+        if inst:IsA("BasePart") then
+            self:_savePartState(inst)
+            if inst ~= root then
+                inst.Transparency = 1
+            end
         end
-    end
-
-    if self._box and self._box.Parent then
-        self._box:Destroy()
     end
 
     local box = Instance.new("Part")
@@ -2171,23 +2202,7 @@ function FarmAvatar:_applyGreenBox(char, root)
     weld.Parent = box
 
     self._box = box
-end
-
-function FarmAvatar:_removeGreenBox(char)
-    if self._box then
-        pcall(function()
-            self._box:Destroy()
-        end)
-        self._box = nil
-    end
-    for part, state in pairs(self._partState) do
-        if part and part.Parent and part.Name ~= BOX_NAME then
-            part.Transparency = state.Transparency
-            part.Material = state.Material
-            part.Color = state.Color
-        end
-    end
-    self._partState = {}
+    self:_savePartState(root)
 end
 
 function FarmAvatar:_destroyDecoy()
@@ -2202,12 +2217,18 @@ end
 function FarmAvatar:_buildDecoy(char, anchor)
     local cfg = self:_cfg()
     if not cfg.localDecoy then
-        return
+        return true
     end
 
     self:_destroyDecoy()
 
-    local clone = char:Clone()
+    local ok, clone = pcall(function()
+        return char:Clone()
+    end)
+    if not ok or not clone then
+        return false
+    end
+
     clone.Name = DECOY_NAME
 
     for _, inst in ipairs(clone:GetDescendants()) do
@@ -2236,6 +2257,7 @@ function FarmAvatar:_buildDecoy(char, anchor)
         self._savedCam = cam.CameraSubject
         cam.CameraSubject = hum
     end
+    return true
 end
 
 function FarmAvatar:_syncDecoy()
@@ -2251,20 +2273,25 @@ end
 function FarmAvatar:_start(anchorCf)
     local cfg = self:_cfg()
     if not cfg.enabled then
-        return
+        return false
     end
 
     local char = self.app.player:character()
     local root = self.app.player:root()
     if not char or not root then
-        return
+        return false
     end
 
     self._anchor = anchorCf or root.CFrame
+    self._partState = {}
 
-    self:_hideRealLocal(char)
     self:_applyGreenBox(char, root)
-    self:_buildDecoy(char, self._anchor)
+    if not self:_buildDecoy(char, self._anchor) then
+        self:_restoreCharacter(char)
+        return false
+    end
+
+    self:_refreshLocalHide(char)
 
     if self._conn then
         self._conn:Disconnect()
@@ -2281,6 +2308,7 @@ function FarmAvatar:_start(anchorCf)
         self._refs = {}
         self:_teardown()
     end)
+    return true
 end
 
 function FarmAvatar:_teardown()
@@ -2291,18 +2319,21 @@ function FarmAvatar:_teardown()
 
     local char = self.app.player:character()
     if char then
-        self:_removeGreenBox(char)
-        self:_showRealLocal()
+        self:_restoreCharacter(char)
     else
-        self._ltm = {}
         self._partState = {}
     end
 
     self:_destroyDecoy()
 
     local cam = workspace.CurrentCamera
-    if cam and self._savedCam then
-        cam.CameraSubject = self._savedCam
+    if cam then
+        local hum = self.app.player:humanoid()
+        if hum then
+            cam.CameraSubject = hum
+        elseif self._savedCam then
+            cam.CameraSubject = self._savedCam
+        end
     end
     self._savedCam = nil
     self._anchor = nil
@@ -2318,10 +2349,15 @@ function FarmAvatar:acquire(reason, anchorCf)
         self._anchor = anchorCf
     end
     if not wasActive then
-        self:_start(anchorCf)
+        local ok = self:_start(anchorCf)
+        if not ok then
+            self._refs[reason] = nil
+            return false
+        end
     elseif anchorCf and self._decoy then
         self._decoy:PivotTo(anchorCf)
     end
+    return true
 end
 
 function FarmAvatar:release(reason)
@@ -5746,10 +5782,10 @@ ensure(ROOT .. "/UI")
 for rel, src in pairs(files) do
 	writefile(ROOT .. '/' .. rel, src)
 end
-writefile(ROOT .. "/VERSION.txt", "v36")
+writefile(ROOT .. "/VERSION.txt", "v37")
 getgenv().BSS_ROOT = ROOT
 local initPath = ROOT .. "/init.lua"
 local chunk = loadstring(readfile(initPath), initPath)
 if not chunk then error("[HiveLine] compile failed") end
 chunk()
-print("[HiveLine] v36 deployed and loaded from", ROOT)
+print("[HiveLine] v37 deployed and loaded from", ROOT)

@@ -1,4 +1,4 @@
-local HIVELINE_VERSION = (getgenv().HIVELINE_VERSION or "v36")
+local HIVELINE_VERSION = (getgenv().HIVELINE_VERSION or "v37")
 if type(HIVELINE_VERSION) == "string" then
     HIVELINE_VERSION = HIVELINE_VERSION:gsub("%s+", "")
 end

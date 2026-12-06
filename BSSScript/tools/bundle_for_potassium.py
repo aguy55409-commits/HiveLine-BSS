@@ -8,7 +8,7 @@ import subprocess
 from pathlib import Path
 
 ROOT_NAME = "HiveLine"
-HIVELINE_VERSION = "v36"
+HIVELINE_VERSION = "v37"
 BSS = Path(__file__).resolve().parents[1]
 REL_FILES = [
     "init.lua",

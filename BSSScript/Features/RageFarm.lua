@@ -105,13 +105,24 @@ function RageFarm:start()
             end
 
             local avatar = self.app.farmAvatar
-            local usePresence = avatar and (self.app.config.farmPresence == nil or self.app.config.farmPresence.enabled ~= false)
-            if usePresence then
-                avatar:acquire("tokenFarm", returnSpot)
+            local fp = self.app.config.farmPresence
+            local wantPresence = avatar
+                and fp
+                and fp.enabled ~= false
+            local presenceOn = false
+            if wantPresence then
+                presenceOn = avatar:acquire("tokenFarm", returnSpot) == true
             end
 
             local stats = self.app.sessionStats
             local ok = false
+
+            local function endPresence()
+                if presenceOn and avatar then
+                    avatar:release("tokenFarm")
+                    presenceOn = false
+                end
+            end
 
             pcall(function()
                 ok = gameApi:claimToken(token, root, hold, guard)
@@ -133,6 +144,8 @@ function RageFarm:start()
                 end
             end)
 
+            endPresence()
+
             if guard then
                 guard:endSession()
             else
@@ -140,10 +153,6 @@ function RageFarm:start()
                 if hum then
                     hum.PlatformStand = false
                 end
-            end
-
-            if usePresence and avatar then
-                avatar:release("tokenFarm")
             end
 
             self._busy = false
