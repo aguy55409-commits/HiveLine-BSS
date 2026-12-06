@@ -94,7 +94,7 @@ function RageFarm:start()
         end
 
         local returnSpot = root.CFrame
-        local hold = cfg.collectHold or TOKEN_HOLD
+        local hold = math.max(cfg.collectHold or TOKEN_HOLD, 0.18)
         self._busy = true
 
         task.spawn(function()
