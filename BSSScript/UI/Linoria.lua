@@ -179,12 +179,12 @@ function UI.build(ctx)
         Default = state.config.tokenFarm.returnToSpot ~= false,
     })
     TokenTpBox:AddToggle("FarmPresenceEnabled", {
-        Text = "Hide my TP (local decoy at spot)",
+        Text = "Controllable stand-in (WASD)",
         Default = state.config.farmPresence.enabled ~= false,
-        Tooltip = "You stay visually on the ground; others see a green box doing the TPs.",
+        Tooltip = "You move a local fake character. Token/mob returns go to that stand-in. Green box = real/server body.",
     })
     TokenTpBox:AddToggle("FarmPresenceGreenBox", {
-        Text = "Green 3D box on server body",
+        Text = "Green box = server/real body",
         Default = state.config.farmPresence.greenBox ~= false,
     })
     TokenTpBox:AddToggle("TokenMobAvoid", {
@@ -836,6 +836,8 @@ function UI.build(ctx)
         fp.greenBox = toggleVal("FarmPresenceGreenBox", fp.greenBox ~= false)
         fp.localDecoy = fp.enabled
         fp.cameraOnDecoy = fp.enabled
+        fp.controlStandIn = fp.enabled
+        fp.syncWhenIdle = true
     end
 
     local function syncMobKite()

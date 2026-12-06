@@ -74,6 +74,10 @@ return {
         localDecoy = true,
         greenBox = true,
         cameraOnDecoy = true,
+        controlStandIn = true,
+        standInSpeed = 48,
+        syncWhenIdle = true,
+        boxShowDistance = 4,
     },
     mobKite = {
         enabled = false,

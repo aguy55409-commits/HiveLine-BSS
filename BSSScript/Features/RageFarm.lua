@@ -59,8 +59,7 @@ function RageFarm:_ensurePresence(root)
         return false
     end
     if not self._presenceHeld then
-        local home = root.CFrame
-        if not avatar:acquire("tokenFarm", home) then
+        if not avatar:acquire("tokenFarm", root.CFrame) then
             return false
         end
         self._presenceHeld = true
@@ -71,8 +70,11 @@ end
 
 function RageFarm:_homeCFrame(root)
     local avatar = self.app.farmAvatar
-    if avatar and avatar:getHome() then
-        return avatar:getHome()
+    if avatar then
+        local home = avatar:getHome()
+        if home then
+            return home
+        end
     end
     if self:getAnchor() then
         return self:getAnchor()
@@ -92,6 +94,7 @@ function RageFarm:start()
         local cfg = self.app.config.tokenFarm
         if not cfg or not cfg.enabled then
             if self._presenceHeld and self.app.farmAvatar then
+                self.app.farmAvatar:setBusy(false)
                 self.app.farmAvatar:release("tokenFarm")
                 self._presenceHeld = false
             end
@@ -112,9 +115,7 @@ function RageFarm:start()
             return
         end
 
-        -- Keep stand-in / green box active for the whole farm session.
         self:_ensurePresence(root)
-
         local home = self:_homeCFrame(root)
 
         if cfg.mobAvoid then
@@ -143,9 +144,11 @@ function RageFarm:start()
             return
         end
 
-        local returnSpot = home
         local hold = math.max(cfg.collectHold or TOKEN_HOLD, 0.12)
         self._busy = true
+        if self.app.farmAvatar then
+            self.app.farmAvatar:setBusy(true)
+        end
 
         task.spawn(function()
             local guard = nil
@@ -187,6 +190,9 @@ function RageFarm:start()
                 end
             end
 
+            if self.app.farmAvatar then
+                self.app.farmAvatar:setBusy(false)
+            end
             self._busy = false
         end)
     end)
@@ -201,6 +207,7 @@ function RageFarm:stop()
     self._acc = 0
     self:_releaseGuard()
     if self.app.farmAvatar then
+        self.app.farmAvatar:setBusy(false)
         self.app.farmAvatar:release("tokenFarm")
     end
     self._presenceHeld = false

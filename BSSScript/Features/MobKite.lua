@@ -27,8 +27,11 @@ end
 
 function MobKite:_homeCFrame(root)
     local avatar = self.app.farmAvatar
-    if avatar and avatar:getHome() then
-        return avatar:getHome()
+    if avatar then
+        local home = avatar:getHome()
+        if home then
+            return home
+        end
     end
     return self._origin or (root and root.CFrame)
 end
@@ -41,6 +44,7 @@ function MobKite:_returnHome(root)
         root.AssemblyAngularVelocity = Vector3.zero
     end
     if self.app.farmAvatar then
+        self.app.farmAvatar:setBusy(false)
         self.app.farmAvatar:release("mobKite")
     end
     self._kiting = false
@@ -97,6 +101,7 @@ function MobKite:start()
         local trigger = cfg.triggerRadius or 28
         local clearDist = cfg.clearRadius or 28
         local search = math.max(trigger, clearDist) + 40
+        local avatar = self.app.farmAvatar
 
         if not self._kiting then
             local hum = root.Parent and root.Parent:FindFirstChildOfClass("Humanoid")
@@ -104,9 +109,7 @@ function MobKite:start()
                 hum.PlatformStand = false
             end
 
-            -- Prefer stand-in home as the "player" location for threat checks.
             local probe = root.Position
-            local avatar = self.app.farmAvatar
             if avatar and avatar:getHome() then
                 probe = avatar:getHome().Position
             end
@@ -120,6 +123,7 @@ function MobKite:start()
                 self._flip = 1
                 if self:_wantPresence() and avatar then
                     avatar:acquire("mobKite", home)
+                    avatar:setBusy(true)
                 end
                 return
             end
@@ -146,6 +150,10 @@ function MobKite:start()
                 hum.PlatformStand = false
             end
             return
+        end
+
+        if avatar then
+            avatar:setBusy(true)
         end
 
         self._tpAcc += dt
