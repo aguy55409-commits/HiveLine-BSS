@@ -120,10 +120,13 @@ function RageFarm:start()
             local avatar = self.app.farmAvatar
             local presenceOn = false
             if self:_wantPresence() then
-                -- Camera + decoy MUST be ready before claimToken moves HRP.
+                -- Hide + camera lock BEFORE claimToken moves HRP.
                 presenceOn = avatar:acquire("tokenFarm", returnSpot) == true
-                if presenceOn then
-                    task.wait()
+                -- Give one frame for RenderStepped hide to stick.
+                task.wait()
+                if avatar and avatar._forceHideLocal then
+                    avatar:_forceHideLocal(self.app.player:character())
+                    avatar:_lockCameraToAnchor()
                 end
             end
 
