@@ -400,7 +400,7 @@ function UI.build(ctx)
     })
 
     local MobKiteBox = Tabs["Mob avoid"]:AddLeftGroupbox("Orbit confuse")
-    MobKiteBox:AddLabel("Saves your spot, TPs around the mob, returns when mob is far enough.", true)
+    MobKiteBox:AddLabel("120 hops/sec to a random spot around the mob, at your ground height. Returns to the stand-in.", true)
     MobKiteBox:AddToggle("MobKiteEnabled", {
         Text = "Mob orbit avoid",
         Default = state.config.mobKite.enabled,

@@ -1,10 +1,10 @@
 -- HiveLine deploy + load (generated)
-getgenv().HIVELINE_VERSION = "v45"
-print("[HiveLine] deploying v45 bundle to HiveLine/")
+getgenv().HIVELINE_VERSION = "v46"
+print("[HiveLine] deploying v46 bundle to HiveLine/")
 local ROOT = "HiveLine"
 local files = {
 	["init.lua"] = [=[
-local HIVELINE_VERSION = (getgenv().HIVELINE_VERSION or "v45")
+local HIVELINE_VERSION = (getgenv().HIVELINE_VERSION or "v46")
 if type(HIVELINE_VERSION) == "string" then
     HIVELINE_VERSION = HIVELINE_VERSION:gsub("%s+", "")
 end
@@ -649,7 +649,7 @@ return {
         clearRadius = 28,
         orbitRadius = 16,
         orbitSpeed = 3,
-        teleportInterval = 0.07,
+        teleportInterval = 1 / 120,
         lockGroundHeight = true,
     },
     hiveHud = {
@@ -3059,23 +3059,18 @@ function MobKite:_returnHome(root)
     self._origin = nil
 end
 
-function MobKite:_orbitAroundMob(root, mobPart, cfg, dt)
+function MobKite:_hopRandom(root, mobPart, cfg)
     local mobPos = mobPart.Position
-    self._orbitAngle += dt * (cfg.orbitSpeed or 3) * self._flip
-    if self._orbitAngle > math.pi * 2 then
-        self._orbitAngle -= math.pi * 2
-        self._flip *= -1
-    end
-
+    local angle = math.random() * math.pi * 2
     local r = cfg.orbitRadius or 16
-    local flat = Vector3.new(math.cos(self._orbitAngle) * r, 0, math.sin(self._orbitAngle) * r)
+    local flat = Vector3.new(math.cos(angle) * r, 0, math.sin(angle) * r)
     local home = self:_homeCFrame(root)
     local groundY = home and home.Position.Y or mobPos.Y
     if cfg.lockGroundHeight == false then
         groundY = mobPos.Y
     end
     local target = Vector3.new(mobPos.X + flat.X, groundY, mobPos.Z + flat.Z)
-    root.CFrame = CFrame.new(target)
+    root.CFrame = CFrame.lookAt(target, Vector3.new(mobPos.X, groundY, mobPos.Z))
     root.AssemblyLinearVelocity = Vector3.zero
     root.AssemblyAngularVelocity = Vector3.zero
 
@@ -3164,11 +3159,17 @@ function MobKite:start()
             avatar:setBusy(true)
         end
 
+        -- 120 hops/sec. Heartbeat is often 60fps, so allow up to 2 hops per frame.
+        local step = 1 / 120
         self._tpAcc += dt
-        local interval = cfg.teleportInterval or 0.07
-        if self._tpAcc >= interval then
+        local hops = 0
+        while self._tpAcc >= step and hops < 3 do
+            self._tpAcc -= step
+            hops += 1
+            self:_hopRandom(root, threat, cfg)
+        end
+        if self._tpAcc > step * 3 then
             self._tpAcc = 0
-            self:_orbitAroundMob(root, threat, cfg, interval)
         end
     end)
 end
@@ -5770,7 +5771,7 @@ function UI.build(ctx)
     })
 
     local MobKiteBox = Tabs["Mob avoid"]:AddLeftGroupbox("Orbit confuse")
-    MobKiteBox:AddLabel("Saves your spot, TPs around the mob, returns when mob is far enough.", true)
+    MobKiteBox:AddLabel("120 hops/sec to a random spot around the mob, at your ground height. Returns to the stand-in.", true)
     MobKiteBox:AddToggle("MobKiteEnabled", {
         Text = "Mob orbit avoid",
         Default = state.config.mobKite.enabled,
@@ -6445,10 +6446,10 @@ ensure(ROOT .. "/UI")
 for rel, src in pairs(files) do
 	writefile(ROOT .. '/' .. rel, src)
 end
-writefile(ROOT .. "/VERSION.txt", "v45")
+writefile(ROOT .. "/VERSION.txt", "v46")
 getgenv().BSS_ROOT = ROOT
 local initPath = ROOT .. "/init.lua"
 local chunk = loadstring(readfile(initPath), initPath)
 if not chunk then error("[HiveLine] compile failed") end
 chunk()
-print("[HiveLine] v45 deployed and loaded from", ROOT)
+print("[HiveLine] v46 deployed and loaded from", ROOT)

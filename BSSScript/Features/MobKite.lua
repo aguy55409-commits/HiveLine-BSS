@@ -51,23 +51,18 @@ function MobKite:_returnHome(root)
     self._origin = nil
 end
 
-function MobKite:_orbitAroundMob(root, mobPart, cfg, dt)
+function MobKite:_hopRandom(root, mobPart, cfg)
     local mobPos = mobPart.Position
-    self._orbitAngle += dt * (cfg.orbitSpeed or 3) * self._flip
-    if self._orbitAngle > math.pi * 2 then
-        self._orbitAngle -= math.pi * 2
-        self._flip *= -1
-    end
-
+    local angle = math.random() * math.pi * 2
     local r = cfg.orbitRadius or 16
-    local flat = Vector3.new(math.cos(self._orbitAngle) * r, 0, math.sin(self._orbitAngle) * r)
+    local flat = Vector3.new(math.cos(angle) * r, 0, math.sin(angle) * r)
     local home = self:_homeCFrame(root)
     local groundY = home and home.Position.Y or mobPos.Y
     if cfg.lockGroundHeight == false then
         groundY = mobPos.Y
     end
     local target = Vector3.new(mobPos.X + flat.X, groundY, mobPos.Z + flat.Z)
-    root.CFrame = CFrame.new(target)
+    root.CFrame = CFrame.lookAt(target, Vector3.new(mobPos.X, groundY, mobPos.Z))
     root.AssemblyLinearVelocity = Vector3.zero
     root.AssemblyAngularVelocity = Vector3.zero
 
@@ -156,11 +151,17 @@ function MobKite:start()
             avatar:setBusy(true)
         end
 
+        -- 120 hops/sec. Heartbeat is often 60fps, so allow up to 2 hops per frame.
+        local step = 1 / 120
         self._tpAcc += dt
-        local interval = cfg.teleportInterval or 0.07
-        if self._tpAcc >= interval then
+        local hops = 0
+        while self._tpAcc >= step and hops < 3 do
+            self._tpAcc -= step
+            hops += 1
+            self:_hopRandom(root, threat, cfg)
+        end
+        if self._tpAcc > step * 3 then
             self._tpAcc = 0
-            self:_orbitAroundMob(root, threat, cfg, interval)
         end
     end)
 end

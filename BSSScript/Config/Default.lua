@@ -85,7 +85,7 @@ return {
         clearRadius = 28,
         orbitRadius = 16,
         orbitSpeed = 3,
-        teleportInterval = 0.07,
+        teleportInterval = 1 / 120,
         lockGroundHeight = true,
     },
     hiveHud = {
