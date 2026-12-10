@@ -1,8 +1,6 @@
 local RageFarm = {}
 RageFarm.__index = RageFarm
 
-local TOKEN_HOLD = 0.1
-
 function RageFarm.new(app)
     return setmetatable({
         app = app,
@@ -10,7 +8,6 @@ function RageFarm.new(app)
         _anchor = nil,
         _busy = false,
         _acc = 0,
-        _presenceHeld = false,
     }, RageFarm)
 end
 
@@ -38,44 +35,7 @@ function RageFarm:_releaseGuard()
     end
 end
 
-function RageFarm:_wantPresence()
-    local avatar = self.app.farmAvatar
-    if not avatar then
-        return false
-    end
-    local fp = self.app.config.farmPresence
-    if fp and fp.enabled == false then
-        return false
-    end
-    return true
-end
-
-function RageFarm:_ensurePresence(root)
-    if not self:_wantPresence() then
-        return false
-    end
-    local avatar = self.app.farmAvatar
-    if not avatar then
-        return false
-    end
-    if not self._presenceHeld then
-        if not avatar:acquire("tokenFarm", root.CFrame) then
-            return false
-        end
-        self._presenceHeld = true
-        task.wait()
-    end
-    return true
-end
-
 function RageFarm:_homeCFrame(root)
-    local avatar = self.app.farmAvatar
-    if avatar then
-        local home = avatar:getHome()
-        if home then
-            return home
-        end
-    end
     if self:getAnchor() then
         return self:getAnchor()
     end
@@ -93,19 +53,15 @@ function RageFarm:start()
     self._conn = services.RunService.Heartbeat:Connect(function(dt)
         local cfg = self.app.config.tokenFarm
         if not cfg or not cfg.enabled then
-            if self._presenceHeld and self.app.farmAvatar then
-                self.app.farmAvatar:setBusy(false)
-                self.app.farmAvatar:release("tokenFarm")
-                self._presenceHeld = false
-            end
             return
         end
         if self._busy then
             return
         end
 
+        local interval = cfg.perfectMode ~= false and (cfg.actionInterval or 0.05) or (cfg.actionInterval or 0.12)
         self._acc += dt
-        if self._acc < (cfg.actionInterval or 0.12) then
+        if self._acc < interval then
             return
         end
         self._acc = 0
@@ -115,41 +71,39 @@ function RageFarm:start()
             return
         end
 
-        self:_ensurePresence(root)
+        local gameApi = self.app.gameApi
         local home = self:_homeCFrame(root)
 
         if cfg.mobAvoid then
-            local threat, dist = self.app.gameApi:nearestThreat(
-                home.Position,
-                cfg.mobRadius or 28,
-                localPlayer
-            )
-            if threat and dist < (cfg.mobRadius or 28) then
-                local safe = self:getAnchor() or home
-                root.CFrame = safe
+            local radius = cfg.mobRadius or 28
+            local threat, dist = gameApi:nearestThreat(home.Position, radius, localPlayer)
+            if threat and dist < radius then
+                if cfg.pauseOnMob then
+                    return
+                end
+                local mk = self.app.config.mobKite or {}
+                local orbitCf = gameApi:mobOrbitCFrame(threat, home.Position, mk, os.clock() * (mk.orbitSpeed or 3))
+                if orbitCf then
+                    root.CFrame = orbitCf
+                elseif cfg.autoSafeSnap then
+                    root.CFrame = self:getAnchor() or home
+                end
                 return
             end
         end
 
-        local gameApi = self.app.gameApi
-        local token = gameApi:pickTokenNear(
+        local probe = gameApi:pickTokenNear(
             home.Position,
-            cfg.scanRadius or 50,
+            cfg.scanRadius or 120,
             cfg.tokenPick or "Priority",
-            cfg.tokenCandidates or 16,
+            cfg.tokenCandidates or 48,
             cfg
         )
-
-        if not token then
+        if not probe then
             return
         end
 
-        local hold = math.max(cfg.collectHold or TOKEN_HOLD, 0.12)
         self._busy = true
-        if self.app.farmAvatar then
-            self.app.farmAvatar:setBusy(true)
-        end
-
         task.spawn(function()
             local guard = nil
             if cfg.antiPositionReset == true and self.app.positionGuard then
@@ -158,15 +112,22 @@ function RageFarm:start()
             end
 
             local stats = self.app.sessionStats
-            local ok = false
-
+            local claimed = 0
             pcall(function()
-                ok = gameApi:claimToken(token, root, hold, guard)
-                if stats then
-                    stats:recordCollect(ok)
+                if gameApi.claimTokenChain then
+                    claimed = gameApi:claimTokenChain(home.Position, root, cfg, guard) or 0
+                else
+                    local ok = gameApi:claimToken(probe, root, cfg.collectHold or 0.14, guard, {
+                        retries = cfg.retryCount or 4,
+                        pulseRate = cfg.touchPulseRate or 0.025,
+                        vacuumRadius = cfg.vacuumRadius or 10,
+                    })
+                    claimed = ok and 1 or 0
                 end
-                if not ok and gameApi.markTokenFailed then
-                    gameApi:markTokenFailed(token, cfg.failCooldown or 8)
+                if stats then
+                    for _ = 1, math.max(claimed, 1) do
+                        stats:recordCollect(claimed > 0)
+                    end
                 end
 
                 if cfg.returnToSpot ~= false and root.Parent then
@@ -175,8 +136,9 @@ function RageFarm:start()
                         guard:setTarget(dest)
                     end
                     root.CFrame = dest
+                    root.AssemblyLinearVelocity = Vector3.zero
                     if guard then
-                        guard:holdSeconds(0.12)
+                        guard:holdSeconds(0.08)
                     end
                 end
             end)
@@ -188,10 +150,6 @@ function RageFarm:start()
                 if hum then
                     hum.PlatformStand = false
                 end
-            end
-
-            if self.app.farmAvatar then
-                self.app.farmAvatar:setBusy(false)
             end
             self._busy = false
         end)
@@ -206,11 +164,6 @@ function RageFarm:stop()
     self._busy = false
     self._acc = 0
     self:_releaseGuard()
-    if self.app.farmAvatar then
-        self.app.farmAvatar:setBusy(false)
-        self.app.farmAvatar:release("tokenFarm")
-    end
-    self._presenceHeld = false
 end
 
 return RageFarm

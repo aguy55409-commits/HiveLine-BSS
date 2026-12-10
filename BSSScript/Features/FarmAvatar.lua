@@ -290,12 +290,13 @@ function FarmAvatar:_ensureGhostGroup()
         ps:RegisterCollisionGroup("HiveLineReal")
     end)
     pcall(function()
-        -- Stand-in noclip: no map collision. Real body still does not push it.
-        ps:CollisionGroupSetCollidable("HiveLineStandIn", "Default", false)
+        -- Clone walks on the map; real body is ghosted and never pushes the clone.
+        ps:CollisionGroupSetCollidable("HiveLineStandIn", "Default", true)
         ps:CollisionGroupSetCollidable("HiveLineStandIn", "HiveLineStandIn", false)
         ps:CollisionGroupSetCollidable("HiveLineStandIn", "HiveLineReal", false)
         ps:CollisionGroupSetCollidable("HiveLineReal", "Default", false)
         ps:CollisionGroupSetCollidable("HiveLineReal", "HiveLineReal", false)
+        ps:CollisionGroupSetCollidable("HiveLineReal", "HiveLineStandIn", false)
     end)
     self._ghostReady = true
 end
@@ -309,20 +310,23 @@ function FarmAvatar:_markGhost(part)
     end)
 end
 
-function FarmAvatar:_noclipStandIn(model)
+function FarmAvatar:_prepStandInParts(model)
     if not model then
         return
     end
     self:_ensureGhostGroup()
     for _, inst in ipairs(model:GetDescendants()) do
         if inst:IsA("BasePart") then
-            inst.Anchored = true
-            inst.CanCollide = false
+            inst.Anchored = false
+            inst.Massless = false
             inst.CanTouch = false
             inst.CanQuery = false
-            inst.Massless = true
-            inst.AssemblyLinearVelocity = Vector3.zero
-            inst.AssemblyAngularVelocity = Vector3.zero
+            if inst.Name == "HumanoidRootPart" then
+                inst.CanCollide = false
+                inst.Transparency = 1
+            else
+                inst.CanCollide = true
+            end
             pcall(function()
                 inst.CollisionGroup = "HiveLineStandIn"
             end)
@@ -331,20 +335,23 @@ function FarmAvatar:_noclipStandIn(model)
 end
 
 function FarmAvatar:_applyStandInPhysics(model, hum, speed)
-    self:_noclipStandIn(model)
+    self:_prepStandInParts(model)
+    speed = speed or self._standInSpeed or 48
     if hum then
-        hum.PlatformStand = true
-        hum.AutoRotate = false
-        hum.WalkSpeed = 0
-        hum.JumpPower = 0
+        hum.PlatformStand = false
+        hum.AutoRotate = true
+        hum.WalkSpeed = speed
+        hum.JumpPower = (self.app.config.movement and self.app.config.movement.jumpPower) or 50
         pcall(function()
-            hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
+            hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, true)
             hum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
-            hum:SetStateEnabled(Enum.HumanoidStateType.Freefall, false)
-            hum:ChangeState(Enum.HumanoidStateType.Physics)
+            hum:SetStateEnabled(Enum.HumanoidStateType.Freefall, true)
+            hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
+            hum:SetStateEnabled(Enum.HumanoidStateType.Running, true)
+            hum:ChangeState(Enum.HumanoidStateType.Running)
         end)
     end
-    self._standInSpeed = speed or self._standInSpeed or 48
+    self._standInSpeed = speed
 end
 
 function FarmAvatar:_prepareWalkableClone(clone, home, speed)
@@ -353,7 +360,7 @@ function FarmAvatar:_prepareWalkableClone(clone, home, speed)
             inst:Destroy()
         elseif inst:IsA("Script") or inst:IsA("LocalScript") then
             inst:Destroy()
-        elseif inst:IsA("BodyMover") then
+        elseif inst:IsA("BodyMover") or inst:IsA("BodyVelocity") or inst:IsA("BodyPosition") then
             inst:Destroy()
         elseif inst:IsA("BasePart") then
             inst.LocalTransparencyModifier = 0
@@ -373,6 +380,7 @@ function FarmAvatar:_prepareWalkableClone(clone, home, speed)
 
     hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
     hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+    hum.NameDisplayDistance = 0
     self:_applyStandInPhysics(clone, hum, speed)
 
     clone.PrimaryPart = root
@@ -406,6 +414,7 @@ function FarmAvatar:_makeDummyWalkable(home, speed)
 
     local root = part("HumanoidRootPart", Vector3.new(2, 2, 1), home, Color3.fromRGB(163, 162, 165))
     root.Transparency = 1
+    root.CanCollide = false
 
     local head = part("Head", Vector3.new(1.2, 1.2, 1.2), home * CFrame.new(0, 1.5, 0))
     local torso = part("Torso", Vector3.new(2, 2, 1), home * CFrame.new(0, 0.2, 0), Color3.fromRGB(80, 140, 220))
@@ -592,19 +601,29 @@ function FarmAvatar:_moveStandIn(dt)
         return
     end
 
-    self:_noclipStandIn(decoy)
+    -- Keep clone unanchored with map collisions; refresh speed from config.
+    self:_prepStandInParts(decoy)
+    local speed = cfg.standInSpeed or self._standInSpeed or 48
+    self._standInSpeed = speed
     if hum then
-        hum.PlatformStand = true
-        hum:Move(Vector3.zero, false)
+        hum.PlatformStand = false
+        hum.WalkSpeed = speed
+        hum.JumpPower = (self.app.config.movement and self.app.config.movement.jumpPower) or 50
     end
 
     if cfg.controlStandIn == false then
+        if hum then
+            hum:Move(Vector3.zero, false)
+        end
         self._home = root.CFrame
         return
     end
 
     local uis = self:_services().UserInputService
     if not uis or uis:GetFocusedTextBox() then
+        if hum then
+            hum:Move(Vector3.zero, false)
+        end
         self._home = root.CFrame
         return
     end
@@ -622,7 +641,6 @@ function FarmAvatar:_moveStandIn(dt)
     else
         flatLook = flatLook.Unit
     end
-    -- Right of the camera. A is left, D is right.
     local flatRight = Vector3.new(-flatLook.Z, 0, flatLook.X)
 
     local dir = Vector3.zero
@@ -639,24 +657,26 @@ function FarmAvatar:_moveStandIn(dt)
         dir -= flatRight
     end
 
-    local pos = root.Position
-    local y = pos.Y
-    if uis:IsKeyDown(Enum.KeyCode.Space) then
-        y += (self._standInSpeed or 48) * math.clamp(dt or 0.016, 0, 0.05)
-    end
-    if uis:IsKeyDown(Enum.KeyCode.LeftControl) or uis:IsKeyDown(Enum.KeyCode.C) then
-        y -= (self._standInSpeed or 48) * math.clamp(dt or 0.016, 0, 0.05)
+    if hum then
+        if dir.Magnitude > 0 then
+            hum:Move(dir.Unit, false)
+        else
+            hum:Move(Vector3.zero, false)
+        end
+        if uis:IsKeyDown(Enum.KeyCode.Space) then
+            pcall(function()
+                hum.Jump = true
+            end)
+        end
+    else
+        -- Fallback if humanoid missing: CFrame step (should be rare).
+        if dir.Magnitude > 0 then
+            local step = speed * math.clamp(dt or 0.016, 0, 0.05)
+            decoy:PivotTo(root.CFrame + dir.Unit * step)
+        end
     end
 
-    if dir.Magnitude > 0 then
-        dir = dir.Unit
-        local step = (self._standInSpeed or cfg.standInSpeed or 48) * math.clamp(dt or 0.016, 0, 0.05)
-        pos = pos + dir * step
-    end
-
-    local cf = CFrame.lookAt(Vector3.new(pos.X, y, pos.Z), Vector3.new(pos.X, y, pos.Z) + flatLook)
-    decoy:PivotTo(cf)
-    self._home = cf
+    self._home = root.CFrame
 end
 
 function FarmAvatar:_syncRealToStandIn()

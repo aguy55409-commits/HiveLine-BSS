@@ -1,6 +1,6 @@
 -- HiveLine deploy + load (generated)
-getgenv().HIVELINE_VERSION = "v47"
-print("[HiveLine] deploying v47 bundle to HiveLine/")
+getgenv().HIVELINE_VERSION = "v59"
+print("[HiveLine] deploying v59 bundle to HiveLine/")
 local ROOT = "HiveLine"
 local files = {
 	["init.lua"] = [=[
@@ -40,12 +40,15 @@ local Config = import("Config/Default.lua")
 local PlayerUtil = import("Core/Player.lua")
 local BeeSwarm = import("Game/BeeSwarm.lua")
 local FieldZones = import("Game/FieldZones.lua")
+local Quests = import("Game/Quests.lua")
+local FieldFlowers = import("Game/FieldFlowers.lua")
+local MonsterInfo = import("Game/MonsterInfo.lua")
 local Movement = import("Features/Movement.lua")
 local Collector = import("Features/Collector.lua")
 local RageFarm = import("Features/RageFarm.lua")
 local PositionGuard = import("Features/PositionGuard.lua")
-local FarmAvatar = import("Features/FarmAvatar.lua")
 local MobKite = import("Features/MobKite.lua")
+local TokenHitbox = import("Features/TokenHitbox.lua")
 local TokenEsp = import("Features/TokenEsp.lua")
 local MobEsp = import("Features/MobEsp.lua")
 local QoL = import("Features/QoL.lua")
@@ -58,6 +61,8 @@ local HiveHud = import("Features/HiveHud.lua")
 local HoneyConvert = import("Features/HoneyConvert.lua")
 local PromoCodes = import("Features/PromoCodes.lua")
 local ToolHooks = import("Features/ToolHooks.lua")
+local ZoneFarm = import("Features/ZoneFarm.lua")
+local QuestAssist = import("Features/QuestAssist.lua")
 local ConfigStore = import("Core/ConfigStore.lua")
 local ConfigSection = import("UI/ConfigSection.lua")
 local UI = import("UI/Linoria.lua")
@@ -71,8 +76,8 @@ local state = {
     collector = nil,
     rageFarm = nil,
     positionGuard = nil,
-    farmAvatar = nil,
     mobKite = nil,
+    tokenHitbox = nil,
     tokenEsp = nil,
     mobEsp = nil,
     qol = nil,
@@ -87,18 +92,24 @@ local state = {
     promoCodes = nil,
     guiTheme = GuiTheme,
     toolHooks = nil,
+    zoneFarm = nil,
+    quests = nil,
+    questAssist = nil,
     ui = nil,
 }
 
 state.fieldZones = FieldZones.new(Services)
 state.gameApi:setFieldZones(state.fieldZones)
+state.monsterInfo = MonsterInfo.new(Services)
+state.gameApi:setMonsterInfo(state.monsterInfo)
+state.fieldFlowers = FieldFlowers.new(Services, state.fieldZones)
 
 state.movement = Movement.new(state)
 state.collector = Collector.new(state)
 state.rageFarm = RageFarm.new(state)
 state.positionGuard = PositionGuard.new(state)
-state.farmAvatar = FarmAvatar.new(state)
 state.mobKite = MobKite.new(state)
+state.tokenHitbox = TokenHitbox.new(state)
 state.tokenEsp = TokenEsp.new(state)
 state.mobEsp = MobEsp.new(state)
 state.qol = QoL.new(state)
@@ -111,6 +122,9 @@ state.hiveHud = HiveHud.new(state, GuiTheme)
 state.honeyConvert = HoneyConvert.new(state)
 state.promoCodes = PromoCodes.new(state)
 state.toolHooks = ToolHooks.new(state)
+state.quests = Quests.new(Services)
+state.zoneFarm = ZoneFarm.new(state)
+state.questAssist = QuestAssist.new(state)
 
 state.movement:start()
 if state.config.visual.tokenEsp then
@@ -128,8 +142,25 @@ if state.config.honeyConvert and state.config.honeyConvert.enabled then
     state.honeyConvert:start()
 end
 state.mobKite:start()
+state.questAssist:start()
+if state.config.zoneFarm and state.config.zoneFarm.enabled then
+    state.zoneFarm:start()
+end
 if state.config.tokenFarm.enabled then
     state.rageFarm:start()
+end
+if type(state.config.tokenHitbox) ~= "table" then
+    state.config.tokenHitbox = {
+        enabled = true,
+        scale = 4,
+        maxSize = 28,
+        includeChildC = true,
+        showBox = true,
+        vacuum = true,
+    }
+end
+if state.config.tokenHitbox.enabled ~= false then
+    state.tokenHitbox:start()
 end
 
 local function shutdownFeatures()
@@ -142,8 +173,8 @@ local function shutdownFeatures()
     if state.rageFarm then
         state.rageFarm:stop()
     end
-    if state.farmAvatar then
-        state.farmAvatar:stop()
+    if state.tokenHitbox then
+        state.tokenHitbox:stop()
     end
     if state.mobKite then
         state.mobKite:stop()
@@ -177,6 +208,12 @@ local function shutdownFeatures()
     end
     if state.toolHooks then
         state.toolHooks:stop()
+    end
+    if state.zoneFarm then
+        state.zoneFarm:stop()
+    end
+    if state.questAssist then
+        state.questAssist:stop()
     end
     if state.movement then
         state.movement:stop()
@@ -589,25 +626,29 @@ return {
     },
     tokenFarm = {
         enabled = false,
+        perfectMode = true,
         returnToSpot = true,
-        scanRadius = 50,
-        actionInterval = 0.12,
-        collectHold = 0.1,
+        scanRadius = 140,
+        actionInterval = 0.045,
+        collectHold = 0.16,
         mobAvoid = true,
         mobRadius = 28,
         antiPositionReset = false,
         tokenPick = "Priority",
-        tokenCandidates = 16,
-        chainCount = 1,
-        retryCount = 0,
-        touchPulseRate = 0.035,
-        verifyDelay = 0.06,
+        tokenCandidates = 56,
+        chainCount = 8,
+        retryCount = 3,
+        touchPulseRate = 0.022,
+        vacuumRadius = 12,
+        vacuumMax = 24,
+        maxClaimSeconds = 2.5,
+        verifyDelay = 0.04,
         minPriority = 0,
         fieldOnly = false,
         nearestFieldOnly = true,
         allowFilter = "",
         denyFilter = "",
-        failCooldown = 8,
+        failCooldown = 5,
         pauseOnMob = false,
         autoSafeSnap = false,
         alertMinScore = 88,
@@ -633,24 +674,47 @@ return {
             [3] = nil,
         },
     },
-    farmPresence = {
+    tokenHitbox = {
         enabled = true,
-        localDecoy = true,
-        greenBox = true,
-        cameraOnDecoy = true,
-        controlStandIn = true,
-        standInSpeed = 48,
-        syncWhenIdle = true,
-        boxShowDistance = 4,
+        scale = 4,
+        maxSize = 28,
+        includeChildC = true,
+        showBox = true,
+        vacuum = true,
     },
     mobKite = {
         enabled = false,
         triggerRadius = 28,
         clearRadius = 28,
-        orbitRadius = 16,
-        orbitSpeed = 3,
+        orbitRadius = 10,
+        orbitSpeed = 3.5,
         teleportInterval = 1 / 120,
         lockGroundHeight = true,
+    },
+    zoneFarm = {
+        enabled = false,
+        field = "Auto",
+        pattern = "ZigZag",
+        spacing = 12,
+        flowerSpacing = 10,
+        flowerStride = 2,
+        maxFlowers = 900,
+        margin = 8,
+        dwell = 0.38,
+        stepInterval = 0.06,
+        arriveStuds = 5,
+        hipHeight = 2.5,
+        loopRoute = true,
+        mobAvoid = true,
+        mobTrigger = 44,
+        pauseTokenFarm = true,
+        snagToken = false,
+        snagRadius = 22,
+    },
+    questAssist = {
+        enabled = true,
+        autoApplyField = true,
+        pollInterval = 1.5,
     },
     hiveHud = {
         enabled = true,
@@ -714,8 +778,9 @@ function BeeSwarm.new(services)
         _tokenNameByTexture = nil,
         _tokenCache = nil,
         _tokenCacheTime = 0,
-        _tokenCacheInterval = 0.14,
+        _tokenCacheInterval = 0.07,
         _filterParseCache = {},
+        monsterInfo = nil,
     }, BeeSwarm)
     self:refreshFields()
     return self
@@ -723,6 +788,10 @@ end
 
 function BeeSwarm:setFieldZones(fieldZones)
     self.fieldZones = fieldZones
+end
+
+function BeeSwarm:setMonsterInfo(monsterInfo)
+    self.monsterInfo = monsterInfo
 end
 
 function BeeSwarm:_collectiblesFolder()
@@ -807,11 +876,12 @@ function BeeSwarm:_tokenSnapCFrame(token)
     return CFrame.new(token.Position + TOKEN_SNAP_OFFSET)
 end
 
-function BeeSwarm:_runHoverCollect(root, token, duration, onPulse, positionGuard)
+function BeeSwarm:_runHoverCollect(root, token, duration, onPulse, positionGuard, pulseRate)
     if not root.Parent or not token.Parent then
         return
     end
 
+    pulseRate = math.max(tonumber(pulseRate) or 0.03, 0.016)
     local hum = root.Parent:FindFirstChildOfClass("Humanoid")
     local wasPlatform = hum and hum.PlatformStand
     if hum then
@@ -820,7 +890,8 @@ function BeeSwarm:_runHoverCollect(root, token, duration, onPulse, positionGuard
 
     local rs = self.services.RunService
     local endsAt = os.clock() + duration
-    local conn = rs.Heartbeat:Connect(function()
+    local pulseAcc = 0
+    local conn = rs.Heartbeat:Connect(function(dt)
         if not root.Parent or not token.Parent then
             return
         end
@@ -834,6 +905,11 @@ function BeeSwarm:_runHoverCollect(root, token, duration, onPulse, positionGuard
         if hum and hum.Parent then
             hum.PlatformStand = true
         end
+        pulseAcc += dt
+        if onPulse and pulseAcc >= pulseRate then
+            pulseAcc = 0
+            onPulse()
+        end
     end)
 
     if onPulse then
@@ -842,6 +918,9 @@ function BeeSwarm:_runHoverCollect(root, token, duration, onPulse, positionGuard
 
     while os.clock() < endsAt do
         if not root.Parent or not token.Parent then
+            break
+        end
+        if self:tokenPickupSucceeded(token) then
             break
         end
         task.wait()
@@ -858,13 +937,20 @@ function BeeSwarm:_runHoverCollect(root, token, duration, onPulse, positionGuard
     end
 end
 
-function BeeSwarm:claimToken(token, root, holdSeconds, positionGuard)
+function BeeSwarm:claimToken(token, root, holdSeconds, positionGuard, opts)
     if not token or not root or not self:isUncollectedToken(token) then
         return false
     end
 
-    holdSeconds = holdSeconds or 0.1
+    opts = opts or {}
+    holdSeconds = holdSeconds or 0.12
+    local retries = math.max(tonumber(opts.retries) or 2, 0)
+    local pulseRate = opts.pulseRate or 0.028
+    local vacuum = opts.vacuumRadius or 0
+    local maxClaim = math.max(tonumber(opts.maxClaimSeconds) or 2.5, 0.4)
+    local failCd = tonumber(opts.failCooldown) or 4
     local touch = firetouchinterest
+    local started = os.clock()
 
     local function pulseTouch()
         if touch and token.Parent and root.Parent then
@@ -872,23 +958,88 @@ function BeeSwarm:claimToken(token, root, holdSeconds, positionGuard)
                 touch(token, root, 0)
                 touch(token, root, 1)
             end)
+            local vis = token:FindFirstChild("HiveLine_HitboxVis", true)
+            if vis and vis:IsA("BasePart") then
+                pcall(function()
+                    touch(vis, root, 0)
+                    touch(vis, root, 1)
+                end)
+            end
+        end
+        if vacuum > 0 then
+            self:pulseTouchTokensInRadius(token.Position, vacuum, root, opts.vacuumMax or 18)
         end
     end
 
-    self:_runHoverCollect(root, token, holdSeconds, pulseTouch, positionGuard)
-
-    if self:tokenPickupSucceeded(token) then
-        self:markTokenSkipped(token)
-        return true
+    for attempt = 0, retries do
+        if os.clock() - started >= maxClaim then
+            break
+        end
+        local remain = maxClaim - (os.clock() - started)
+        local hold = math.min(holdSeconds + attempt * 0.03, remain)
+        if hold <= 0.02 then
+            break
+        end
+        self:_runHoverCollect(root, token, hold, pulseTouch, positionGuard, pulseRate)
+        if self:tokenPickupSucceeded(token) then
+            self:markTokenSkipped(token)
+            if vacuum > 0 then
+                self:pulseTouchTokensInRadius(root.Position, vacuum, root, opts.vacuumMax or 18)
+            end
+            return true
+        end
     end
-
-    self:_runHoverCollect(root, token, 0.06, pulseTouch, positionGuard)
 
     local ok = self:tokenPickupSucceeded(token)
     if ok then
         self:markTokenSkipped(token)
+        return true
     end
-    return ok
+
+    -- Stuck boost / unclaimed token — blacklist briefly and move on.
+    self:markTokenFailed(token, failCd)
+    return false
+end
+
+function BeeSwarm:claimTokenChain(origin, root, cfg, positionGuard)
+    cfg = cfg or {}
+    local chain = math.clamp(tonumber(cfg.chainCount) or 1, 1, 24)
+    local claimed = 0
+    local seen = {}
+    local pos = origin
+    local maxClaim = cfg.maxClaimSeconds or 2.5
+    local failCd = cfg.failCooldown or 4
+
+    for _ = 1, chain do
+        local token = self:pickTokenNear(
+            pos,
+            cfg.scanRadius or 120,
+            cfg.tokenPick or "Priority",
+            cfg.tokenCandidates or 48,
+            cfg
+        )
+        if not token or seen[token] then
+            break
+        end
+        seen[token] = true
+        local ok = self:claimToken(token, root, cfg.collectHold or 0.14, positionGuard, {
+            retries = cfg.retryCount or 3,
+            pulseRate = cfg.touchPulseRate or 0.025,
+            vacuumRadius = cfg.vacuumRadius or 10,
+            vacuumMax = cfg.vacuumMax or 22,
+            maxClaimSeconds = maxClaim,
+            failCooldown = failCd,
+        })
+        if ok then
+            claimed += 1
+            pos = token.Position
+        else
+            -- Skip and keep chain going (boosts / sticky tokens).
+            continue
+        end
+    end
+
+    return claimed
 end
 
 function BeeSwarm:playerOnField()
@@ -1475,6 +1626,50 @@ local function looksThreatening(model, localPlayer)
     return false
 end
 
+function BeeSwarm:mobHitboxRadius(mobPart)
+    if not mobPart then
+        return 4
+    end
+    local model = mobPart:FindFirstAncestorOfClass("Model")
+    if model and model:IsA("Model") then
+        local ok, packed = pcall(function()
+            local cf, size = model:GetBoundingBox()
+            return size
+        end)
+        if ok and packed then
+            return math.max(packed.X, packed.Z) * 0.5
+        end
+    end
+    if mobPart:IsA("BasePart") then
+        return math.max(mobPart.Size.X, mobPart.Size.Z) * 0.5
+    end
+    return 4
+end
+
+function BeeSwarm:mobOrbitCFrame(mobPart, homePos, cfg, angleRad)
+    if not mobPart then
+        return nil
+    end
+    cfg = cfg or {}
+    local mobPos = mobPart.Position
+    local hitR = self:mobHitboxRadius(mobPart)
+    local pad = cfg.orbitRadius or cfg.mobStandoff or 4
+    local stand = hitR + pad
+    if self.monsterInfo then
+        stand = self.monsterInfo:standoffDistance(mobPart, pad)
+    end
+    local flat = Vector3.new(math.cos(angleRad) * stand, 0, math.sin(angleRad) * stand)
+    local y = mobPos.Y
+    if cfg.lockGroundHeight ~= false and typeof(homePos) == "Vector3" then
+        y = homePos.Y
+    elseif typeof(homePos) == "CFrame" then
+        y = homePos.Position.Y
+    end
+    local pos = Vector3.new(mobPos.X, y, mobPos.Z) + flat
+    local look = Vector3.new(mobPos.X, y, mobPos.Z)
+    return CFrame.lookAt(pos, look)
+end
+
 function BeeSwarm:nearestThreat(origin, radius, localPlayer)
     local nearest, nearestDist = nil, radius
     local function scan(container)
@@ -1486,7 +1681,11 @@ function BeeSwarm:nearestThreat(origin, radius, localPlayer)
                 local root = child.PrimaryPart or child:FindFirstChild("HumanoidRootPart") or child:FindFirstChildWhichIsA("BasePart")
                 if root then
                     local d = (root.Position - origin).Magnitude
-                    if d < nearestDist then
+                    local limit = nearestDist
+                    if self.monsterInfo then
+                        limit = math.min(limit, self.monsterInfo:aggroDistance(root))
+                    end
+                    if d < limit then
                         nearestDist = d
                         nearest = root
                     end
@@ -1627,7 +1826,17 @@ function FieldZones:resolveFieldName(preferred, position)
     if type(preferred) == "string" and preferred ~= "" and preferred ~= "Auto" then
         return preferred
     end
-  return self:nearestField(position)
+    return self:nearestField(position)
+end
+
+function FieldZones:standOnField(fieldName, gridPoint, hipHeight)
+    hipHeight = hipHeight or 2.5
+    local part = self:getPlatform(fieldName)
+    if part and part:IsA("BasePart") then
+        local topY = part.Position.Y + part.Size.Y * 0.5 + hipHeight
+        return CFrame.new(gridPoint.X, topY, gridPoint.Z)
+    end
+    return CFrame.new(gridPoint)
 end
 
 function FieldZones:buildRoute(fieldName, opts)
@@ -1823,8 +2032,6 @@ return Collector]=],
 local RageFarm = {}
 RageFarm.__index = RageFarm
 
-local TOKEN_HOLD = 0.1
-
 function RageFarm.new(app)
     return setmetatable({
         app = app,
@@ -1832,7 +2039,6 @@ function RageFarm.new(app)
         _anchor = nil,
         _busy = false,
         _acc = 0,
-        _presenceHeld = false,
     }, RageFarm)
 end
 
@@ -1860,44 +2066,7 @@ function RageFarm:_releaseGuard()
     end
 end
 
-function RageFarm:_wantPresence()
-    local avatar = self.app.farmAvatar
-    if not avatar then
-        return false
-    end
-    local fp = self.app.config.farmPresence
-    if fp and fp.enabled == false then
-        return false
-    end
-    return true
-end
-
-function RageFarm:_ensurePresence(root)
-    if not self:_wantPresence() then
-        return false
-    end
-    local avatar = self.app.farmAvatar
-    if not avatar then
-        return false
-    end
-    if not self._presenceHeld then
-        if not avatar:acquire("tokenFarm", root.CFrame) then
-            return false
-        end
-        self._presenceHeld = true
-        task.wait()
-    end
-    return true
-end
-
 function RageFarm:_homeCFrame(root)
-    local avatar = self.app.farmAvatar
-    if avatar then
-        local home = avatar:getHome()
-        if home then
-            return home
-        end
-    end
     if self:getAnchor() then
         return self:getAnchor()
     end
@@ -1915,19 +2084,15 @@ function RageFarm:start()
     self._conn = services.RunService.Heartbeat:Connect(function(dt)
         local cfg = self.app.config.tokenFarm
         if not cfg or not cfg.enabled then
-            if self._presenceHeld and self.app.farmAvatar then
-                self.app.farmAvatar:setBusy(false)
-                self.app.farmAvatar:release("tokenFarm")
-                self._presenceHeld = false
-            end
             return
         end
         if self._busy then
             return
         end
 
+        local interval = cfg.perfectMode ~= false and (cfg.actionInterval or 0.05) or (cfg.actionInterval or 0.12)
         self._acc += dt
-        if self._acc < (cfg.actionInterval or 0.12) then
+        if self._acc < interval then
             return
         end
         self._acc = 0
@@ -1937,41 +2102,39 @@ function RageFarm:start()
             return
         end
 
-        self:_ensurePresence(root)
+        local gameApi = self.app.gameApi
         local home = self:_homeCFrame(root)
 
         if cfg.mobAvoid then
-            local threat, dist = self.app.gameApi:nearestThreat(
-                home.Position,
-                cfg.mobRadius or 28,
-                localPlayer
-            )
-            if threat and dist < (cfg.mobRadius or 28) then
-                local safe = self:getAnchor() or home
-                root.CFrame = safe
+            local radius = cfg.mobRadius or 28
+            local threat, dist = gameApi:nearestThreat(home.Position, radius, localPlayer)
+            if threat and dist < radius then
+                if cfg.pauseOnMob then
+                    return
+                end
+                local mk = self.app.config.mobKite or {}
+                local orbitCf = gameApi:mobOrbitCFrame(threat, home.Position, mk, os.clock() * (mk.orbitSpeed or 3))
+                if orbitCf then
+                    root.CFrame = orbitCf
+                elseif cfg.autoSafeSnap then
+                    root.CFrame = self:getAnchor() or home
+                end
                 return
             end
         end
 
-        local gameApi = self.app.gameApi
-        local token = gameApi:pickTokenNear(
+        local probe = gameApi:pickTokenNear(
             home.Position,
-            cfg.scanRadius or 50,
+            cfg.scanRadius or 120,
             cfg.tokenPick or "Priority",
-            cfg.tokenCandidates or 16,
+            cfg.tokenCandidates or 48,
             cfg
         )
-
-        if not token then
+        if not probe then
             return
         end
 
-        local hold = math.max(cfg.collectHold or TOKEN_HOLD, 0.12)
         self._busy = true
-        if self.app.farmAvatar then
-            self.app.farmAvatar:setBusy(true)
-        end
-
         task.spawn(function()
             local guard = nil
             if cfg.antiPositionReset == true and self.app.positionGuard then
@@ -1980,15 +2143,22 @@ function RageFarm:start()
             end
 
             local stats = self.app.sessionStats
-            local ok = false
-
+            local claimed = 0
             pcall(function()
-                ok = gameApi:claimToken(token, root, hold, guard)
-                if stats then
-                    stats:recordCollect(ok)
+                if gameApi.claimTokenChain then
+                    claimed = gameApi:claimTokenChain(home.Position, root, cfg, guard) or 0
+                else
+                    local ok = gameApi:claimToken(probe, root, cfg.collectHold or 0.14, guard, {
+                        retries = cfg.retryCount or 4,
+                        pulseRate = cfg.touchPulseRate or 0.025,
+                        vacuumRadius = cfg.vacuumRadius or 10,
+                    })
+                    claimed = ok and 1 or 0
                 end
-                if not ok and gameApi.markTokenFailed then
-                    gameApi:markTokenFailed(token, cfg.failCooldown or 8)
+                if stats then
+                    for _ = 1, math.max(claimed, 1) do
+                        stats:recordCollect(claimed > 0)
+                    end
                 end
 
                 if cfg.returnToSpot ~= false and root.Parent then
@@ -1997,8 +2167,9 @@ function RageFarm:start()
                         guard:setTarget(dest)
                     end
                     root.CFrame = dest
+                    root.AssemblyLinearVelocity = Vector3.zero
                     if guard then
-                        guard:holdSeconds(0.12)
+                        guard:holdSeconds(0.08)
                     end
                 end
             end)
@@ -2010,10 +2181,6 @@ function RageFarm:start()
                 if hum then
                     hum.PlatformStand = false
                 end
-            end
-
-            if self.app.farmAvatar then
-                self.app.farmAvatar:setBusy(false)
             end
             self._busy = false
         end)
@@ -2028,11 +2195,6 @@ function RageFarm:stop()
     self._busy = false
     self._acc = 0
     self:_releaseGuard()
-    if self.app.farmAvatar then
-        self.app.farmAvatar:setBusy(false)
-        self.app.farmAvatar:release("tokenFarm")
-    end
-    self._presenceHeld = false
 end
 
 return RageFarm]=],
@@ -2123,919 +2285,6 @@ function PositionGuard:endSession()
 end
 
 return PositionGuard]=],
-	["Features/FarmAvatar.lua"] = [=[
-local FarmAvatar = {}
-FarmAvatar.__index = FarmAvatar
-
-local BOX_NAME = "HiveLine_ServerBox"
-local DECOY_NAME = "HiveLine_LocalStandIn"
-local BIND_NAME = "HiveLineFarmPresenceCam"
-local GREEN = Color3.fromRGB(72, 220, 108)
-
-function FarmAvatar.new(app)
-    return setmetatable({
-        app = app,
-        _refs = {},
-        _home = nil,
-        _conn = nil,
-        _hb = nil,
-        _moveConn = nil,
-        _decoy = nil,
-        _decoyHum = nil,
-        _decoyRoot = nil,
-        _savedCam = nil,
-        _savedCamType = nil,
-        _savedWalk = nil,
-        _savedJump = nil,
-        _partState = {},
-        _box = nil,
-        _charConn = nil,
-        _descConn = nil,
-        _folder = nil,
-        _bound = false,
-        _busyLock = false,
-        _standInSpeed = 48,
-        _floorY = nil,
-        _ghostReady = false,
-    }, FarmAvatar)
-end
-
-function FarmAvatar:_cfg()
-    local c = self.app.config.farmPresence
-    if not c then
-        return {
-            enabled = true,
-            localDecoy = true,
-            greenBox = true,
-            cameraOnDecoy = true,
-            controlStandIn = true,
-            standInSpeed = 48,
-            syncWhenIdle = true,
-            boxShowDistance = 4,
-        }
-    end
-    return c
-end
-
-function FarmAvatar:active()
-    return next(self._refs) ~= nil
-end
-
-function FarmAvatar:setBusy(busy)
-    self._busyLock = busy == true
-end
-
-function FarmAvatar:getHome()
-    if self._decoy and self._decoy.Parent then
-        local ok, cf = pcall(function()
-            return self._decoy:GetPivot()
-        end)
-        if ok and cf then
-            self._home = cf
-            return cf
-        end
-    end
-    if self._decoyRoot and self._decoyRoot.Parent then
-        self._home = self._decoyRoot.CFrame
-        return self._home
-    end
-    return self._home
-end
-
-function FarmAvatar:_services()
-    return self.app.services
-end
-
-function FarmAvatar:_clientFolder()
-    if self._folder and self._folder.Parent then
-        return self._folder
-    end
-    -- Must live in Workspace so the stand-in Humanoid can walk.
-    local folder = workspace:FindFirstChild("HiveLine_ClientFX")
-    if not folder then
-        folder = Instance.new("Folder")
-        folder.Name = "HiveLine_ClientFX"
-        folder.Parent = workspace
-    end
-    self._folder = folder
-    return folder
-end
-
-function FarmAvatar:_savePartState(part)
-    if self._partState[part] then
-        return
-    end
-    self._partState[part] = {
-        Transparency = part.Transparency,
-        Material = part.Material,
-        Color = part.Color,
-        CanCollide = part.CanCollide,
-        LocalTransparencyModifier = part.LocalTransparencyModifier,
-    }
-end
-
-function FarmAvatar:_hideRealMesh(char)
-    if not char then
-        return
-    end
-    for _, inst in ipairs(char:GetDescendants()) do
-        if inst:IsA("BasePart") then
-            if inst.Name == BOX_NAME then
-                -- visibility handled in _updateBoxVisibility
-            else
-                self:_savePartState(inst)
-                inst.LocalTransparencyModifier = 1
-                if inst.Name ~= "HumanoidRootPart" then
-                    inst.Transparency = 1
-                else
-                    inst.LocalTransparencyModifier = 1
-                end
-            end
-        elseif inst:IsA("Decal") or inst:IsA("Texture") then
-            if not (inst.Parent and inst.Parent.Name == BOX_NAME) then
-                inst.LocalTransparencyModifier = 1
-                inst.Transparency = 1
-            end
-        elseif inst:IsA("ParticleEmitter") or inst:IsA("Trail") or inst:IsA("Beam") or inst:IsA("Fire") or inst:IsA("Smoke") then
-            inst.Enabled = false
-        end
-    end
-end
-
-function FarmAvatar:_updateBoxVisibility(root)
-    local box = self._box
-    if not box or not box.Parent then
-        return
-    end
-    local home = self:getHome()
-    local cfg = self:_cfg()
-    local showDist = cfg.boxShowDistance or 4
-    local away = true
-    if home and root then
-        away = (root.Position - home.Position).Magnitude >= showDist
-    end
-    -- Always show while busy (token/orbit), else only when server body left the stand-in.
-    if self._busyLock or away then
-        box.LocalTransparencyModifier = 0
-        box.Transparency = 0.05
-        local tag = box:FindFirstChild("HiveLine_ServerTag")
-        if tag then
-            tag.Enabled = true
-        end
-    else
-        box.LocalTransparencyModifier = 1
-        local tag = box:FindFirstChild("HiveLine_ServerTag")
-        if tag then
-            tag.Enabled = false
-        end
-    end
-end
-
-function FarmAvatar:_restoreCharacter(char)
-    if self._box then
-        pcall(function()
-            self._box:Destroy()
-        end)
-        self._box = nil
-    end
-
-    for part, state in pairs(self._partState) do
-        if part and part.Parent then
-            part.Transparency = state.Transparency
-            part.Material = state.Material
-            part.Color = state.Color
-            part.CanCollide = state.CanCollide
-            part.LocalTransparencyModifier = state.LocalTransparencyModifier
-        end
-    end
-    self._partState = {}
-
-    if char then
-        for _, inst in ipairs(char:GetChildren()) do
-            if inst.Name == BOX_NAME then
-                inst:Destroy()
-            end
-        end
-    end
-
-    local hum = self.app.player:humanoid()
-    if hum and self._savedWalk then
-        hum.WalkSpeed = self._savedWalk
-        hum.JumpPower = self._savedJump or hum.JumpPower
-        hum.PlatformStand = false
-    end
-    self._savedWalk = nil
-    self._savedJump = nil
-end
-
-function FarmAvatar:_ensureGreenBox(char, root)
-    local cfg = self:_cfg()
-    if not cfg.greenBox then
-        return
-    end
-    if not char or not root then
-        return
-    end
-
-    for _, inst in ipairs(char:GetDescendants()) do
-        if inst:IsA("BasePart") and inst.Name ~= BOX_NAME then
-            self:_savePartState(inst)
-            if inst ~= root then
-                inst.Transparency = 1
-            end
-        end
-    end
-
-    if self._box and self._box.Parent == char then
-        self:_updateBoxVisibility(root)
-        return
-    end
-
-    local old = char:FindFirstChild(BOX_NAME)
-    if old then
-        old:Destroy()
-    end
-
-    local box = Instance.new("Part")
-    box.Name = BOX_NAME
-    box.Size = Vector3.new(4.2, 5.8, 2.4)
-    box.Color = GREEN
-    box.Material = Enum.Material.Neon
-    box.Transparency = 0.05
-    box.CanCollide = false
-    box.CanQuery = false
-    box.CanTouch = false
-    box.Massless = true
-    box.CastShadow = false
-    box.CFrame = root.CFrame
-    box.Parent = char
-
-    local weld = Instance.new("WeldConstraint")
-    weld.Part0 = root
-    weld.Part1 = box
-    weld.Parent = box
-
-    local bill = Instance.new("BillboardGui")
-    bill.Name = "HiveLine_ServerTag"
-    bill.Size = UDim2.fromOffset(140, 28)
-    bill.StudsOffset = Vector3.new(0, 4.2, 0)
-    bill.AlwaysOnTop = true
-    bill.Parent = box
-    local label = Instance.new("TextLabel")
-    label.BackgroundTransparency = 1
-    label.Size = UDim2.fromScale(1, 1)
-    label.Font = Enum.Font.GothamBold
-    label.TextSize = 16
-    label.TextColor3 = GREEN
-    label.TextStrokeTransparency = 0.3
-    label.Text = "SERVER / REAL"
-    label.Parent = bill
-
-    self._box = box
-    self:_updateBoxVisibility(root)
-end
-
-function FarmAvatar:_destroyDecoy()
-    if self._decoy then
-        pcall(function()
-            self._decoy:Destroy()
-        end)
-    end
-    self._decoy = nil
-    self._decoyHum = nil
-    self._decoyRoot = nil
-end
-
-function FarmAvatar:_ensureGhostGroup()
-    if self._ghostReady then
-        return
-    end
-    local ps = game:GetService("PhysicsService")
-    pcall(function()
-        ps:RegisterCollisionGroup("HiveLineStandIn")
-        ps:RegisterCollisionGroup("HiveLineReal")
-    end)
-    pcall(function()
-        -- Stand-in noclip: no map collision. Real body still does not push it.
-        ps:CollisionGroupSetCollidable("HiveLineStandIn", "Default", false)
-        ps:CollisionGroupSetCollidable("HiveLineStandIn", "HiveLineStandIn", false)
-        ps:CollisionGroupSetCollidable("HiveLineStandIn", "HiveLineReal", false)
-        ps:CollisionGroupSetCollidable("HiveLineReal", "Default", false)
-        ps:CollisionGroupSetCollidable("HiveLineReal", "HiveLineReal", false)
-    end)
-    self._ghostReady = true
-end
-
-function FarmAvatar:_markGhost(part)
-    self:_ensureGhostGroup()
-    part.CanCollide = false
-    part.CanQuery = false
-    pcall(function()
-        part.CollisionGroup = "HiveLineReal"
-    end)
-end
-
-function FarmAvatar:_noclipStandIn(model)
-    if not model then
-        return
-    end
-    self:_ensureGhostGroup()
-    for _, inst in ipairs(model:GetDescendants()) do
-        if inst:IsA("BasePart") then
-            inst.Anchored = true
-            inst.CanCollide = false
-            inst.CanTouch = false
-            inst.CanQuery = false
-            inst.Massless = true
-            inst.AssemblyLinearVelocity = Vector3.zero
-            inst.AssemblyAngularVelocity = Vector3.zero
-            pcall(function()
-                inst.CollisionGroup = "HiveLineStandIn"
-            end)
-        end
-    end
-end
-
-function FarmAvatar:_applyStandInPhysics(model, hum, speed)
-    self:_noclipStandIn(model)
-    if hum then
-        hum.PlatformStand = true
-        hum.AutoRotate = false
-        hum.WalkSpeed = 0
-        hum.JumpPower = 0
-        pcall(function()
-            hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
-            hum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
-            hum:SetStateEnabled(Enum.HumanoidStateType.Freefall, false)
-            hum:ChangeState(Enum.HumanoidStateType.Physics)
-        end)
-    end
-    self._standInSpeed = speed or self._standInSpeed or 48
-end
-
-function FarmAvatar:_prepareWalkableClone(clone, home, speed)
-    for _, inst in ipairs(clone:GetDescendants()) do
-        if inst.Name == BOX_NAME then
-            inst:Destroy()
-        elseif inst:IsA("Script") or inst:IsA("LocalScript") then
-            inst:Destroy()
-        elseif inst:IsA("BodyMover") then
-            inst:Destroy()
-        elseif inst:IsA("BasePart") then
-            inst.LocalTransparencyModifier = 0
-            if inst.Name == "HumanoidRootPart" then
-                inst.Transparency = 1
-            elseif inst.Transparency >= 1 then
-                inst.Transparency = 0
-            end
-        end
-    end
-
-    local root = clone:FindFirstChild("HumanoidRootPart")
-    local hum = clone:FindFirstChildOfClass("Humanoid")
-    if not root or not hum then
-        return false
-    end
-
-    hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-    hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
-    self:_applyStandInPhysics(clone, hum, speed)
-
-    clone.PrimaryPart = root
-    clone.Parent = self:_clientFolder()
-    clone:PivotTo(home)
-
-    self._decoy = clone
-    self._decoyHum = hum
-    self._decoyRoot = root
-    self._standInSpeed = speed or 48
-    return true
-end
-
-function FarmAvatar:_makeDummyWalkable(home, speed)
-    local model = Instance.new("Model")
-    model.Name = DECOY_NAME
-
-    local function part(name, size, cf, color)
-        local p = Instance.new("Part")
-        p.Name = name
-        p.Size = size
-        p.CFrame = cf
-        p.Anchored = false
-        p.CanCollide = name ~= "HumanoidRootPart"
-        p.Massless = false
-        p.Material = Enum.Material.SmoothPlastic
-        p.Color = color or Color3.fromRGB(245, 205, 155)
-        p.Parent = model
-        return p
-    end
-
-    local root = part("HumanoidRootPart", Vector3.new(2, 2, 1), home, Color3.fromRGB(163, 162, 165))
-    root.Transparency = 1
-
-    local head = part("Head", Vector3.new(1.2, 1.2, 1.2), home * CFrame.new(0, 1.5, 0))
-    local torso = part("Torso", Vector3.new(2, 2, 1), home * CFrame.new(0, 0.2, 0), Color3.fromRGB(80, 140, 220))
-    local la = part("Left Arm", Vector3.new(1, 2, 1), home * CFrame.new(-1.5, 0.2, 0))
-    local ra = part("Right Arm", Vector3.new(1, 2, 1), home * CFrame.new(1.5, 0.2, 0))
-    local ll = part("Left Leg", Vector3.new(1, 2, 1), home * CFrame.new(-0.5, -1.8, 0), Color3.fromRGB(60, 60, 80))
-    local rl = part("Right Leg", Vector3.new(1, 2, 1), home * CFrame.new(0.5, -1.8, 0), Color3.fromRGB(60, 60, 80))
-
-    local function weld(a, b)
-        local w = Instance.new("WeldConstraint")
-        w.Part0 = a
-        w.Part1 = b
-        w.Parent = a
-    end
-    weld(root, torso)
-    weld(torso, head)
-    weld(torso, la)
-    weld(torso, ra)
-    weld(torso, ll)
-    weld(torso, rl)
-
-    local hum = Instance.new("Humanoid")
-    hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-    hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
-    hum.HipHeight = 2
-    hum.Parent = model
-    self:_applyStandInPhysics(model, hum, speed)
-
-    model.PrimaryPart = root
-    model.Parent = self:_clientFolder()
-    model:PivotTo(home)
-
-    self._decoy = model
-    self._decoyHum = hum
-    self._decoyRoot = root
-    self._standInSpeed = speed or 48
-end
-
-function FarmAvatar:_buildDecoy(char, home)
-    local cfg = self:_cfg()
-    if cfg.localDecoy == false then
-        return
-    end
-    self:_destroyDecoy()
-    local speed = cfg.standInSpeed or (self.app.config.movement and self.app.config.movement.walkSpeed) or 48
-
-    local ok, clone = pcall(function()
-        return char:Clone()
-    end)
-    if ok and clone then
-        clone.Name = DECOY_NAME
-        if self:_prepareWalkableClone(clone, home, speed) then
-            return
-        end
-        pcall(function()
-            clone:Destroy()
-        end)
-    end
-    self:_makeDummyWalkable(home, speed)
-end
-
-function FarmAvatar:_freezeRealBody(char)
-    local hum = char and char:FindFirstChildOfClass("Humanoid")
-    if hum then
-        if self._savedWalk == nil then
-            self._savedWalk = hum.WalkSpeed
-            self._savedJump = hum.JumpPower
-        end
-        hum.WalkSpeed = 0
-        hum.JumpPower = 0
-    end
-    if not char then
-        return
-    end
-    -- Real body never collides with the stand-in or the map while this mode is on.
-    for _, inst in ipairs(char:GetDescendants()) do
-        if inst:IsA("BasePart") then
-            self:_markGhost(inst)
-            -- Keep HRP touchable so token claims still register.
-            if inst.Name == "HumanoidRootPart" then
-                inst.CanTouch = true
-                inst.CanQuery = false
-                inst.CanCollide = false
-            end
-            if not self._busyLock then
-                inst.AssemblyLinearVelocity = Vector3.zero
-                inst.AssemblyAngularVelocity = Vector3.zero
-            end
-        end
-    end
-    if self._box and self._box.Parent then
-        self._box.CanCollide = false
-        self._box.CanQuery = false
-        self._box.CanTouch = false
-        pcall(function()
-            self._box.CollisionGroup = "HiveLineReal"
-        end)
-    end
-end
-
-function FarmAvatar:_rayIgnore()
-    local filter = {}
-    if self._decoy then
-        filter[#filter + 1] = self._decoy
-    end
-    local char = self.app.player:character()
-    if char then
-        filter[#filter + 1] = char
-    end
-    local fx = workspace:FindFirstChild("HiveLine_ClientFX")
-    if fx then
-        filter[#filter + 1] = fx
-    end
-    for _, plr in ipairs(self:_services().Players:GetPlayers()) do
-        if plr.Character then
-            filter[#filter + 1] = plr.Character
-        end
-    end
-    for _, name in ipairs({
-        "Collectibles",
-        "Monsters",
-        "FieldBosses",
-        "Vicious",
-        "Bees",
-        "Particles",
-        "Camera",
-    }) do
-        local inst = workspace:FindFirstChild(name)
-        if inst then
-            filter[#filter + 1] = inst
-        end
-    end
-    return filter
-end
-
-function FarmAvatar:_isGroundHit(hit)
-    local inst = hit.Instance
-    if not inst then
-        return false
-    end
-    if hit.Normal.Y < 0.65 then
-        return false
-    end
-    if inst:IsA("Terrain") then
-        return true
-    end
-    if not inst:IsA("BasePart") then
-        return false
-    end
-    if inst.Name == BOX_NAME or inst.Name == DECOY_NAME then
-        return false
-    end
-    -- Only solid map geometry. Bees, tokens, and characters get skipped.
-    return inst.Anchored and inst.CanCollide and inst.Transparency < 0.95
-end
-
-function FarmAvatar:_groundY(atPos)
-    local params = RaycastParams.new()
-    params.FilterType = Enum.RaycastFilterType.Exclude
-    local filter = self:_rayIgnore()
-    local origin = Vector3.new(atPos.X, math.max(atPos.Y, self._floorY or atPos.Y) + 10, atPos.Z)
-
-    for _ = 1, 10 do
-        params.FilterDescendantsInstances = filter
-        local hit = workspace:Raycast(origin, Vector3.new(0, -120, 0), params)
-        if not hit then
-            break
-        end
-        if self:_isGroundHit(hit) then
-            return hit.Position.Y + 3
-        end
-        filter[#filter + 1] = hit.Instance
-    end
-
-    return self._floorY or atPos.Y
-end
-
-function FarmAvatar:_moveStandIn(dt)
-    local cfg = self:_cfg()
-    local decoy = self._decoy
-    local hum = self._decoyHum
-    local root = self._decoyRoot
-    if not decoy or not root or not root.Parent then
-        return
-    end
-
-    self:_noclipStandIn(decoy)
-    if hum then
-        hum.PlatformStand = true
-        hum:Move(Vector3.zero, false)
-    end
-
-    if cfg.controlStandIn == false then
-        self._home = root.CFrame
-        return
-    end
-
-    local uis = self:_services().UserInputService
-    if not uis or uis:GetFocusedTextBox() then
-        self._home = root.CFrame
-        return
-    end
-
-    local cam = workspace.CurrentCamera
-    if not cam then
-        self._home = root.CFrame
-        return
-    end
-
-    local look = cam.CFrame.LookVector
-    local flatLook = Vector3.new(look.X, 0, look.Z)
-    if flatLook.Magnitude < 0.05 then
-        flatLook = Vector3.new(0, 0, -1)
-    else
-        flatLook = flatLook.Unit
-    end
-    -- Right of the camera. A is left, D is right.
-    local flatRight = Vector3.new(-flatLook.Z, 0, flatLook.X)
-
-    local dir = Vector3.zero
-    if uis:IsKeyDown(Enum.KeyCode.W) or uis:IsKeyDown(Enum.KeyCode.Up) then
-        dir += flatLook
-    end
-    if uis:IsKeyDown(Enum.KeyCode.S) or uis:IsKeyDown(Enum.KeyCode.Down) then
-        dir -= flatLook
-    end
-    if uis:IsKeyDown(Enum.KeyCode.D) or uis:IsKeyDown(Enum.KeyCode.Right) then
-        dir += flatRight
-    end
-    if uis:IsKeyDown(Enum.KeyCode.A) or uis:IsKeyDown(Enum.KeyCode.Left) then
-        dir -= flatRight
-    end
-
-    local pos = root.Position
-    local y = pos.Y
-    if uis:IsKeyDown(Enum.KeyCode.Space) then
-        y += (self._standInSpeed or 48) * math.clamp(dt or 0.016, 0, 0.05)
-    end
-    if uis:IsKeyDown(Enum.KeyCode.LeftControl) or uis:IsKeyDown(Enum.KeyCode.C) then
-        y -= (self._standInSpeed or 48) * math.clamp(dt or 0.016, 0, 0.05)
-    end
-
-    if dir.Magnitude > 0 then
-        dir = dir.Unit
-        local step = (self._standInSpeed or cfg.standInSpeed or 48) * math.clamp(dt or 0.016, 0, 0.05)
-        pos = pos + dir * step
-    end
-
-    local cf = CFrame.lookAt(Vector3.new(pos.X, y, pos.Z), Vector3.new(pos.X, y, pos.Z) + flatLook)
-    decoy:PivotTo(cf)
-    self._home = cf
-end
-
-function FarmAvatar:_syncRealToStandIn()
-    local cfg = self:_cfg()
-    if cfg.syncWhenIdle == false then
-        return
-    end
-    if self._busyLock then
-        return
-    end
-    local root = self.app.player:root()
-    local home = self:getHome()
-    if not root or not home then
-        return
-    end
-    -- Soft-follow under the stand-in; velocity killed so no fling.
-    root.CFrame = home
-    root.AssemblyLinearVelocity = Vector3.zero
-    root.AssemblyAngularVelocity = Vector3.zero
-end
-
-function FarmAvatar:_lockCameraToStandIn()
-    local cfg = self:_cfg()
-    if cfg.cameraOnDecoy == false then
-        return
-    end
-    local cam = workspace.CurrentCamera
-    if not cam then
-        return
-    end
-    if self._decoyHum and self._decoyHum.Parent then
-        cam.CameraType = Enum.CameraType.Custom
-        if cam.CameraSubject ~= self._decoyHum then
-            cam.CameraSubject = self._decoyHum
-        end
-    end
-end
-
-function FarmAvatar:_tickVisual(dt)
-    if not self:active() then
-        return
-    end
-    local char = self.app.player:character()
-    local root = self.app.player:root()
-    self:_freezeRealBody(char)
-    self:_ensureGreenBox(char, root)
-    self:_hideRealMesh(char)
-    self:_moveStandIn(dt or 0)
-    self:_syncRealToStandIn()
-    self:_updateBoxVisibility(root)
-    self:_lockCameraToStandIn()
-end
-
-function FarmAvatar:_bindLoops()
-    if self._bound then
-        return
-    end
-    local rs = self:_services().RunService
-
-    pcall(function()
-        rs:UnbindFromRenderStep(BIND_NAME)
-    end)
-    pcall(function()
-        rs:BindToRenderStep(BIND_NAME, Enum.RenderPriority.Last.Value, function(dt)
-            self:_tickVisual(dt)
-        end)
-    end)
-
-    if self._conn then
-        self._conn:Disconnect()
-    end
-    self._conn = rs.RenderStepped:Connect(function(dt)
-        self:_tickVisual(dt)
-    end)
-
-    if self._hb then
-        self._hb:Disconnect()
-    end
-    self._hb = rs.Heartbeat:Connect(function(dt)
-        self:_tickVisual(dt)
-    end)
-
-    self._bound = true
-end
-
-function FarmAvatar:_unbindLoops()
-    if self._bound then
-        pcall(function()
-            self:_services().RunService:UnbindFromRenderStep(BIND_NAME)
-        end)
-        self._bound = false
-    end
-    if self._conn then
-        self._conn:Disconnect()
-        self._conn = nil
-    end
-    if self._hb then
-        self._hb:Disconnect()
-        self._hb = nil
-    end
-    if self._descConn then
-        self._descConn:Disconnect()
-        self._descConn = nil
-    end
-end
-
-function FarmAvatar:_start(homeCf)
-    local cfg = self:_cfg()
-    if cfg.enabled == false then
-        return false
-    end
-
-    local char = self.app.player:character()
-    local root = self.app.player:root()
-    if not char or not root then
-        return false
-    end
-
-    self._home = homeCf or root.CFrame
-    self._partState = {}
-    self._busyLock = false
-
-    local cam = workspace.CurrentCamera
-    if cam then
-        self._savedCam = cam.CameraSubject
-        self._savedCamType = cam.CameraType
-    end
-
-    self:_buildDecoy(char, self._home)
-    if not self._decoy then
-        self:_makeDummyWalkable(self._home, cfg.standInSpeed or 48)
-    end
-
-    self:_freezeRealBody(char)
-    self:_ensureGreenBox(char, root)
-    self:_hideRealMesh(char)
-    self:_bindLoops()
-    self:_lockCameraToStandIn()
-
-    if self._descConn then
-        self._descConn:Disconnect()
-    end
-    self._descConn = char.DescendantAdded:Connect(function(inst)
-        if not self:active() then
-            return
-        end
-        if inst:IsA("BasePart") and inst.Name ~= BOX_NAME then
-            self:_savePartState(inst)
-            inst.LocalTransparencyModifier = 1
-            if inst.Name ~= "HumanoidRootPart" then
-                inst.Transparency = 1
-            end
-        end
-    end)
-
-    if self._charConn then
-        self._charConn:Disconnect()
-    end
-    self._charConn = self:_services().Players.LocalPlayer.CharacterAdded:Connect(function()
-        self._refs = {}
-        self:_teardown()
-    end)
-
-    local lib = self.app.ui and self.app.ui.library
-    if lib then
-        lib:Notify("Move the stand-in (WASD). Green box = server body.", 4)
-    end
-    return true
-end
-
-function FarmAvatar:_teardown()
-    self:_unbindLoops()
-    self._busyLock = false
-
-    local char = self.app.player:character()
-    local home = self:getHome()
-    if char then
-        self:_restoreCharacter(char)
-        local root = self.app.player:root()
-        if root and home then
-            root.CFrame = home
-        end
-    else
-        self._partState = {}
-    end
-
-    self:_destroyDecoy()
-
-    local cam = workspace.CurrentCamera
-    if cam then
-        if self._savedCamType then
-            cam.CameraType = self._savedCamType
-        else
-            cam.CameraType = Enum.CameraType.Custom
-        end
-        local hum = self.app.player:humanoid()
-        if hum then
-            cam.CameraSubject = hum
-        elseif self._savedCam then
-            cam.CameraSubject = self._savedCam
-        end
-    end
-    self._savedCam = nil
-    self._savedCamType = nil
-    self._home = nil
-end
-
-function FarmAvatar:acquire(reason, homeCf)
-    if type(reason) ~= "string" then
-        reason = "default"
-    end
-    local wasActive = self:active()
-    self._refs[reason] = true
-    if not wasActive then
-        local ok = self:_start(homeCf)
-        if not ok then
-            self._refs[reason] = nil
-            return false
-        end
-    end
-    return true
-end
-
-function FarmAvatar:release(reason)
-    if type(reason) ~= "string" then
-        reason = "default"
-    end
-    self._refs[reason] = nil
-    if not self:active() then
-        self:_teardown()
-        if self._charConn then
-            self._charConn:Disconnect()
-            self._charConn = nil
-        end
-    end
-end
-
-function FarmAvatar:stop()
-    self._refs = {}
-    self:_teardown()
-    if self._charConn then
-        self._charConn:Disconnect()
-        self._charConn = nil
-    end
-    if self._folder then
-        pcall(function()
-            self._folder:Destroy()
-        end)
-        self._folder = nil
-    end
-end
-
-return FarmAvatar]=],
 	["Features/MobKite.lua"] = [=[
 local MobKite = {}
 MobKite.__index = MobKite
@@ -3048,30 +2297,10 @@ function MobKite.new(app)
         _origin = nil,
         _orbitAngle = 0,
         _tpAcc = 0,
-        _flip = 1,
     }, MobKite)
 end
 
-function MobKite:_wantPresence()
-    local avatar = self.app.farmAvatar
-    if not avatar then
-        return false
-    end
-    local fp = self.app.config.farmPresence
-    if fp and fp.enabled == false then
-        return false
-    end
-    return true
-end
-
 function MobKite:_homeCFrame(root)
-    local avatar = self.app.farmAvatar
-    if avatar then
-        local home = avatar:getHome()
-        if home then
-            return home
-        end
-    end
     return self._origin or (root and root.CFrame)
 end
 
@@ -3082,26 +2311,19 @@ function MobKite:_returnHome(root)
         root.AssemblyLinearVelocity = Vector3.zero
         root.AssemblyAngularVelocity = Vector3.zero
     end
-    if self.app.farmAvatar then
-        self.app.farmAvatar:setBusy(false)
-        self.app.farmAvatar:release("mobKite")
-    end
     self._kiting = false
     self._origin = nil
 end
 
-function MobKite:_hopRandom(root, mobPart, cfg)
-    local mobPos = mobPart.Position
-    local angle = math.random() * math.pi * 2
-    local r = cfg.orbitRadius or 16
-    local flat = Vector3.new(math.cos(angle) * r, 0, math.sin(angle) * r)
+function MobKite:_orbitHitbox(root, mobPart, cfg)
     local home = self:_homeCFrame(root)
-    local groundY = home and home.Position.Y or mobPos.Y
-    if cfg.lockGroundHeight == false then
-        groundY = mobPos.Y
+    local homePos = home and home.Position or root.Position
+    self._orbitAngle += (cfg.orbitSpeed or 3) * (1 / 60)
+    local cf = self.app.gameApi:mobOrbitCFrame(mobPart, homePos, cfg, self._orbitAngle)
+    if not cf then
+        return
     end
-    local target = Vector3.new(mobPos.X + flat.X, groundY, mobPos.Z + flat.Z)
-    root.CFrame = CFrame.lookAt(target, Vector3.new(mobPos.X, groundY, mobPos.Z))
+    root.CFrame = cf
     root.AssemblyLinearVelocity = Vector3.zero
     root.AssemblyAngularVelocity = Vector3.zero
 
@@ -3135,7 +2357,6 @@ function MobKite:start()
         local trigger = cfg.triggerRadius or 28
         local clearDist = cfg.clearRadius or 28
         local search = math.max(trigger, clearDist) + 40
-        local avatar = self.app.farmAvatar
 
         if not self._kiting then
             local hum = root.Parent and root.Parent:FindFirstChildOfClass("Humanoid")
@@ -3143,22 +2364,11 @@ function MobKite:start()
                 hum.PlatformStand = false
             end
 
-            local probe = root.Position
-            if avatar and avatar:getHome() then
-                probe = avatar:getHome().Position
-            end
-
-            local threat, dist = gameApi:nearestThreat(probe, trigger, localPlayer)
+            local threat, dist = gameApi:nearestThreat(root.Position, trigger, localPlayer)
             if threat and dist < trigger then
-                local home = (avatar and avatar:getHome()) or root.CFrame
-                self._origin = home
+                self._origin = root.CFrame
                 self._kiting = true
                 self._orbitAngle = 0
-                self._flip = 1
-                if self:_wantPresence() and avatar then
-                    avatar:acquire("mobKite", home)
-                    avatar:setBusy(true)
-                end
                 return
             end
             return
@@ -3176,6 +2386,11 @@ function MobKite:start()
             return
         end
 
+        local mi = self.app.monsterInfo
+        if mi then
+            clearDist = math.max(clearDist, mi:aggroDistance(threat) + 4)
+        end
+
         local mobDistFromOrigin = (threat.Position - home.Position).Magnitude
         if mobDistFromOrigin >= clearDist then
             self:_returnHome(root)
@@ -3186,18 +2401,13 @@ function MobKite:start()
             return
         end
 
-        if avatar then
-            avatar:setBusy(true)
-        end
-
-        -- 120 hops/sec. Heartbeat is often 60fps, so allow up to 2 hops per frame.
         local step = 1 / 120
         self._tpAcc += dt
         local hops = 0
         while self._tpAcc >= step and hops < 3 do
             self._tpAcc -= step
             hops += 1
-            self:_hopRandom(root, threat, cfg)
+            self:_orbitHitbox(root, threat, cfg)
         end
         if self._tpAcc > step * 3 then
             self._tpAcc = 0
@@ -3219,6 +2429,453 @@ function MobKite:stop()
 end
 
 return MobKite]=],
+	["Features/TokenHitbox.lua"] = [=[
+--[[ Token hitbox expander with real walk-in pickup.
+     Client Size does not replicate to the server, so a visual cube alone never
+     collects. This keeps a huge cube visual and, while you stand inside that
+     cube radius, pulses firetouchinterest on the real token. ]]
+
+local TokenHitbox = {}
+TokenHitbox.__index = TokenHitbox
+
+local OVERLAY_NAME = "HiveLine_HitboxVis"
+local ORIG_ATTR = "HiveLineOrigSize"
+local BOX_COLOR = Color3.fromRGB(60, 255, 230)
+
+function TokenHitbox.new(app)
+    return setmetatable({
+        app = app,
+        _conn = nil,
+        _added = nil,
+        _orig = {},
+        _overlays = {},
+        _acc = 0,
+        _touchAcc = 0,
+    }, TokenHitbox)
+end
+
+function TokenHitbox:_cfg()
+    local c = self.app.config.tokenHitbox
+    if type(c) ~= "table" then
+        c = {
+            enabled = true,
+            scale = 4,
+            maxSize = 28,
+            includeChildC = true,
+            showBox = true,
+            vacuum = true,
+        }
+        self.app.config.tokenHitbox = c
+    end
+    if c.maxSize == nil or tonumber(c.maxSize) == nil then
+        c.maxSize = 28
+    end
+    if c.scale == nil or tonumber(c.scale) == nil then
+        c.scale = 4
+    end
+    if c.vacuum == nil then
+        c.vacuum = true
+    end
+    return c
+end
+
+function TokenHitbox:_cubeStuds()
+    local cfg = self:_cfg()
+    local scale = math.clamp(tonumber(cfg.scale) or 4, 1, 12)
+    local maxSize = math.clamp(tonumber(cfg.maxSize) or 28, 10, 80)
+    return math.clamp(scale * 5, 10, maxSize)
+end
+
+function TokenHitbox:_cubeSize()
+    local s = self:_cubeStuds()
+    return Vector3.new(s, s, s)
+end
+
+function TokenHitbox:_isToken(token)
+    if not token or not token.Parent then
+        return false
+    end
+    if token.Name ~= "C" or not token:IsA("BasePart") then
+        return false
+    end
+    if token:FindFirstChild("Collected") then
+        return false
+    end
+    if not token:FindFirstChild("FrontDecal") then
+        return false
+    end
+    return true
+end
+
+function TokenHitbox:_readOrigSize(part)
+    local raw = part:GetAttribute(ORIG_ATTR)
+    if typeof(raw) == "Vector3" then
+        return raw
+    end
+    if type(raw) == "string" then
+        local x, y, z = string.match(raw, "([^,]+),([^,]+),([^,]+)")
+        if x then
+            return Vector3.new(tonumber(x) or 1, tonumber(y) or 1, tonumber(z) or 1)
+        end
+    end
+    return nil
+end
+
+function TokenHitbox:_writeOrigSize(part, size)
+    pcall(function()
+        part:SetAttribute(ORIG_ATTR, size)
+    end)
+    if part:GetAttribute(ORIG_ATTR) == nil then
+        pcall(function()
+            part:SetAttribute(ORIG_ATTR, string.format("%.5f,%.5f,%.5f", size.X, size.Y, size.Z))
+        end)
+    end
+end
+
+function TokenHitbox:_captureOrig(part)
+    if self._orig[part] then
+        return self._orig[part]
+    end
+    local persisted = self:_readOrigSize(part)
+    local size = persisted
+    if not size then
+        local s = part.Size
+        if math.abs(s.X - s.Y) < 0.05 and math.abs(s.Y - s.Z) < 0.05 and s.X >= 10 then
+            size = Vector3.new(0.57, 4, 4)
+        else
+            size = s
+        end
+        self:_writeOrigSize(part, size)
+    end
+    self._orig[part] = {
+        Size = size,
+        CanTouch = part.CanTouch,
+        CanQuery = part.CanQuery,
+    }
+    return self._orig[part]
+end
+
+function TokenHitbox:_root()
+    local player = self.app.playerApi and self.app.playerApi:getPlayer()
+    if not player then
+        local lp = self.app.services.Players.LocalPlayer
+        player = lp
+    end
+    if not player then
+        return nil
+    end
+    local char = player.Character
+    if not char then
+        return nil
+    end
+    return char:FindFirstChild("HumanoidRootPart")
+end
+
+function TokenHitbox:_ensureVisual(token, cube)
+    local cfg = self:_cfg()
+    local existing = self._overlays[token]
+    if cfg.showBox == false then
+        if existing then
+            pcall(function()
+                existing:Destroy()
+            end)
+            self._overlays[token] = nil
+        end
+        return
+    end
+    if existing and existing.Parent then
+        existing.Size = cube
+        existing.CFrame = CFrame.new(token.Position)
+        return existing
+    end
+
+    local box = Instance.new("Part")
+    box.Name = OVERLAY_NAME
+    box.Anchored = true
+    box.CanCollide = false
+    box.CanTouch = false
+    box.CanQuery = false
+    box.Massless = true
+    box.CastShadow = false
+    box.Material = Enum.Material.ForceField
+    box.Color = BOX_COLOR
+    box.Transparency = 0.7
+    box.Size = cube
+    box.CFrame = CFrame.new(token.Position)
+    box.Parent = workspace
+
+    local sel = Instance.new("SelectionBox")
+    sel.Adornee = box
+    sel.Color3 = BOX_COLOR
+    sel.LineThickness = 0.06
+    sel.SurfaceTransparency = 0.85
+    sel.Transparency = 0
+    sel.Parent = box
+
+    local hl = Instance.new("Highlight")
+    hl.Adornee = box
+    hl.FillColor = BOX_COLOR
+    hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+    hl.FillTransparency = 0.82
+    hl.OutlineTransparency = 0.15
+    hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    hl.Parent = box
+
+    self._overlays[token] = box
+    return box
+end
+
+function TokenHitbox:_expandToken(token)
+    local cfg = self:_cfg()
+    if not cfg.enabled or not self:_isToken(token) then
+        return
+    end
+
+    local cube = self:_cubeSize()
+    self:_captureOrig(token)
+    -- Keep real token at original size for decal; pickup uses vacuum radius.
+    local orig = self._orig[token].Size
+    if token.Size ~= orig then
+        token.Size = orig
+    end
+    token.CanTouch = true
+    token.CanQuery = true
+    self:_ensureVisual(token, cube)
+end
+
+function TokenHitbox:_pulseTouch(token, root)
+    local touch = firetouchinterest
+    if not touch or not token or not root then
+        return
+    end
+    pcall(function()
+        touch(token, root, 0)
+        touch(token, root, 1)
+    end)
+end
+
+-- Walk-in collect: server validates player position, so entering the cube
+-- magnet-snaps you onto the nearest token and pulses touch (same as claim).
+function TokenHitbox:_vacuumStep()
+    local cfg = self:_cfg()
+    if cfg.vacuum == false then
+        return
+    end
+    local root = self:_root()
+    if not root then
+        return
+    end
+
+    local studs = self:_cubeStuds()
+    local half = studs * 0.5 + 1
+    local origin = root.Position
+    local folder = self.app.services.Workspace:FindFirstChild("Collectibles")
+    if not folder then
+        return
+    end
+
+    local gameApi = self.app.gameApi
+    local closest, closestDist, near = nil, nil, {}
+    for _, token in ipairs(folder:GetChildren()) do
+        if self:_isToken(token) then
+            -- Prefer solid tokens; skip faded leftovers.
+            if token.Transparency <= 0.05 then
+                local delta = token.Position - origin
+                if math.abs(delta.X) <= half and math.abs(delta.Y) <= half and math.abs(delta.Z) <= half then
+                    if not gameApi or not gameApi.isUncollectedToken or gameApi:isUncollectedToken(token) then
+                        local d = delta:Dot(delta)
+                        near[#near + 1] = token
+                        if not closestDist or d < closestDist then
+                            closest, closestDist = token, d
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    if not closest then
+        return
+    end
+
+    -- Must be on/near the token for the server to accept the collect.
+    root.CFrame = CFrame.new(closest.Position + Vector3.new(0, 0.35, 0))
+    root.AssemblyLinearVelocity = Vector3.zero
+    root.AssemblyAngularVelocity = Vector3.zero
+    self:_pulseTouch(closest, root)
+    for i = 1, math.min(#near, 12) do
+        local t = near[i]
+        if t ~= closest then
+            self:_pulseTouch(t, root)
+        end
+    end
+end
+
+function TokenHitbox:_restorePart(part, state)
+    if not part or not part.Parent then
+        return
+    end
+    local size = (state and state.Size) or self:_readOrigSize(part)
+    pcall(function()
+        if size then
+            part.Size = size
+        end
+        if state then
+            part.CanTouch = state.CanTouch
+            part.CanQuery = state.CanQuery
+        end
+        part:SetAttribute(ORIG_ATTR, nil)
+    end)
+end
+
+function TokenHitbox:_cleanupToken(token)
+    local ov = self._overlays[token]
+    if ov then
+        pcall(function()
+            ov:Destroy()
+        end)
+    end
+    self._overlays[token] = nil
+    local state = self._orig[token]
+    if state then
+        self:_restorePart(token, state)
+        self._orig[token] = nil
+    elseif token and token:IsA("BasePart") and self:_readOrigSize(token) then
+        self:_restorePart(token, nil)
+    end
+end
+
+function TokenHitbox:_restoreAll()
+    local folder = self.app.services.Workspace:FindFirstChild("Collectibles")
+    for token in pairs(self._overlays) do
+        self:_cleanupToken(token)
+    end
+    for part in pairs(self._orig) do
+        self:_cleanupToken(part)
+    end
+    if folder then
+        for _, token in ipairs(folder:GetChildren()) do
+            if token:IsA("BasePart") then
+                local ov = token:FindFirstChild(OVERLAY_NAME)
+                if ov then
+                    pcall(function()
+                        ov:Destroy()
+                    end)
+                end
+                -- Workspace-parented overlays from older builds.
+                if self:_readOrigSize(token) then
+                    self:_restorePart(token, nil)
+                end
+            end
+        end
+    end
+    -- Destroy any leftover workspace overlays.
+    for _, ch in ipairs(workspace:GetChildren()) do
+        if ch.Name == OVERLAY_NAME then
+            pcall(function()
+                ch:Destroy()
+            end)
+        end
+    end
+    table.clear(self._overlays)
+    table.clear(self._orig)
+end
+
+function TokenHitbox:_scan()
+    local folder = self.app.services.Workspace:FindFirstChild("Collectibles")
+    if not folder then
+        return
+    end
+    for token in pairs(self._overlays) do
+        if not self:_isToken(token) then
+            self:_cleanupToken(token)
+        end
+    end
+    for _, token in ipairs(folder:GetChildren()) do
+        self:_expandToken(token)
+    end
+end
+
+function TokenHitbox:_syncVisuals()
+    local cube = self:_cubeSize()
+    for token, overlay in pairs(self._overlays) do
+        if token and token.Parent and overlay and overlay.Parent then
+            overlay.CFrame = CFrame.new(token.Position)
+            overlay.Size = cube
+        elseif overlay then
+            pcall(function()
+                overlay:Destroy()
+            end)
+            self._overlays[token] = nil
+        end
+    end
+end
+
+function TokenHitbox:start()
+    self:stop()
+    local cfg = self:_cfg()
+    if not cfg.enabled then
+        return
+    end
+
+    local folder = self.app.services.Workspace:FindFirstChild("Collectibles")
+    if folder then
+        for _, token in ipairs(folder:GetChildren()) do
+            if token:IsA("BasePart") then
+                local ov = token:FindFirstChild(OVERLAY_NAME)
+                if ov then
+                    pcall(function()
+                        ov:Destroy()
+                    end)
+                end
+                if self:_readOrigSize(token) then
+                    self:_restorePart(token, nil)
+                end
+            end
+        end
+        self._added = folder.ChildAdded:Connect(function(child)
+            task.defer(function()
+                self:_expandToken(child)
+            end)
+        end)
+    end
+
+    self:_scan()
+    self._acc = 0
+    self._touchAcc = 0
+    self._conn = self.app.services.RunService.Heartbeat:Connect(function(dt)
+        if not self:_cfg().enabled then
+            return
+        end
+        self:_syncVisuals()
+        self._touchAcc += dt
+        if self._touchAcc >= 0.05 then
+            self._touchAcc = 0
+            self:_vacuumStep()
+        end
+        self._acc += dt
+        if self._acc < 0.25 then
+            return
+        end
+        self._acc = 0
+        self:_scan()
+    end)
+end
+
+function TokenHitbox:stop()
+    if self._conn then
+        self._conn:Disconnect()
+        self._conn = nil
+    end
+    if self._added then
+        self._added:Disconnect()
+        self._added = nil
+    end
+    self:_restoreAll()
+end
+
+return TokenHitbox
+]=],
 	["Features/TokenEsp.lua"] = [=[
 local TokenEsp = {}
 TokenEsp.__index = TokenEsp
@@ -5226,6 +4883,21 @@ function ToolHooks:_toolCollectOnce(lc)
     end
 end
 
+function ToolHooks:ensureCollectionStarted()
+    local lc = self:_getLocalCollect()
+    if not lc then
+        return false
+    end
+    self:hookLocalCollect()
+    self:_runAsGame(function()
+        if not self._collectionStarted and type(lc.StartCollection) == "function" then
+            pcall(lc.StartCollection)
+            self._collectionStarted = true
+        end
+    end)
+    return true
+end
+
 function ToolHooks:autoHarvest()
     local lc = self:_getLocalCollect()
     if not lc then
@@ -5303,6 +4975,792 @@ function ToolHooks:stop()
 end
 
 return ToolHooks]=],
+	["Features/ZoneFarm.lua"] = [=[
+local ZoneFarm = {}
+ZoneFarm.__index = ZoneFarm
+
+function ZoneFarm.new(app)
+    return setmetatable({
+        app = app,
+        _conn = nil,
+        _route = nil,
+        _field = nil,
+        _idx = 1,
+        _dwellUntil = 0,
+        _moveCooldown = 0,
+        _orbitAngle = 0,
+        _lcStarted = false,
+    }, ZoneFarm)
+end
+
+function ZoneFarm:_ensureLocalCollect()
+    local th = self.app.toolHooks
+    if not th then
+        return
+    end
+    if not self._lcStarted then
+        pcall(function()
+            th:applyGatherPatch()
+            th:ensureCollectionStarted()
+        end)
+        self._lcStarted = true
+    end
+end
+
+function ZoneFarm:_harvestBurst()
+    local th = self.app.toolHooks
+    if th and th.autoHarvest then
+        pcall(function()
+            th:autoHarvest()
+        end)
+    end
+end
+
+function ZoneFarm:_rebuildRoute(fieldName)
+    local cfg = self.app.config.zoneFarm or {}
+    local ff = self.app.fieldFlowers
+    if not ff then
+        self._route = {}
+        return
+    end
+    self._route = ff:buildVisitRoute(fieldName, {
+        spacing = cfg.flowerSpacing or cfg.spacing or 10,
+        stride = cfg.flowerStride or 2,
+        maxFlowers = cfg.maxFlowers or 900,
+    })
+    self._field = fieldName
+    self._idx = 1
+    self._dwellUntil = 0
+end
+
+function ZoneFarm:_advance()
+    local cfg = self.app.config.zoneFarm or {}
+    local route = self._route
+    if not route or #route == 0 then
+        return
+    end
+    self._idx += 1
+    if self._idx > #route then
+        if cfg.loopRoute ~= false then
+            self._idx = 1
+        else
+            self._idx = #route
+        end
+    end
+end
+
+function ZoneFarm:_applyMobOrbit(root, homePos, mobPart, cfg)
+    local mi = self.app.monsterInfo
+    local stand = mi and mi:standoffDistance(mobPart, cfg.orbitRadius or 4)
+        or ((self.app.gameApi:mobHitboxRadius(mobPart) or 4) + (cfg.orbitRadius or 12))
+    local mk = self.app.config.mobKite or cfg
+    mk = {
+        orbitRadius = stand - (self.app.gameApi:mobHitboxRadius(mobPart) or 4),
+        lockGroundHeight = mk.lockGroundHeight,
+        orbitSpeed = mk.orbitSpeed,
+    }
+    self._orbitAngle += (mk.orbitSpeed or 3) * (self._stepAcc or 0.03)
+    local cf = self.app.gameApi:mobOrbitCFrame(mobPart, homePos, mk, self._orbitAngle)
+    if cf then
+        root.CFrame = cf
+        root.AssemblyLinearVelocity = Vector3.zero
+        root.AssemblyAngularVelocity = Vector3.zero
+    end
+end
+
+function ZoneFarm:start()
+    self:stop()
+    self._lcStarted = false
+    local services = self.app.services
+    self._conn = services.RunService.Heartbeat:Connect(function(dt)
+        local cfg = self.app.config.zoneFarm
+        if not cfg or not cfg.enabled then
+            return
+        end
+
+        self._stepAcc = dt
+        self:_ensureLocalCollect()
+
+        local root = self.app.player:root()
+        if not root or not self.app.player:alive() then
+            return
+        end
+
+        if cfg.pauseTokenFarm ~= false and self.app.config.tokenFarm then
+            self.app.config.tokenFarm.enabled = false
+            if self.app.rageFarm then
+                self.app.rageFarm:stop()
+            end
+        end
+
+        local fieldName = self.app.fieldZones:resolveFieldName(cfg.field or "Auto", root.Position)
+        if not fieldName or fieldName == "" then
+            return
+        end
+        if self._field ~= fieldName or not self._route or #self._route == 0 then
+            self:_rebuildRoute(fieldName)
+        end
+        if not self._route or #self._route == 0 then
+            return
+        end
+
+        local homePos = root.Position
+        local mi = self.app.monsterInfo
+        local trigger = cfg.mobTrigger or 40
+        if cfg.mobAvoid ~= false then
+            local threat, dist = self.app.gameApi:nearestThreat(root.Position, trigger, services.Players.LocalPlayer)
+            if threat then
+                local aggro = mi and mi:aggroDistance(threat) or trigger
+                if dist < aggro then
+                    self:_applyMobOrbit(root, homePos, threat, self.app.config.mobKite or {})
+                    return
+                end
+            end
+        end
+
+        local hum = root.Parent and root.Parent:FindFirstChildOfClass("Humanoid")
+        if hum then
+            hum.PlatformStand = false
+        end
+
+        local now = os.clock()
+        if now < self._dwellUntil or now < self._moveCooldown then
+            if now >= self._dwellUntil - (cfg.dwell or 0.35) + 0.05 then
+                self:_harvestBurst()
+            end
+            return
+        end
+
+        local flower = self._route[self._idx]
+        if not flower or not flower.Parent then
+            self:_advance()
+            return
+        end
+
+        local hip = cfg.hipHeight or 2
+        local target = flower.Position + Vector3.new(0, hip, 0)
+        local dist = (Vector3.new(root.Position.X, 0, root.Position.Z) - Vector3.new(target.X, 0, target.Z)).Magnitude
+        local arrive = cfg.arriveStuds or 4
+
+        root.CFrame = CFrame.new(target)
+        root.AssemblyLinearVelocity = Vector3.zero
+        root.AssemblyAngularVelocity = Vector3.zero
+
+        if dist > arrive then
+            self._moveCooldown = now + (cfg.stepInterval or 0.06)
+            return
+        end
+
+        self:_harvestBurst()
+        self._dwellUntil = now + (cfg.dwell or 0.35)
+        self._moveCooldown = now + (cfg.stepInterval or 0.06)
+        self:_advance()
+    end)
+end
+
+function ZoneFarm:stop()
+    if self._conn then
+        self._conn:Disconnect()
+        self._conn = nil
+    end
+    self._route = nil
+    self._field = nil
+    self._idx = 1
+    self._lcStarted = false
+    local root = self.app.player:root()
+    local hum = root and root.Parent and root.Parent:FindFirstChildOfClass("Humanoid")
+    if hum then
+        hum.PlatformStand = false
+    end
+end
+
+return ZoneFarm]=],
+	["Features/QuestAssist.lua"] = [=[
+local QuestAssist = {}
+QuestAssist.__index = QuestAssist
+
+function QuestAssist.new(app)
+    return setmetatable({
+        app = app,
+        _conn = nil,
+        _acc = 0,
+    }, QuestAssist)
+end
+
+function QuestAssist:applyQuestField()
+    local quests = self.app.quests
+    local fz = self.app.fieldZones
+    if not quests or not fz then
+        return nil
+    end
+    local field = select(1, quests:bestFieldHint(fz))
+    if not field then
+        return nil
+    end
+    local zf = self.app.config.zoneFarm
+    if zf then
+        zf.field = field
+    end
+    return field
+end
+
+function QuestAssist:start()
+    self:stop()
+    self._acc = 0
+    self._conn = self.app.services.RunService.Heartbeat:Connect(function(dt)
+        local cfg = self.app.config.questAssist
+        if not cfg or cfg.enabled ~= true then
+            return
+        end
+        self._acc += dt
+        if self._acc < (cfg.pollInterval or 3) then
+            return
+        end
+        self._acc = 0
+        if self.app.quests then
+            self.app.quests:refresh(true)
+        end
+        if cfg.autoApplyField then
+            self:applyQuestField()
+            if Options and Options.ZoneFarmField and self.app.config.zoneFarm then
+                local field = self.app.config.zoneFarm.field
+                if type(field) == "string" and field ~= "" and field ~= "Auto" then
+                    pcall(function()
+                        Options.ZoneFarmField:SetValue(field)
+                    end)
+                end
+            end
+        end
+    end)
+end
+
+function QuestAssist:stop()
+    if self._conn then
+        self._conn:Disconnect()
+        self._conn = nil
+    end
+end
+
+return QuestAssist]=],
+	["Game/Quests.lua"] = [=[
+--[[ BSS quests: ClientStatCache.Active + Quests.Quests defs + live pollen progress. ]]
+
+local Quests = {}
+Quests.__index = Quests
+
+local POLLEN_COLOR_FIELDS = {
+    Red = { "Mushroom Field", "Strawberry Field", "Rose Field", "Pepper Patch" },
+    Blue = { "Blue Flower Field", "Bamboo Field", "Pine Tree Forest", "Cactus Field" },
+    White = { "Sunflower Field", "Dandelion Field", "Spider Field", "Clover Field", "Mountain Top Field" },
+}
+
+local FIELD_ALIASES = {
+    ["sunflower"] = "Sunflower Field",
+    ["dandelion"] = "Dandelion Field",
+    ["mushroom"] = "Mushroom Field",
+    ["blue flower"] = "Blue Flower Field",
+    ["clover"] = "Clover Field",
+    ["strawberry"] = "Strawberry Field",
+    ["spider"] = "Spider Field",
+    ["bamboo"] = "Bamboo Field",
+    ["pineapple"] = "Pineapple Patch",
+    ["cactus"] = "Cactus Field",
+    ["pumpkin"] = "Pumpkin Patch",
+    ["mountain top"] = "Mountain Top Field",
+    ["rose"] = "Rose Field",
+    ["pepper"] = "Pepper Patch",
+    ["coconut"] = "Coconut Field",
+    ["stump"] = "Stump Field",
+    ["pine tree"] = "Pine Tree Forest",
+}
+
+function Quests.new(services)
+    return setmetatable({
+        services = services,
+        _last = {},
+        _lastAt = 0,
+        _statCache = nil,
+    }, Quests)
+end
+
+function Quests:_questFolder()
+    local rs = self.services.ReplicatedStorage
+    local root = rs:FindFirstChild("Quests")
+    return root and root:FindFirstChild("Quests")
+end
+
+function Quests:_clientStats()
+    local ok, mod = pcall(function()
+        return require(self.services.ReplicatedStorage.ClientStatCache)
+    end)
+    if not ok or not mod or type(mod.Get) ~= "function" then
+        return nil
+    end
+    local okG, st = pcall(function()
+        return mod:Get()
+    end)
+    if okG then
+        return st
+    end
+    return nil
+end
+
+function Quests:_loadDef(name)
+    local folder = self:_questFolder()
+    if not folder or not name then
+        return nil
+    end
+    local mod = folder:FindFirstChild(name)
+    if not mod or not mod:IsA("ModuleScript") then
+        return nil
+    end
+    local ok, def = pcall(require, mod)
+    if ok then
+        return def
+    end
+    return nil
+end
+
+function Quests:_fieldFromTask(task)
+    if type(task) ~= "table" then
+        return nil
+    end
+    if type(task.Zone) == "string" and task.Zone ~= "" then
+        return task.Zone
+    end
+    if type(task.Field) == "string" then
+        return task.Field
+    end
+    if type(task.Color) == "string" and POLLEN_COLOR_FIELDS[task.Color] then
+        return POLLEN_COLOR_FIELDS[task.Color][1]
+    end
+    local desc = type(task.Description) == "string" and string.lower(task.Description) or ""
+    for key, field in pairs(FIELD_ALIASES) do
+        if desc:find(key, 1, true) then
+            return field
+        end
+    end
+    return nil
+end
+
+function Quests:_numFrom(tbl, keys)
+    if type(tbl) ~= "table" then
+        return nil
+    end
+    for _, key in ipairs(keys) do
+        local v = tbl[key]
+        if type(v) == "number" then
+            return v
+        end
+    end
+    return nil
+end
+
+function Quests:readPollenStat(color)
+    local st = self:_clientStats() or {}
+    local totals = type(st.Totals) == "table" and st.Totals or st
+    local player = self.services.Players.LocalPlayer
+    local core = player and player:FindFirstChild("CoreStats")
+
+    local function coreNum(name)
+        local v = core and core:FindFirstChild(name)
+        if v and (v:IsA("NumberValue") or v:IsA("IntValue") or v:IsA("DoubleConstrainedValue")) then
+            return v.Value
+        end
+        return nil
+    end
+
+    if not color or color == "" then
+        return self:_numFrom(totals, { "Pollen", "TotalPollen", "pollen" })
+            or self:_numFrom(st, { "Pollen", "TotalPollen" })
+            or coreNum("Pollen")
+            or 0
+    end
+
+    local c = tostring(color)
+    local keys = {
+        c .. " Pollen",
+        c .. "Pollen",
+        c .. "_Pollen",
+        "Pollen" .. c,
+        c,
+    }
+    return self:_numFrom(totals, keys) or self:_numFrom(st, keys) or 0
+end
+
+function Quests:readHoneyStat()
+    local st = self:_clientStats() or {}
+    local totals = type(st.Totals) == "table" and st.Totals or st
+    local player = self.services.Players.LocalPlayer
+    local core = player and player:FindFirstChild("CoreStats")
+    local honey = core and core:FindFirstChild("Honey")
+    return self:_numFrom(totals, { "Honey", "honey" })
+        or self:_numFrom(st, { "Honey" })
+        or (honey and honey.Value)
+        or 0
+end
+
+function Quests:_progressForTask(task, startValue)
+    local amount = tonumber(task.Amount) or 0
+    local start = tonumber(startValue) or 0
+    local current = 0
+    local t = task.Type
+
+    if t == "Collect Pollen" or t == "Collect Goo" then
+        current = self:readPollenStat(task.Color)
+    elseif t == "Make Honey" or t == "Convert Pollen" then
+        current = self:readHoneyStat()
+    elseif t == "Defeat Monsters" then
+        -- StartValues often track kills baseline; without kill counters show unknown
+        current = start
+    else
+        current = start
+    end
+
+    local gained = math.max(0, current - start)
+    local remaining = math.max(0, amount - gained)
+    local ratio = amount > 0 and math.clamp(gained / amount, 0, 1) or 0
+    local done = amount > 0 and gained >= amount
+    return {
+        current = current,
+        start = start,
+        gained = gained,
+        amount = amount,
+        remaining = remaining,
+        ratio = ratio,
+        done = done,
+    }
+end
+
+function Quests:refresh(force)
+    local now = os.clock()
+    if not force and now - self._lastAt < 1.2 then
+        return self._last
+    end
+    self._lastAt = now
+
+    local list = {}
+    local st = self:_clientStats()
+    local active = st and st.Quests and st.Quests.Active
+    if type(active) ~= "table" then
+        self._last = list
+        return list
+    end
+
+    for slot, state in pairs(active) do
+        local name = state.Name
+        local def = self:_loadDef(name)
+        local entry = {
+            slot = slot,
+            name = name,
+            tasks = {},
+            field = nil,
+            done = true,
+        }
+        if def and type(def.Tasks) == "table" then
+            for i, task in ipairs(def.Tasks) do
+                local field = self:_fieldFromTask(task)
+                local prog = self:_progressForTask(task, state.StartValues and state.StartValues[i])
+                local row = {
+                    index = i,
+                    type = task.Type,
+                    description = task.Description,
+                    amount = task.Amount,
+                    color = task.Color,
+                    zone = task.Zone,
+                    field = field,
+                    start = prog.start,
+                    gained = prog.gained,
+                    remaining = prog.remaining,
+                    ratio = prog.ratio,
+                    done = prog.done,
+                }
+                entry.tasks[#entry.tasks + 1] = row
+                if not entry.field and field and not prog.done then
+                    entry.field = field
+                end
+                if not prog.done then
+                    entry.done = false
+                end
+            end
+            if not entry.field then
+                for _, task in ipairs(entry.tasks) do
+                    if task.field then
+                        entry.field = task.field
+                        break
+                    end
+                end
+            end
+        else
+            entry.tasks[1] = { description = "Active (no local def)", type = "?", done = false, ratio = 0 }
+            entry.done = false
+        end
+        list[#list + 1] = entry
+    end
+
+    table.sort(list, function(a, b)
+        return tonumber(a.slot) < tonumber(b.slot)
+    end)
+
+    self._last = list
+    return list
+end
+
+function Quests:bestFieldHint(_fieldZones)
+    local quests = self:refresh(true)
+    local votes = {}
+    for _, q in ipairs(quests) do
+        for _, task in ipairs(q.tasks) do
+            if task.field and not task.done and (task.type == "Collect Pollen" or task.type == nil) then
+                votes[task.field] = (votes[task.field] or 0) + 2
+            elseif task.field and not task.done then
+                votes[task.field] = (votes[task.field] or 0) + 1
+            end
+        end
+        if q.field and not q.done then
+            votes[q.field] = (votes[q.field] or 0) + 1
+        end
+    end
+    local best, n = nil, 0
+    for field, c in pairs(votes) do
+        if c > n then
+            best, n = field, c
+        end
+    end
+    return best, quests
+end
+
+local function fmtNum(n)
+    n = tonumber(n) or 0
+    if n >= 1e9 then
+        return string.format("%.2fB", n / 1e9)
+    end
+    if n >= 1e6 then
+        return string.format("%.2fM", n / 1e6)
+    end
+    if n >= 1e3 then
+        return string.format("%.1fk", n / 1e3)
+    end
+    return string.format("%.0f", n)
+end
+
+function Quests:summaries()
+    local quests = self:refresh(true)
+    local lines = {}
+    for _, q in ipairs(quests) do
+        local task = nil
+        for _, t in ipairs(q.tasks) do
+            if not t.done then
+                task = t
+                break
+            end
+        end
+        task = task or q.tasks[1]
+        local pct = task and math.floor((task.ratio or 0) * 100) or 0
+        local prog = ""
+        if task and task.amount and task.amount > 0 then
+            prog = string.format(" %s/%s (%d%%)", fmtNum(task.gained), fmtNum(task.amount), pct)
+        end
+        local hint = (task and task.field) or q.field
+        local desc = (task and task.description) or ""
+        local line = string.format("[%s] %s%s", tostring(q.slot), q.name, prog)
+        if desc ~= "" then
+            line = line .. " — " .. desc
+        end
+        if hint then
+            line = line .. " → " .. hint
+        end
+        if q.done then
+            line = line .. " [DONE]"
+        end
+        lines[#lines + 1] = line:sub(1, 140)
+    end
+    if #lines == 0 then
+        lines[1] = "No active quests in ClientStatCache."
+    end
+    return lines, quests
+end
+
+return Quests]=],
+	["Game/FieldFlowers.lua"] = [=[
+--[[ Real BSS flowers: Workspace.Flowers parts inside FlowerZones field bounds. ]]
+
+local FieldFlowers = {}
+FieldFlowers.__index = FieldFlowers
+
+function FieldFlowers.new(services, fieldZones)
+    return setmetatable({
+        services = services,
+        fieldZones = fieldZones,
+        _cache = {},
+        _cacheAt = {},
+    }, FieldFlowers)
+end
+
+function FieldFlowers:_fieldPart(fieldName)
+    if self.fieldZones and self.fieldZones.getPlatform then
+        return self.fieldZones:getPlatform(fieldName)
+    end
+    local fz = self.services.Workspace:FindFirstChild("FlowerZones")
+    return fz and fz:FindFirstChild(fieldName)
+end
+
+function FieldFlowers:flowersInField(fieldName, maxCount)
+    local now = os.clock()
+    local cached = self._cache[fieldName]
+    if cached and now - (self._cacheAt[fieldName] or 0) < 8 then
+        return cached
+    end
+
+    local part = self:_fieldPart(fieldName)
+    local folder = self.services.Workspace:FindFirstChild("Flowers")
+    if not part or not part:IsA("BasePart") or not folder then
+        return {}
+    end
+
+    local pos, size = part.Position, part.Size
+    local minX, maxX = pos.X - size.X * 0.5, pos.X + size.X * 0.5
+    local minZ, maxZ = pos.Z - size.Z * 0.5, pos.Z + size.Z * 0.5
+
+    local list = {}
+    for _, flower in ipairs(folder:GetChildren()) do
+        if flower:IsA("BasePart") then
+            local p = flower.Position
+            if p.X >= minX and p.X <= maxX and p.Z >= minZ and p.Z <= maxZ then
+                list[#list + 1] = flower
+            end
+        end
+        if maxCount and #list >= maxCount then
+            break
+        end
+    end
+
+    self._cache[fieldName] = list
+    self._cacheAt[fieldName] = now
+    return list
+end
+
+function FieldFlowers:buildVisitRoute(fieldName, opts)
+    opts = opts or {}
+    local flowers = self:flowersInField(fieldName, opts.maxFlowers or 1200)
+    if #flowers == 0 then
+        return {}
+    end
+
+    local part = self:_fieldPart(fieldName)
+    local origin = part and part.Position or flowers[1].Position
+    local spacing = opts.spacing or 8
+
+    table.sort(flowers, function(a, b)
+        local pa, pb = a.Position, b.Position
+        local ra, ca = math.floor((pa.X - origin.X) / spacing), math.floor((pa.Z - origin.Z) / spacing)
+        local rb, cb = math.floor((pb.X - origin.X) / spacing), math.floor((pb.Z - origin.Z) / spacing)
+        if ca ~= cb then
+            return ca < cb
+        end
+        if ca % 2 == 1 then
+            return ra > rb
+        end
+        return ra < rb
+    end)
+
+    local stride = math.max(math.floor(opts.stride or 1), 1)
+    local route = {}
+    for i = 1, #flowers, stride do
+        route[#route + 1] = flowers[i]
+    end
+    return route
+end
+
+return FieldFlowers]=],
+	["Game/MonsterInfo.lua"] = [=[
+--[[ MonsterTypes.Stats — AttackRadius / TargetingDistance (live BSS). ]]
+
+local MonsterInfo = {}
+MonsterInfo.__index = MonsterInfo
+
+function MonsterInfo.new(services)
+    return setmetatable({
+        services = services,
+        _cache = {},
+    }, MonsterInfo)
+end
+
+local function normalizeName(name)
+    return string.lower(tostring(name):gsub("%s+", ""))
+end
+
+function MonsterInfo:statsForModel(model)
+    if not model or not model:IsA("Model") then
+        return nil
+    end
+    local key = normalizeName(model.Name)
+    if self._cache[key] then
+        return self._cache[key]
+    end
+
+    local rs = self.services.ReplicatedStorage
+    local types = rs:FindFirstChild("MonsterTypes")
+    if not types then
+        return nil
+    end
+
+    local def
+    for _, mod in ipairs(types:GetChildren()) do
+        if mod:IsA("ModuleScript") and normalizeName(mod.Name) == key then
+            local ok, loaded = pcall(require, mod)
+            if ok then
+                def = loaded
+            end
+            break
+        end
+    end
+
+    if not def and types:FindFirstChild(model.Name) then
+        local ok, loaded = pcall(require, types[model.Name])
+        if ok then
+            def = loaded
+        end
+    end
+
+    local stats = def and def.Stats
+    if type(stats) ~= "table" then
+        return nil
+    end
+
+    local out = {
+        attackRadius = tonumber(stats.AttackRadius) or 10,
+        targetingDistance = tonumber(stats.TargetingDistance) or 16,
+    }
+    self._cache[key] = out
+    return out
+end
+
+function MonsterInfo:standoffDistance(mobPart, extraPad)
+    extraPad = extraPad or 4
+    local model = mobPart and mobPart:FindFirstAncestorOfClass("Model")
+    local stats = model and self:statsForModel(model)
+    local hitR = 4
+    if model and model:IsA("Model") then
+        local ok, size = pcall(function()
+            local _, s = model:GetBoundingBox()
+            return s
+        end)
+        if ok and typeof(size) == "Vector3" then
+            hitR = math.max(size.X, size.Z) * 0.5
+        end
+    end
+    local attackR = stats and stats.attackRadius or 10
+    return hitR + attackR + extraPad
+end
+
+function MonsterInfo:aggroDistance(mobPart)
+    local model = mobPart and mobPart:FindFirstAncestorOfClass("Model")
+    local stats = model and self:statsForModel(model)
+    return (stats and stats.targetingDistance) or 28
+end
+
+return MonsterInfo]=],
 	["UI/ConfigSection.lua"] = [=[
 local ConfigSection = {}
 
@@ -5444,21 +5902,21 @@ function UI.build(ctx)
 
     local versionTag = resolveBuildTag()
     local Window = Library:CreateWindow({
-        Title = "HiveLine · " .. tostring(versionTag) .. " · Bee Swarm",
+        Title = "HiveLine  ·  " .. tostring(versionTag),
         Center = true,
         AutoShow = true,
-        TabPadding = 8,
-        MenuFadeTime = 0.2,
+        TabPadding = 10,
+        MenuFadeTime = 0.15,
     })
 
     local function applyHoneyTheme()
         pcall(function()
-            Library.AccentColor = Color3.fromRGB(255, 179, 64)
-            Library.AccentColorDark = Color3.fromRGB(215, 130, 40)
-            Library.OutlineColor = Color3.fromRGB(42, 38, 48)
-            Library.MainColor = Color3.fromRGB(24, 22, 30)
-            Library.BackgroundColor = Color3.fromRGB(16, 14, 20)
-            Library.FontColor = Color3.fromRGB(245, 242, 235)
+            Library.AccentColor = Color3.fromRGB(255, 186, 72)
+            Library.AccentColorDark = Color3.fromRGB(210, 140, 45)
+            Library.OutlineColor = Color3.fromRGB(48, 44, 54)
+            Library.MainColor = Color3.fromRGB(26, 24, 32)
+            Library.BackgroundColor = Color3.fromRGB(14, 12, 18)
+            Library.FontColor = Color3.fromRGB(246, 242, 235)
             if Library.UpdateColorsUsingRegistry then
                 Library:UpdateColorsUsingRegistry()
             end
@@ -5468,26 +5926,48 @@ function UI.build(ctx)
         applyHoneyTheme()
     end
 
+    -- Old saved configs may lack newer tables — never index nil in UI defaults.
+    if type(state.config.tokenHitbox) ~= "table" then
+        state.config.tokenHitbox = {
+            enabled = true,
+            scale = 4,
+            maxSize = 48,
+            includeChildC = true,
+            showBox = true,
+        }
+    end
+    local thCfg = state.config.tokenHitbox
+    if tonumber(thCfg.maxSize) and thCfg.maxSize < 20 then
+        thCfg.maxSize = 28
+    end
+
     local Tabs = {
-        Main = Window:AddTab("Main"),
-        ["Mob avoid"] = Window:AddTab("Mob avoid"),
-        Rage = Window:AddTab("Rage"),
-        QoL = Window:AddTab("QoL"),
-        Stats = Window:AddTab("Stats"),
+        Farm = Window:AddTab("Farm"),
+        Visuals = Window:AddTab("Visuals"),
+        Mobs = Window:AddTab("Mobs"),
+        Zone = Window:AddTab("Zone"),
+        Quests = Window:AddTab("Quests"),
         Hive = Window:AddTab("Hive"),
         Teleport = Window:AddTab("Teleport"),
-        ["UI Settings"] = Window:AddTab("UI Settings"),
+        QoL = Window:AddTab("QoL"),
+        Stats = Window:AddTab("Stats"),
+        Settings = Window:AddTab("Settings"),
     }
+    -- Aliases so older group wiring keeps working
+    Tabs.Main = Tabs.Farm
+    Tabs.Rage = Tabs.Farm
+    Tabs["Mob avoid"] = Tabs.Mobs
+    Tabs["Zone farm"] = Tabs.Zone
+    Tabs["UI Settings"] = Tabs.Settings
 
-    local MainUnload = Tabs.Main:AddLeftGroupbox("Script")
+    local MainUnload = Tabs.Farm:AddLeftGroupbox("HiveLine")
+    MainUnload:AddLabel("Private test build · " .. tostring(versionTag), true)
     MainUnload:AddButton({
-        Text = "Unload HiveLine",
+        Text = "Unload",
         Func = unloadScript,
     })
-    MainUnload:AddLabel("Stops all loops and removes the UI.", true)
 
-    local MovementBox = Tabs.Main:AddLeftGroupbox("Movement")
-    MovementBox:AddLabel("Walk speed is forced every frame (game cannot reset it).", true)
+    local MovementBox = Tabs.Farm:AddLeftGroupbox("Movement")
     MovementBox:AddSlider("WalkSpeed", {
         Text = "Walk speed",
         Default = state.config.movement.walkSpeed,
@@ -5504,60 +5984,94 @@ function UI.build(ctx)
         Rounding = 0,
     })
 
-    local VisualBox = Tabs.Main:AddRightGroupbox("Visual")
+    -- Hitbox first on Visuals so it is not buried under ESP.
+    local HitboxBox = Tabs.Visuals:AddLeftGroupbox("Token hitbox expander")
+    HitboxBox:AddLabel("Huge cube range — walk in and it magnet-collects.", true)
+    HitboxBox:AddToggle("TokenHitboxEnabled", {
+        Text = "Enable expander",
+        Default = thCfg.enabled ~= false,
+    })
+    HitboxBox:AddToggle("TokenHitboxShow", {
+        Text = "Show cyan cube",
+        Default = thCfg.showBox ~= false,
+    })
+    HitboxBox:AddToggle("TokenHitboxVacuum", {
+        Text = "Walk-in collect",
+        Default = thCfg.vacuum ~= false,
+    })
+    HitboxBox:AddSlider("TokenHitboxScale", {
+        Text = "Cube scale",
+        Default = thCfg.scale or 4,
+        Min = 1,
+        Max = 10,
+        Rounding = 1,
+        Suffix = "x",
+    })
+    HitboxBox:AddSlider("TokenHitboxMax", {
+        Text = "Cube max",
+        Default = thCfg.maxSize or 28,
+        Min = 10,
+        Max = 80,
+        Rounding = 0,
+        Suffix = " studs",
+    })
+
+    local VisualBox = Tabs.Visuals:AddRightGroupbox("ESP")
     VisualBox:AddToggle("TokenEsp", {
-        Text = "Token ESP (name + highlight)",
+        Text = "Token ESP",
         Default = state.config.visual.tokenEsp,
     })
     VisualBox:AddToggle("MobEsp", {
-        Text = "Mob ESP (monsters + bosses)",
+        Text = "Mob ESP",
         Default = state.config.visual.mobEsp == true,
     })
-    VisualBox:AddToggle("SessionHud", {
-        Text = "Honey / pollen in watermark",
-        Default = state.config.visual.sessionHud ~= false,
-    })
     VisualBox:AddToggle("PriorityEspColors", {
-        Text = "Token ESP colors by priority",
+        Text = "Priority ESP colors",
         Default = state.config.visual.priorityEspColors ~= false,
     })
     VisualBox:AddToggle("TokenBeams", {
         Text = "Beam to best token",
         Default = state.config.visual.tokenBeams == true,
     })
-    VisualBox:AddToggle("HoneyTheme", {
-        Text = "Honey gold UI theme",
-        Default = state.config.visual.honeyTheme ~= false,
-    })
     VisualBox:AddToggle("MobRadar", {
-        Text = "Mob radar arrow (off-screen)",
+        Text = "Mob radar",
         Default = state.config.visual.mobRadar ~= false,
     })
     VisualBox:AddToggle("FarmAlerts", {
-        Text = "Alert sound on rare tokens",
+        Text = "Rare token alerts",
         Default = state.config.visual.farmAlerts ~= false,
     })
     VisualBox:AddToggle("DebugOverlay", {
-        Text = "Debug field / token strip",
+        Text = "Debug strip",
         Default = state.config.visual.debugOverlay == true,
     })
     VisualBox:AddSlider("EspMaxTokens", {
-        Text = "ESP max tokens (perf)",
+        Text = "ESP max tokens",
         Default = state.config.visual.espMaxTokens or 55,
         Min = 15,
         Max = 120,
         Rounding = 0,
     })
     VisualBox:AddSlider("EspScanCap", {
-        Text = "ESP scan cap (studs)",
+        Text = "ESP scan cap",
         Default = state.config.visual.espScanCap or 350,
         Min = 80,
         Max = 800,
         Rounding = 0,
+        Suffix = " studs",
     })
 
-    local StatsBox = Tabs.Main:AddRightGroupbox("Session")
-    StatsBox:AddLabel("Token farm success tracking.", true)
+    local ThemeBox = Tabs.Visuals:AddRightGroupbox("Look")
+    ThemeBox:AddToggle("HoneyTheme", {
+        Text = "Honey theme",
+        Default = state.config.visual.honeyTheme ~= false,
+    })
+    ThemeBox:AddToggle("SessionHud", {
+        Text = "Watermark honey/pollen",
+        Default = state.config.visual.sessionHud ~= false,
+    })
+
+    local StatsBox = Tabs.Stats:AddRightGroupbox("Quick reset")
     local StatsLabel = StatsBox:AddLabel("tokens 0 | miss 0", true)
     StatsBox:AddButton({
         Text = "Reset session stats",
@@ -5570,33 +6084,29 @@ function UI.build(ctx)
         end,
     })
 
-    local TokenTpBox = Tabs.Main:AddLeftGroupbox("Token teleport farm")
-    TokenTpBox:AddLabel("TP to token → collect → return to your spot.", true)
+    local TokenTpBox = Tabs.Farm:AddLeftGroupbox("Token TP")
+    TokenTpBox:AddLabel("Snap → claim chain → optional return. Hitboxes live under Visuals.", true)
     TokenTpBox:AddToggle("TokenTpEnabled", {
         Text = "Token TP farm",
         Default = state.config.tokenFarm.enabled,
     })
+    TokenTpBox:AddToggle("TokenPerfectMode", {
+        Text = "Perfect mode",
+        Default = state.config.tokenFarm.perfectMode ~= false,
+        Tooltip = "Chain + vacuum + retries; skip stuck boosts after a few seconds.",
+    })
     TokenTpBox:AddToggle("TokenReturnSpot", {
-        Text = "Return after each token",
+        Text = "Return after chain",
         Default = state.config.tokenFarm.returnToSpot ~= false,
     })
-    TokenTpBox:AddToggle("FarmPresenceEnabled", {
-        Text = "Controllable stand-in (WASD)",
-        Default = state.config.farmPresence.enabled ~= false,
-        Tooltip = "You move a local fake character. Token/mob returns go to that stand-in. Green box = real/server body.",
-    })
-    TokenTpBox:AddToggle("FarmPresenceGreenBox", {
-        Text = "Green box = server/real body",
-        Default = state.config.farmPresence.greenBox ~= false,
-    })
     TokenTpBox:AddToggle("TokenMobAvoid", {
-        Text = "Mob avoid (use safe anchor on Rage tab)",
+        Text = "Pause/orbit on mobs",
         Default = state.config.tokenFarm.mobAvoid,
     })
     TokenTpBox:AddToggle("TokenAntiPositionReset", {
-        Text = "Anti position reset (advanced)",
+        Text = "Anti position reset",
         Default = state.config.tokenFarm.antiPositionReset == true,
-        Tooltip = "Locks PlatformStand during token TP only. Leave OFF for normal movement (v20 default).",
+        Tooltip = "Locks PlatformStand during token TP only.",
     })
     TokenTpBox:AddSlider("TokenScanRadius", {
         Text = "Scan radius",
@@ -5660,8 +6170,8 @@ function UI.build(ctx)
         Suffix = " studs",
     })
 
-    local FarmPlus = Tabs.Main:AddRightGroupbox("Farm filters (cached)")
-    FarmPlus:AddLabel("Shared token cache ~0.14s — easy on FPS.", true)
+    local FarmPlus = Tabs.Farm:AddRightGroupbox("Token filters")
+    FarmPlus:AddLabel("Shared Collectibles cache — keep filters light.", true)
     FarmPlus:AddToggle("TokenNearestField", {
         Text = "Only tokens on your current field",
         Default = state.config.tokenFarm.nearestFieldOnly ~= false,
@@ -5702,8 +6212,8 @@ function UI.build(ctx)
         Suffix = " s",
     })
 
-    local HarvestBox = Tabs.Main:AddRightGroupbox("Auto harvest")
-    HarvestBox:AddLabel("Uses LocalCollect — no equip remotes.", true)
+    local HarvestBox = Tabs.Farm:AddRightGroupbox("Auto harvest")
+    HarvestBox:AddLabel("LocalCollect swings while on a field.", true)
     HarvestBox:AddToggle("HarvestEnabled", {
         Text = "Auto harvest",
         Default = state.config.harvest.enabled ~= false,
@@ -5801,8 +6311,8 @@ function UI.build(ctx)
         end,
     })
 
-    local MobKiteBox = Tabs["Mob avoid"]:AddLeftGroupbox("Orbit confuse")
-    MobKiteBox:AddLabel("120 hops/sec to a random spot around the mob, at your ground height. Returns to the stand-in.", true)
+    local MobKiteBox = Tabs.Mobs:AddLeftGroupbox("Orbit avoid")
+    MobKiteBox:AddLabel("Orbit outside MonsterTypes AttackRadius. Returns to your save spot.", true)
     MobKiteBox:AddToggle("MobKiteEnabled", {
         Text = "Mob orbit avoid",
         Default = state.config.mobKite.enabled,
@@ -5836,8 +6346,8 @@ function UI.build(ctx)
         Default = state.config.mobKite.lockGroundHeight ~= false,
     })
 
-    local AnchorBox = Tabs["Mob avoid"]:AddRightGroupbox("Safe snap (token farm)")
-    AnchorBox:AddLabel("Optional — only used when mobs are too close.", true)
+    local AnchorBox = Tabs.Mobs:AddRightGroupbox("Safe snap")
+    AnchorBox:AddLabel("Optional return / avoid point for token farm.", true)
     AnchorBox:AddButton({
         Text = "Set safe spot",
         Func = function()
@@ -5866,17 +6376,11 @@ function UI.build(ctx)
         end,
     })
 
-    local RageUnload = Tabs.Rage:AddRightGroupbox("Script")
-    RageUnload:AddButton({
-        Text = "Unload HiveLine",
-        Func = unloadScript,
-    })
-
-    local SoftBox = Tabs.Rage:AddRightGroupbox("Soft collect (legacy)")
+    local SoftBox = Tabs.Farm:AddRightGroupbox("Soft collect")
     SoftBox:AddToggle("AutoCollect", {
         Text = "Soft auto collect",
         Default = state.config.farm.autoCollect,
-        Tooltip = "Slower drift-collect; turn off when using rage",
+        Tooltip = "Slow drift toward tokens — off while Token TP is on.",
     })
     SoftBox:AddSlider("CollectRadius", {
         Text = "Soft radius",
@@ -5885,6 +6389,101 @@ function UI.build(ctx)
         Max = 60,
         Rounding = 0,
     })
+
+    local zoneFieldNames = { "Auto" }
+    for _, name in ipairs(state.fieldZones:fieldNames()) do
+        zoneFieldNames[#zoneFieldNames + 1] = name
+    end
+
+    local ZoneBox = Tabs.Zone:AddLeftGroupbox("Flower route")
+    ZoneBox:AddLabel("Walks real Workspace.Flowers in the field + LocalCollect.", true)
+    ZoneBox:AddToggle("ZoneFarmEnabled", {
+        Text = "Zone grid farm",
+        Default = state.config.zoneFarm.enabled == true,
+    })
+    ZoneBox:AddDropdown("ZoneFarmField", {
+        Text = "Field",
+        Values = zoneFieldNames,
+        Default = state.config.zoneFarm.field or "Auto",
+    })
+    ZoneBox:AddDropdown("ZoneFarmPattern", {
+        Text = "Pattern",
+        Values = { "ZigZag", "Spiral", "BreakBurst" },
+        Default = state.config.zoneFarm.pattern or "ZigZag",
+    })
+    ZoneBox:AddSlider("ZoneFarmSpacing", {
+        Text = "Grid spacing",
+        Default = state.config.zoneFarm.spacing or 12,
+        Min = 6,
+        Max = 24,
+        Rounding = 0,
+    })
+    ZoneBox:AddSlider("ZoneFarmDwell", {
+        Text = "Dwell per cell",
+        Default = (state.config.zoneFarm.dwell or 0.38) * 100,
+        Min = 10,
+        Max = 120,
+        Rounding = 0,
+        Suffix = " cs",
+    })
+    ZoneBox:AddToggle("ZoneFarmMobAvoid", {
+        Text = "Orbit mobs while farming",
+        Default = state.config.zoneFarm.mobAvoid ~= false,
+    })
+    ZoneBox:AddToggle("ZoneFarmSnag", {
+        Text = "Snag nearby token each cell",
+        Default = state.config.zoneFarm.snagToken == true,
+    })
+
+    local QuestBox = Tabs.Quests:AddLeftGroupbox("Quest helper")
+    QuestBox:AddLabel("Live ClientStatCache progress (gained / amount).", true)
+    local QuestSummary = QuestBox:AddLabel("Refresh to scan.", true)
+    QuestBox:AddToggle("QuestAssistEnabled", {
+        Text = "Live poll + progress",
+        Default = state.config.questAssist.enabled ~= false,
+    })
+    QuestBox:AddToggle("QuestAutoField", {
+        Text = "Auto-set zone farm field",
+        Default = state.config.questAssist.autoApplyField ~= false,
+    })
+    local function refreshQuestUi()
+        if state.quests then
+            local lines = select(1, state.quests:summaries())
+            QuestSummary:SetText(table.concat(lines, "\n"))
+        end
+    end
+    QuestBox:AddButton({
+        Text = "Refresh quest list",
+        Func = refreshQuestUi,
+    })
+    QuestBox:AddButton({
+        Text = "Apply best field to zone farm",
+        Func = function()
+            if state.questAssist then
+                local field = state.questAssist:applyQuestField()
+                if field and Options.ZoneFarmField then
+                    Options.ZoneFarmField:SetValue(field)
+                    Library:Notify("Zone field → " .. field, 3)
+                    syncZoneFarm()
+                else
+                    Library:Notify("No field hint from quests", 3)
+                end
+            end
+            refreshQuestUi()
+        end,
+    })
+    task.spawn(function()
+        while true do
+            task.wait(2)
+            if not state.ui then
+                break
+            end
+            local qa = state.config.questAssist
+            if qa and qa.enabled ~= false then
+                refreshQuestUi()
+            end
+        end
+    end)
 
     local TpBox = Tabs.Teleport:AddLeftGroupbox("Fields")
     TpBox:AddButton({
@@ -6198,7 +6797,15 @@ function UI.build(ctx)
     local function syncTokenFarm()
         local tf = state.config.tokenFarm
         tf.enabled = toggleVal("TokenTpEnabled", tf.enabled)
+        tf.perfectMode = toggleVal("TokenPerfectMode", tf.perfectMode ~= false)
         tf.returnToSpot = toggleVal("TokenReturnSpot", tf.returnToSpot ~= false)
+        if tf.perfectMode then
+            tf.scanRadius = math.max(tf.scanRadius or 140, 120)
+            tf.chainCount = math.max(tf.chainCount or 8, 6)
+            tf.retryCount = math.max(tf.retryCount or 5, 4)
+            tf.vacuumRadius = tf.vacuumRadius or 12
+            tf.tokenCandidates = math.max(tf.tokenCandidates or 56, 40)
+        end
         tf.mobAvoid = toggleVal("TokenMobAvoid", tf.mobAvoid)
         tf.antiPositionReset = toggleVal("TokenAntiPositionReset", tf.antiPositionReset == true)
         tf.scanRadius = optVal("TokenScanRadius", tf.scanRadius or 50)
@@ -6223,23 +6830,45 @@ function UI.build(ctx)
             if toggleVal("AutoCollect", false) and Toggles.AutoCollect then
                 Toggles.AutoCollect:SetValue(false)
             end
+            if state.config.zoneFarm then
+                state.config.zoneFarm.enabled = false
+                if Toggles.ZoneFarmEnabled then
+                    Toggles.ZoneFarmEnabled:SetValue(false)
+                end
+                if state.zoneFarm then
+                    state.zoneFarm:stop()
+                end
+            end
             state.rageFarm:start()
         else
             state.rageFarm:stop()
         end
     end
 
-    local function syncFarmPresence()
-        local fp = state.config.farmPresence
-        if not fp then
+    local function syncTokenHitbox()
+        if type(state.config.tokenHitbox) ~= "table" then
+            state.config.tokenHitbox = {
+                enabled = true,
+                scale = 4,
+                maxSize = 28,
+                includeChildC = true,
+                showBox = true,
+            }
+        end
+        local th = state.config.tokenHitbox
+        th.enabled = toggleVal("TokenHitboxEnabled", th.enabled ~= false)
+        th.showBox = toggleVal("TokenHitboxShow", th.showBox ~= false)
+        th.vacuum = toggleVal("TokenHitboxVacuum", th.vacuum ~= false)
+        th.scale = optVal("TokenHitboxScale", th.scale or 4)
+        th.maxSize = optVal("TokenHitboxMax", th.maxSize or 28)
+        th.includeChildC = true
+        if not state.tokenHitbox then
             return
         end
-        fp.enabled = toggleVal("FarmPresenceEnabled", fp.enabled ~= false)
-        fp.greenBox = toggleVal("FarmPresenceGreenBox", fp.greenBox ~= false)
-        fp.localDecoy = fp.enabled
-        fp.cameraOnDecoy = fp.enabled
-        fp.controlStandIn = fp.enabled
-        fp.syncWhenIdle = true
+        state.tokenHitbox:stop()
+        if th.enabled then
+            state.tokenHitbox:start()
+        end
     end
 
     local function syncMobKite()
@@ -6251,6 +6880,48 @@ function UI.build(ctx)
         mk.lockGroundHeight = toggleVal("MobKiteLockGround", mk.lockGroundHeight ~= false)
         if not state.mobKite._conn then
             state.mobKite:start()
+        end
+    end
+
+    local function syncZoneFarm()
+        local zf = state.config.zoneFarm
+        if not zf then
+            return
+        end
+        zf.enabled = toggleVal("ZoneFarmEnabled", zf.enabled == true)
+        zf.field = optVal("ZoneFarmField", zf.field or "Auto")
+        zf.pattern = optVal("ZoneFarmPattern", zf.pattern or "ZigZag")
+        zf.spacing = optVal("ZoneFarmSpacing", zf.spacing or 12)
+        local dwellCs = optVal("ZoneFarmDwell", math.floor((zf.dwell or 0.38) * 100))
+        zf.dwell = math.clamp((tonumber(dwellCs) or 38) / 100, 0.1, 1.2)
+        zf.mobAvoid = toggleVal("ZoneFarmMobAvoid", zf.mobAvoid ~= false)
+        zf.snagToken = toggleVal("ZoneFarmSnag", zf.snagToken == true)
+        if not state.zoneFarm then
+            return
+        end
+        if zf.enabled then
+            if toggleVal("TokenTpEnabled", false) and Toggles.TokenTpEnabled then
+                Toggles.TokenTpEnabled:SetValue(false)
+            end
+            state.zoneFarm:start()
+        else
+            state.zoneFarm:stop()
+        end
+    end
+
+    local function syncQuestAssist()
+        local qa = state.config.questAssist
+        if not qa then
+            return
+        end
+        qa.enabled = toggleVal("QuestAssistEnabled", qa.enabled ~= false)
+        qa.autoApplyField = toggleVal("QuestAutoField", qa.autoApplyField ~= false)
+        if state.questAssist then
+            if qa.enabled then
+                state.questAssist:start()
+            else
+                state.questAssist:stop()
+            end
         end
     end
 
@@ -6306,9 +6977,11 @@ function UI.build(ctx)
         syncMovement()
         syncVisual()
         syncTokenFarm()
-        syncFarmPresence()
+        syncTokenHitbox()
         syncMobKite()
         syncHarvest()
+        syncZoneFarm()
+        syncQuestAssist()
         syncQoL()
         syncSoftFarm()
         syncHiveHud()
@@ -6338,9 +7011,13 @@ function UI.build(ctx)
     bindToggle("InfiniteJump", syncQoL)
     bindToggle("AntiAfk", syncQoL)
     bindToggle("TokenTpEnabled", syncTokenFarm)
+    bindToggle("TokenPerfectMode", syncTokenFarm)
     bindToggle("TokenReturnSpot", syncTokenFarm)
-    bindToggle("FarmPresenceEnabled", syncFarmPresence)
-    bindToggle("FarmPresenceGreenBox", syncFarmPresence)
+    bindToggle("TokenHitboxEnabled", syncTokenHitbox)
+    bindToggle("TokenHitboxShow", syncTokenHitbox)
+    bindToggle("TokenHitboxVacuum", syncTokenHitbox)
+    bindOpt("TokenHitboxScale", syncTokenHitbox)
+    bindOpt("TokenHitboxMax", syncTokenHitbox)
     bindToggle("TokenMobAvoid", syncTokenFarm)
     bindToggle("TokenAntiPositionReset", syncTokenFarm)
     bindOpt("TokenScanRadius", syncTokenFarm)
@@ -6365,6 +7042,16 @@ function UI.build(ctx)
     bindOpt("MobKiteClear", syncMobKite)
     bindOpt("MobKiteOrbit", syncMobKite)
     bindToggle("MobKiteLockGround", syncMobKite)
+
+    bindToggle("ZoneFarmEnabled", syncZoneFarm)
+    bindOpt("ZoneFarmField", syncZoneFarm)
+    bindOpt("ZoneFarmPattern", syncZoneFarm)
+    bindOpt("ZoneFarmSpacing", syncZoneFarm)
+    bindOpt("ZoneFarmDwell", syncZoneFarm)
+    bindToggle("ZoneFarmMobAvoid", syncZoneFarm)
+    bindToggle("ZoneFarmSnag", syncZoneFarm)
+    bindToggle("QuestAssistEnabled", syncQuestAssist)
+    bindToggle("QuestAutoField", syncQuestAssist)
 
     bindToggle("AutoCollect", syncSoftFarm)
     bindOpt("CollectRadius", syncSoftFarm)
@@ -6477,10 +7164,10 @@ ensure(ROOT .. "/UI")
 for rel, src in pairs(files) do
 	writefile(ROOT .. '/' .. rel, src)
 end
-writefile(ROOT .. "/VERSION.txt", "v47")
+writefile(ROOT .. "/VERSION.txt", "v59")
 getgenv().BSS_ROOT = ROOT
 local initPath = ROOT .. "/init.lua"
 local chunk = loadstring(readfile(initPath), initPath)
 if not chunk then error("[HiveLine] compile failed") end
 chunk()
-print("[HiveLine] v47 deployed and loaded from", ROOT)
+print("[HiveLine] v59 deployed and loaded from", ROOT)

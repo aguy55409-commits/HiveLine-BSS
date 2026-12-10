@@ -42,21 +42,21 @@ function UI.build(ctx)
 
     local versionTag = resolveBuildTag()
     local Window = Library:CreateWindow({
-        Title = "HiveLine · " .. tostring(versionTag) .. " · Bee Swarm",
+        Title = "HiveLine  ·  " .. tostring(versionTag),
         Center = true,
         AutoShow = true,
-        TabPadding = 8,
-        MenuFadeTime = 0.2,
+        TabPadding = 10,
+        MenuFadeTime = 0.15,
     })
 
     local function applyHoneyTheme()
         pcall(function()
-            Library.AccentColor = Color3.fromRGB(255, 179, 64)
-            Library.AccentColorDark = Color3.fromRGB(215, 130, 40)
-            Library.OutlineColor = Color3.fromRGB(42, 38, 48)
-            Library.MainColor = Color3.fromRGB(24, 22, 30)
-            Library.BackgroundColor = Color3.fromRGB(16, 14, 20)
-            Library.FontColor = Color3.fromRGB(245, 242, 235)
+            Library.AccentColor = Color3.fromRGB(255, 186, 72)
+            Library.AccentColorDark = Color3.fromRGB(210, 140, 45)
+            Library.OutlineColor = Color3.fromRGB(48, 44, 54)
+            Library.MainColor = Color3.fromRGB(26, 24, 32)
+            Library.BackgroundColor = Color3.fromRGB(14, 12, 18)
+            Library.FontColor = Color3.fromRGB(246, 242, 235)
             if Library.UpdateColorsUsingRegistry then
                 Library:UpdateColorsUsingRegistry()
             end
@@ -66,26 +66,48 @@ function UI.build(ctx)
         applyHoneyTheme()
     end
 
+    -- Old saved configs may lack newer tables — never index nil in UI defaults.
+    if type(state.config.tokenHitbox) ~= "table" then
+        state.config.tokenHitbox = {
+            enabled = true,
+            scale = 4,
+            maxSize = 48,
+            includeChildC = true,
+            showBox = true,
+        }
+    end
+    local thCfg = state.config.tokenHitbox
+    if tonumber(thCfg.maxSize) and thCfg.maxSize < 20 then
+        thCfg.maxSize = 28
+    end
+
     local Tabs = {
-        Main = Window:AddTab("Main"),
-        ["Mob avoid"] = Window:AddTab("Mob avoid"),
-        Rage = Window:AddTab("Rage"),
-        QoL = Window:AddTab("QoL"),
-        Stats = Window:AddTab("Stats"),
+        Farm = Window:AddTab("Farm"),
+        Visuals = Window:AddTab("Visuals"),
+        Mobs = Window:AddTab("Mobs"),
+        Zone = Window:AddTab("Zone"),
+        Quests = Window:AddTab("Quests"),
         Hive = Window:AddTab("Hive"),
         Teleport = Window:AddTab("Teleport"),
-        ["UI Settings"] = Window:AddTab("UI Settings"),
+        QoL = Window:AddTab("QoL"),
+        Stats = Window:AddTab("Stats"),
+        Settings = Window:AddTab("Settings"),
     }
+    -- Aliases so older group wiring keeps working
+    Tabs.Main = Tabs.Farm
+    Tabs.Rage = Tabs.Farm
+    Tabs["Mob avoid"] = Tabs.Mobs
+    Tabs["Zone farm"] = Tabs.Zone
+    Tabs["UI Settings"] = Tabs.Settings
 
-    local MainUnload = Tabs.Main:AddLeftGroupbox("Script")
+    local MainUnload = Tabs.Farm:AddLeftGroupbox("HiveLine")
+    MainUnload:AddLabel("Private test build · " .. tostring(versionTag), true)
     MainUnload:AddButton({
-        Text = "Unload HiveLine",
+        Text = "Unload",
         Func = unloadScript,
     })
-    MainUnload:AddLabel("Stops all loops and removes the UI.", true)
 
-    local MovementBox = Tabs.Main:AddLeftGroupbox("Movement")
-    MovementBox:AddLabel("Walk speed is forced every frame (game cannot reset it).", true)
+    local MovementBox = Tabs.Farm:AddLeftGroupbox("Movement")
     MovementBox:AddSlider("WalkSpeed", {
         Text = "Walk speed",
         Default = state.config.movement.walkSpeed,
@@ -102,60 +124,94 @@ function UI.build(ctx)
         Rounding = 0,
     })
 
-    local VisualBox = Tabs.Main:AddRightGroupbox("Visual")
+    -- Hitbox first on Visuals so it is not buried under ESP.
+    local HitboxBox = Tabs.Visuals:AddLeftGroupbox("Token hitbox expander")
+    HitboxBox:AddLabel("Huge cube range — walk in and it magnet-collects.", true)
+    HitboxBox:AddToggle("TokenHitboxEnabled", {
+        Text = "Enable expander",
+        Default = thCfg.enabled ~= false,
+    })
+    HitboxBox:AddToggle("TokenHitboxShow", {
+        Text = "Show cyan cube",
+        Default = thCfg.showBox ~= false,
+    })
+    HitboxBox:AddToggle("TokenHitboxVacuum", {
+        Text = "Walk-in collect",
+        Default = thCfg.vacuum ~= false,
+    })
+    HitboxBox:AddSlider("TokenHitboxScale", {
+        Text = "Cube scale",
+        Default = thCfg.scale or 4,
+        Min = 1,
+        Max = 10,
+        Rounding = 1,
+        Suffix = "x",
+    })
+    HitboxBox:AddSlider("TokenHitboxMax", {
+        Text = "Cube max",
+        Default = thCfg.maxSize or 28,
+        Min = 10,
+        Max = 80,
+        Rounding = 0,
+        Suffix = " studs",
+    })
+
+    local VisualBox = Tabs.Visuals:AddRightGroupbox("ESP")
     VisualBox:AddToggle("TokenEsp", {
-        Text = "Token ESP (name + highlight)",
+        Text = "Token ESP",
         Default = state.config.visual.tokenEsp,
     })
     VisualBox:AddToggle("MobEsp", {
-        Text = "Mob ESP (monsters + bosses)",
+        Text = "Mob ESP",
         Default = state.config.visual.mobEsp == true,
     })
-    VisualBox:AddToggle("SessionHud", {
-        Text = "Honey / pollen in watermark",
-        Default = state.config.visual.sessionHud ~= false,
-    })
     VisualBox:AddToggle("PriorityEspColors", {
-        Text = "Token ESP colors by priority",
+        Text = "Priority ESP colors",
         Default = state.config.visual.priorityEspColors ~= false,
     })
     VisualBox:AddToggle("TokenBeams", {
         Text = "Beam to best token",
         Default = state.config.visual.tokenBeams == true,
     })
-    VisualBox:AddToggle("HoneyTheme", {
-        Text = "Honey gold UI theme",
-        Default = state.config.visual.honeyTheme ~= false,
-    })
     VisualBox:AddToggle("MobRadar", {
-        Text = "Mob radar arrow (off-screen)",
+        Text = "Mob radar",
         Default = state.config.visual.mobRadar ~= false,
     })
     VisualBox:AddToggle("FarmAlerts", {
-        Text = "Alert sound on rare tokens",
+        Text = "Rare token alerts",
         Default = state.config.visual.farmAlerts ~= false,
     })
     VisualBox:AddToggle("DebugOverlay", {
-        Text = "Debug field / token strip",
+        Text = "Debug strip",
         Default = state.config.visual.debugOverlay == true,
     })
     VisualBox:AddSlider("EspMaxTokens", {
-        Text = "ESP max tokens (perf)",
+        Text = "ESP max tokens",
         Default = state.config.visual.espMaxTokens or 55,
         Min = 15,
         Max = 120,
         Rounding = 0,
     })
     VisualBox:AddSlider("EspScanCap", {
-        Text = "ESP scan cap (studs)",
+        Text = "ESP scan cap",
         Default = state.config.visual.espScanCap or 350,
         Min = 80,
         Max = 800,
         Rounding = 0,
+        Suffix = " studs",
     })
 
-    local StatsBox = Tabs.Main:AddRightGroupbox("Session")
-    StatsBox:AddLabel("Token farm success tracking.", true)
+    local ThemeBox = Tabs.Visuals:AddRightGroupbox("Look")
+    ThemeBox:AddToggle("HoneyTheme", {
+        Text = "Honey theme",
+        Default = state.config.visual.honeyTheme ~= false,
+    })
+    ThemeBox:AddToggle("SessionHud", {
+        Text = "Watermark honey/pollen",
+        Default = state.config.visual.sessionHud ~= false,
+    })
+
+    local StatsBox = Tabs.Stats:AddRightGroupbox("Quick reset")
     local StatsLabel = StatsBox:AddLabel("tokens 0 | miss 0", true)
     StatsBox:AddButton({
         Text = "Reset session stats",
@@ -168,33 +224,29 @@ function UI.build(ctx)
         end,
     })
 
-    local TokenTpBox = Tabs.Main:AddLeftGroupbox("Token teleport farm")
-    TokenTpBox:AddLabel("TP to token → collect → return to your spot.", true)
+    local TokenTpBox = Tabs.Farm:AddLeftGroupbox("Token TP")
+    TokenTpBox:AddLabel("Snap → claim chain → optional return. Hitboxes live under Visuals.", true)
     TokenTpBox:AddToggle("TokenTpEnabled", {
         Text = "Token TP farm",
         Default = state.config.tokenFarm.enabled,
     })
+    TokenTpBox:AddToggle("TokenPerfectMode", {
+        Text = "Perfect mode",
+        Default = state.config.tokenFarm.perfectMode ~= false,
+        Tooltip = "Chain + vacuum + retries; skip stuck boosts after a few seconds.",
+    })
     TokenTpBox:AddToggle("TokenReturnSpot", {
-        Text = "Return after each token",
+        Text = "Return after chain",
         Default = state.config.tokenFarm.returnToSpot ~= false,
     })
-    TokenTpBox:AddToggle("FarmPresenceEnabled", {
-        Text = "Controllable stand-in (WASD)",
-        Default = state.config.farmPresence.enabled ~= false,
-        Tooltip = "You move a local fake character. Token/mob returns go to that stand-in. Green box = real/server body.",
-    })
-    TokenTpBox:AddToggle("FarmPresenceGreenBox", {
-        Text = "Green box = server/real body",
-        Default = state.config.farmPresence.greenBox ~= false,
-    })
     TokenTpBox:AddToggle("TokenMobAvoid", {
-        Text = "Mob avoid (use safe anchor on Rage tab)",
+        Text = "Pause/orbit on mobs",
         Default = state.config.tokenFarm.mobAvoid,
     })
     TokenTpBox:AddToggle("TokenAntiPositionReset", {
-        Text = "Anti position reset (advanced)",
+        Text = "Anti position reset",
         Default = state.config.tokenFarm.antiPositionReset == true,
-        Tooltip = "Locks PlatformStand during token TP only. Leave OFF for normal movement (v20 default).",
+        Tooltip = "Locks PlatformStand during token TP only.",
     })
     TokenTpBox:AddSlider("TokenScanRadius", {
         Text = "Scan radius",
@@ -258,8 +310,8 @@ function UI.build(ctx)
         Suffix = " studs",
     })
 
-    local FarmPlus = Tabs.Main:AddRightGroupbox("Farm filters (cached)")
-    FarmPlus:AddLabel("Shared token cache ~0.14s — easy on FPS.", true)
+    local FarmPlus = Tabs.Farm:AddRightGroupbox("Token filters")
+    FarmPlus:AddLabel("Shared Collectibles cache — keep filters light.", true)
     FarmPlus:AddToggle("TokenNearestField", {
         Text = "Only tokens on your current field",
         Default = state.config.tokenFarm.nearestFieldOnly ~= false,
@@ -300,8 +352,8 @@ function UI.build(ctx)
         Suffix = " s",
     })
 
-    local HarvestBox = Tabs.Main:AddRightGroupbox("Auto harvest")
-    HarvestBox:AddLabel("Uses LocalCollect — no equip remotes.", true)
+    local HarvestBox = Tabs.Farm:AddRightGroupbox("Auto harvest")
+    HarvestBox:AddLabel("LocalCollect swings while on a field.", true)
     HarvestBox:AddToggle("HarvestEnabled", {
         Text = "Auto harvest",
         Default = state.config.harvest.enabled ~= false,
@@ -399,8 +451,8 @@ function UI.build(ctx)
         end,
     })
 
-    local MobKiteBox = Tabs["Mob avoid"]:AddLeftGroupbox("Orbit confuse")
-    MobKiteBox:AddLabel("120 hops/sec to a random spot around the mob, at your ground height. Returns to the stand-in.", true)
+    local MobKiteBox = Tabs.Mobs:AddLeftGroupbox("Orbit avoid")
+    MobKiteBox:AddLabel("Orbit outside MonsterTypes AttackRadius. Returns to your save spot.", true)
     MobKiteBox:AddToggle("MobKiteEnabled", {
         Text = "Mob orbit avoid",
         Default = state.config.mobKite.enabled,
@@ -434,8 +486,8 @@ function UI.build(ctx)
         Default = state.config.mobKite.lockGroundHeight ~= false,
     })
 
-    local AnchorBox = Tabs["Mob avoid"]:AddRightGroupbox("Safe snap (token farm)")
-    AnchorBox:AddLabel("Optional — only used when mobs are too close.", true)
+    local AnchorBox = Tabs.Mobs:AddRightGroupbox("Safe snap")
+    AnchorBox:AddLabel("Optional return / avoid point for token farm.", true)
     AnchorBox:AddButton({
         Text = "Set safe spot",
         Func = function()
@@ -464,17 +516,11 @@ function UI.build(ctx)
         end,
     })
 
-    local RageUnload = Tabs.Rage:AddRightGroupbox("Script")
-    RageUnload:AddButton({
-        Text = "Unload HiveLine",
-        Func = unloadScript,
-    })
-
-    local SoftBox = Tabs.Rage:AddRightGroupbox("Soft collect (legacy)")
+    local SoftBox = Tabs.Farm:AddRightGroupbox("Soft collect")
     SoftBox:AddToggle("AutoCollect", {
         Text = "Soft auto collect",
         Default = state.config.farm.autoCollect,
-        Tooltip = "Slower drift-collect; turn off when using rage",
+        Tooltip = "Slow drift toward tokens — off while Token TP is on.",
     })
     SoftBox:AddSlider("CollectRadius", {
         Text = "Soft radius",
@@ -483,6 +529,101 @@ function UI.build(ctx)
         Max = 60,
         Rounding = 0,
     })
+
+    local zoneFieldNames = { "Auto" }
+    for _, name in ipairs(state.fieldZones:fieldNames()) do
+        zoneFieldNames[#zoneFieldNames + 1] = name
+    end
+
+    local ZoneBox = Tabs.Zone:AddLeftGroupbox("Flower route")
+    ZoneBox:AddLabel("Walks real Workspace.Flowers in the field + LocalCollect.", true)
+    ZoneBox:AddToggle("ZoneFarmEnabled", {
+        Text = "Zone grid farm",
+        Default = state.config.zoneFarm.enabled == true,
+    })
+    ZoneBox:AddDropdown("ZoneFarmField", {
+        Text = "Field",
+        Values = zoneFieldNames,
+        Default = state.config.zoneFarm.field or "Auto",
+    })
+    ZoneBox:AddDropdown("ZoneFarmPattern", {
+        Text = "Pattern",
+        Values = { "ZigZag", "Spiral", "BreakBurst" },
+        Default = state.config.zoneFarm.pattern or "ZigZag",
+    })
+    ZoneBox:AddSlider("ZoneFarmSpacing", {
+        Text = "Grid spacing",
+        Default = state.config.zoneFarm.spacing or 12,
+        Min = 6,
+        Max = 24,
+        Rounding = 0,
+    })
+    ZoneBox:AddSlider("ZoneFarmDwell", {
+        Text = "Dwell per cell",
+        Default = (state.config.zoneFarm.dwell or 0.38) * 100,
+        Min = 10,
+        Max = 120,
+        Rounding = 0,
+        Suffix = " cs",
+    })
+    ZoneBox:AddToggle("ZoneFarmMobAvoid", {
+        Text = "Orbit mobs while farming",
+        Default = state.config.zoneFarm.mobAvoid ~= false,
+    })
+    ZoneBox:AddToggle("ZoneFarmSnag", {
+        Text = "Snag nearby token each cell",
+        Default = state.config.zoneFarm.snagToken == true,
+    })
+
+    local QuestBox = Tabs.Quests:AddLeftGroupbox("Quest helper")
+    QuestBox:AddLabel("Live ClientStatCache progress (gained / amount).", true)
+    local QuestSummary = QuestBox:AddLabel("Refresh to scan.", true)
+    QuestBox:AddToggle("QuestAssistEnabled", {
+        Text = "Live poll + progress",
+        Default = state.config.questAssist.enabled ~= false,
+    })
+    QuestBox:AddToggle("QuestAutoField", {
+        Text = "Auto-set zone farm field",
+        Default = state.config.questAssist.autoApplyField ~= false,
+    })
+    local function refreshQuestUi()
+        if state.quests then
+            local lines = select(1, state.quests:summaries())
+            QuestSummary:SetText(table.concat(lines, "\n"))
+        end
+    end
+    QuestBox:AddButton({
+        Text = "Refresh quest list",
+        Func = refreshQuestUi,
+    })
+    QuestBox:AddButton({
+        Text = "Apply best field to zone farm",
+        Func = function()
+            if state.questAssist then
+                local field = state.questAssist:applyQuestField()
+                if field and Options.ZoneFarmField then
+                    Options.ZoneFarmField:SetValue(field)
+                    Library:Notify("Zone field → " .. field, 3)
+                    syncZoneFarm()
+                else
+                    Library:Notify("No field hint from quests", 3)
+                end
+            end
+            refreshQuestUi()
+        end,
+    })
+    task.spawn(function()
+        while true do
+            task.wait(2)
+            if not state.ui then
+                break
+            end
+            local qa = state.config.questAssist
+            if qa and qa.enabled ~= false then
+                refreshQuestUi()
+            end
+        end
+    end)
 
     local TpBox = Tabs.Teleport:AddLeftGroupbox("Fields")
     TpBox:AddButton({
@@ -796,7 +937,15 @@ function UI.build(ctx)
     local function syncTokenFarm()
         local tf = state.config.tokenFarm
         tf.enabled = toggleVal("TokenTpEnabled", tf.enabled)
+        tf.perfectMode = toggleVal("TokenPerfectMode", tf.perfectMode ~= false)
         tf.returnToSpot = toggleVal("TokenReturnSpot", tf.returnToSpot ~= false)
+        if tf.perfectMode then
+            tf.scanRadius = math.max(tf.scanRadius or 140, 120)
+            tf.chainCount = math.max(tf.chainCount or 8, 6)
+            tf.retryCount = math.max(tf.retryCount or 5, 4)
+            tf.vacuumRadius = tf.vacuumRadius or 12
+            tf.tokenCandidates = math.max(tf.tokenCandidates or 56, 40)
+        end
         tf.mobAvoid = toggleVal("TokenMobAvoid", tf.mobAvoid)
         tf.antiPositionReset = toggleVal("TokenAntiPositionReset", tf.antiPositionReset == true)
         tf.scanRadius = optVal("TokenScanRadius", tf.scanRadius or 50)
@@ -821,23 +970,45 @@ function UI.build(ctx)
             if toggleVal("AutoCollect", false) and Toggles.AutoCollect then
                 Toggles.AutoCollect:SetValue(false)
             end
+            if state.config.zoneFarm then
+                state.config.zoneFarm.enabled = false
+                if Toggles.ZoneFarmEnabled then
+                    Toggles.ZoneFarmEnabled:SetValue(false)
+                end
+                if state.zoneFarm then
+                    state.zoneFarm:stop()
+                end
+            end
             state.rageFarm:start()
         else
             state.rageFarm:stop()
         end
     end
 
-    local function syncFarmPresence()
-        local fp = state.config.farmPresence
-        if not fp then
+    local function syncTokenHitbox()
+        if type(state.config.tokenHitbox) ~= "table" then
+            state.config.tokenHitbox = {
+                enabled = true,
+                scale = 4,
+                maxSize = 28,
+                includeChildC = true,
+                showBox = true,
+            }
+        end
+        local th = state.config.tokenHitbox
+        th.enabled = toggleVal("TokenHitboxEnabled", th.enabled ~= false)
+        th.showBox = toggleVal("TokenHitboxShow", th.showBox ~= false)
+        th.vacuum = toggleVal("TokenHitboxVacuum", th.vacuum ~= false)
+        th.scale = optVal("TokenHitboxScale", th.scale or 4)
+        th.maxSize = optVal("TokenHitboxMax", th.maxSize or 28)
+        th.includeChildC = true
+        if not state.tokenHitbox then
             return
         end
-        fp.enabled = toggleVal("FarmPresenceEnabled", fp.enabled ~= false)
-        fp.greenBox = toggleVal("FarmPresenceGreenBox", fp.greenBox ~= false)
-        fp.localDecoy = fp.enabled
-        fp.cameraOnDecoy = fp.enabled
-        fp.controlStandIn = fp.enabled
-        fp.syncWhenIdle = true
+        state.tokenHitbox:stop()
+        if th.enabled then
+            state.tokenHitbox:start()
+        end
     end
 
     local function syncMobKite()
@@ -849,6 +1020,48 @@ function UI.build(ctx)
         mk.lockGroundHeight = toggleVal("MobKiteLockGround", mk.lockGroundHeight ~= false)
         if not state.mobKite._conn then
             state.mobKite:start()
+        end
+    end
+
+    local function syncZoneFarm()
+        local zf = state.config.zoneFarm
+        if not zf then
+            return
+        end
+        zf.enabled = toggleVal("ZoneFarmEnabled", zf.enabled == true)
+        zf.field = optVal("ZoneFarmField", zf.field or "Auto")
+        zf.pattern = optVal("ZoneFarmPattern", zf.pattern or "ZigZag")
+        zf.spacing = optVal("ZoneFarmSpacing", zf.spacing or 12)
+        local dwellCs = optVal("ZoneFarmDwell", math.floor((zf.dwell or 0.38) * 100))
+        zf.dwell = math.clamp((tonumber(dwellCs) or 38) / 100, 0.1, 1.2)
+        zf.mobAvoid = toggleVal("ZoneFarmMobAvoid", zf.mobAvoid ~= false)
+        zf.snagToken = toggleVal("ZoneFarmSnag", zf.snagToken == true)
+        if not state.zoneFarm then
+            return
+        end
+        if zf.enabled then
+            if toggleVal("TokenTpEnabled", false) and Toggles.TokenTpEnabled then
+                Toggles.TokenTpEnabled:SetValue(false)
+            end
+            state.zoneFarm:start()
+        else
+            state.zoneFarm:stop()
+        end
+    end
+
+    local function syncQuestAssist()
+        local qa = state.config.questAssist
+        if not qa then
+            return
+        end
+        qa.enabled = toggleVal("QuestAssistEnabled", qa.enabled ~= false)
+        qa.autoApplyField = toggleVal("QuestAutoField", qa.autoApplyField ~= false)
+        if state.questAssist then
+            if qa.enabled then
+                state.questAssist:start()
+            else
+                state.questAssist:stop()
+            end
         end
     end
 
@@ -904,9 +1117,11 @@ function UI.build(ctx)
         syncMovement()
         syncVisual()
         syncTokenFarm()
-        syncFarmPresence()
+        syncTokenHitbox()
         syncMobKite()
         syncHarvest()
+        syncZoneFarm()
+        syncQuestAssist()
         syncQoL()
         syncSoftFarm()
         syncHiveHud()
@@ -936,9 +1151,13 @@ function UI.build(ctx)
     bindToggle("InfiniteJump", syncQoL)
     bindToggle("AntiAfk", syncQoL)
     bindToggle("TokenTpEnabled", syncTokenFarm)
+    bindToggle("TokenPerfectMode", syncTokenFarm)
     bindToggle("TokenReturnSpot", syncTokenFarm)
-    bindToggle("FarmPresenceEnabled", syncFarmPresence)
-    bindToggle("FarmPresenceGreenBox", syncFarmPresence)
+    bindToggle("TokenHitboxEnabled", syncTokenHitbox)
+    bindToggle("TokenHitboxShow", syncTokenHitbox)
+    bindToggle("TokenHitboxVacuum", syncTokenHitbox)
+    bindOpt("TokenHitboxScale", syncTokenHitbox)
+    bindOpt("TokenHitboxMax", syncTokenHitbox)
     bindToggle("TokenMobAvoid", syncTokenFarm)
     bindToggle("TokenAntiPositionReset", syncTokenFarm)
     bindOpt("TokenScanRadius", syncTokenFarm)
@@ -963,6 +1182,16 @@ function UI.build(ctx)
     bindOpt("MobKiteClear", syncMobKite)
     bindOpt("MobKiteOrbit", syncMobKite)
     bindToggle("MobKiteLockGround", syncMobKite)
+
+    bindToggle("ZoneFarmEnabled", syncZoneFarm)
+    bindOpt("ZoneFarmField", syncZoneFarm)
+    bindOpt("ZoneFarmPattern", syncZoneFarm)
+    bindOpt("ZoneFarmSpacing", syncZoneFarm)
+    bindOpt("ZoneFarmDwell", syncZoneFarm)
+    bindToggle("ZoneFarmMobAvoid", syncZoneFarm)
+    bindToggle("ZoneFarmSnag", syncZoneFarm)
+    bindToggle("QuestAssistEnabled", syncQuestAssist)
+    bindToggle("QuestAutoField", syncQuestAssist)
 
     bindToggle("AutoCollect", syncSoftFarm)
     bindOpt("CollectRadius", syncSoftFarm)

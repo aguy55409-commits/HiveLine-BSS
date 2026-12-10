@@ -8,7 +8,7 @@ import subprocess
 from pathlib import Path
 
 ROOT_NAME = "HiveLine"
-HIVELINE_VERSION = "v47"
+HIVELINE_VERSION = "v59"
 BSS = Path(__file__).resolve().parents[1]
 REL_FILES = [
     "init.lua",
@@ -23,8 +23,8 @@ REL_FILES = [
     "Features/Collector.lua",
     "Features/RageFarm.lua",
     "Features/PositionGuard.lua",
-    "Features/FarmAvatar.lua",
     "Features/MobKite.lua",
+    "Features/TokenHitbox.lua",
     "Features/TokenEsp.lua",
     "Features/TokenBeams.lua",
     "Features/SessionStats.lua",
@@ -37,6 +37,11 @@ REL_FILES = [
     "Features/HoneyConvert.lua",
     "Features/PromoCodes.lua",
     "Features/ToolHooks.lua",
+    "Features/ZoneFarm.lua",
+    "Features/QuestAssist.lua",
+    "Game/Quests.lua",
+    "Game/FieldFlowers.lua",
+    "Game/MonsterInfo.lua",
     "UI/ConfigSection.lua",
     "UI/Linoria.lua",
 ]

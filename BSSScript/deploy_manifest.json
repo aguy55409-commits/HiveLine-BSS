@@ -1,5 +1,5 @@
 {
-  "version": "v47",
+  "version": "v59",
   "repo": "aguy55409-commits/HiveLine-BSS",
   "branch": "main",
   "files": [
@@ -15,8 +15,8 @@
     "Features/Collector.lua",
     "Features/RageFarm.lua",
     "Features/PositionGuard.lua",
-    "Features/FarmAvatar.lua",
     "Features/MobKite.lua",
+    "Features/TokenHitbox.lua",
     "Features/TokenEsp.lua",
     "Features/TokenBeams.lua",
     "Features/SessionStats.lua",
@@ -29,6 +29,11 @@
     "Features/HoneyConvert.lua",
     "Features/PromoCodes.lua",
     "Features/ToolHooks.lua",
+    "Features/ZoneFarm.lua",
+    "Features/QuestAssist.lua",
+    "Game/Quests.lua",
+    "Game/FieldFlowers.lua",
+    "Game/MonsterInfo.lua",
     "UI/ConfigSection.lua",
     "UI/Linoria.lua"
   ]

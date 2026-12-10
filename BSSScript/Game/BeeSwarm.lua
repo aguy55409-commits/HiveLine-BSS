@@ -37,8 +37,9 @@ function BeeSwarm.new(services)
         _tokenNameByTexture = nil,
         _tokenCache = nil,
         _tokenCacheTime = 0,
-        _tokenCacheInterval = 0.14,
+        _tokenCacheInterval = 0.07,
         _filterParseCache = {},
+        monsterInfo = nil,
     }, BeeSwarm)
     self:refreshFields()
     return self
@@ -46,6 +47,10 @@ end
 
 function BeeSwarm:setFieldZones(fieldZones)
     self.fieldZones = fieldZones
+end
+
+function BeeSwarm:setMonsterInfo(monsterInfo)
+    self.monsterInfo = monsterInfo
 end
 
 function BeeSwarm:_collectiblesFolder()
@@ -130,11 +135,12 @@ function BeeSwarm:_tokenSnapCFrame(token)
     return CFrame.new(token.Position + TOKEN_SNAP_OFFSET)
 end
 
-function BeeSwarm:_runHoverCollect(root, token, duration, onPulse, positionGuard)
+function BeeSwarm:_runHoverCollect(root, token, duration, onPulse, positionGuard, pulseRate)
     if not root.Parent or not token.Parent then
         return
     end
 
+    pulseRate = math.max(tonumber(pulseRate) or 0.03, 0.016)
     local hum = root.Parent:FindFirstChildOfClass("Humanoid")
     local wasPlatform = hum and hum.PlatformStand
     if hum then
@@ -143,7 +149,8 @@ function BeeSwarm:_runHoverCollect(root, token, duration, onPulse, positionGuard
 
     local rs = self.services.RunService
     local endsAt = os.clock() + duration
-    local conn = rs.Heartbeat:Connect(function()
+    local pulseAcc = 0
+    local conn = rs.Heartbeat:Connect(function(dt)
         if not root.Parent or not token.Parent then
             return
         end
@@ -157,6 +164,11 @@ function BeeSwarm:_runHoverCollect(root, token, duration, onPulse, positionGuard
         if hum and hum.Parent then
             hum.PlatformStand = true
         end
+        pulseAcc += dt
+        if onPulse and pulseAcc >= pulseRate then
+            pulseAcc = 0
+            onPulse()
+        end
     end)
 
     if onPulse then
@@ -165,6 +177,9 @@ function BeeSwarm:_runHoverCollect(root, token, duration, onPulse, positionGuard
 
     while os.clock() < endsAt do
         if not root.Parent or not token.Parent then
+            break
+        end
+        if self:tokenPickupSucceeded(token) then
             break
         end
         task.wait()
@@ -181,13 +196,20 @@ function BeeSwarm:_runHoverCollect(root, token, duration, onPulse, positionGuard
     end
 end
 
-function BeeSwarm:claimToken(token, root, holdSeconds, positionGuard)
+function BeeSwarm:claimToken(token, root, holdSeconds, positionGuard, opts)
     if not token or not root or not self:isUncollectedToken(token) then
         return false
     end
 
-    holdSeconds = holdSeconds or 0.1
+    opts = opts or {}
+    holdSeconds = holdSeconds or 0.12
+    local retries = math.max(tonumber(opts.retries) or 2, 0)
+    local pulseRate = opts.pulseRate or 0.028
+    local vacuum = opts.vacuumRadius or 0
+    local maxClaim = math.max(tonumber(opts.maxClaimSeconds) or 2.5, 0.4)
+    local failCd = tonumber(opts.failCooldown) or 4
     local touch = firetouchinterest
+    local started = os.clock()
 
     local function pulseTouch()
         if touch and token.Parent and root.Parent then
@@ -195,23 +217,88 @@ function BeeSwarm:claimToken(token, root, holdSeconds, positionGuard)
                 touch(token, root, 0)
                 touch(token, root, 1)
             end)
+            local vis = token:FindFirstChild("HiveLine_HitboxVis", true)
+            if vis and vis:IsA("BasePart") then
+                pcall(function()
+                    touch(vis, root, 0)
+                    touch(vis, root, 1)
+                end)
+            end
+        end
+        if vacuum > 0 then
+            self:pulseTouchTokensInRadius(token.Position, vacuum, root, opts.vacuumMax or 18)
         end
     end
 
-    self:_runHoverCollect(root, token, holdSeconds, pulseTouch, positionGuard)
-
-    if self:tokenPickupSucceeded(token) then
-        self:markTokenSkipped(token)
-        return true
+    for attempt = 0, retries do
+        if os.clock() - started >= maxClaim then
+            break
+        end
+        local remain = maxClaim - (os.clock() - started)
+        local hold = math.min(holdSeconds + attempt * 0.03, remain)
+        if hold <= 0.02 then
+            break
+        end
+        self:_runHoverCollect(root, token, hold, pulseTouch, positionGuard, pulseRate)
+        if self:tokenPickupSucceeded(token) then
+            self:markTokenSkipped(token)
+            if vacuum > 0 then
+                self:pulseTouchTokensInRadius(root.Position, vacuum, root, opts.vacuumMax or 18)
+            end
+            return true
+        end
     end
-
-    self:_runHoverCollect(root, token, 0.06, pulseTouch, positionGuard)
 
     local ok = self:tokenPickupSucceeded(token)
     if ok then
         self:markTokenSkipped(token)
+        return true
     end
-    return ok
+
+    -- Stuck boost / unclaimed token — blacklist briefly and move on.
+    self:markTokenFailed(token, failCd)
+    return false
+end
+
+function BeeSwarm:claimTokenChain(origin, root, cfg, positionGuard)
+    cfg = cfg or {}
+    local chain = math.clamp(tonumber(cfg.chainCount) or 1, 1, 24)
+    local claimed = 0
+    local seen = {}
+    local pos = origin
+    local maxClaim = cfg.maxClaimSeconds or 2.5
+    local failCd = cfg.failCooldown or 4
+
+    for _ = 1, chain do
+        local token = self:pickTokenNear(
+            pos,
+            cfg.scanRadius or 120,
+            cfg.tokenPick or "Priority",
+            cfg.tokenCandidates or 48,
+            cfg
+        )
+        if not token or seen[token] then
+            break
+        end
+        seen[token] = true
+        local ok = self:claimToken(token, root, cfg.collectHold or 0.14, positionGuard, {
+            retries = cfg.retryCount or 3,
+            pulseRate = cfg.touchPulseRate or 0.025,
+            vacuumRadius = cfg.vacuumRadius or 10,
+            vacuumMax = cfg.vacuumMax or 22,
+            maxClaimSeconds = maxClaim,
+            failCooldown = failCd,
+        })
+        if ok then
+            claimed += 1
+            pos = token.Position
+        else
+            -- Skip and keep chain going (boosts / sticky tokens).
+            continue
+        end
+    end
+
+    return claimed
 end
 
 function BeeSwarm:playerOnField()
@@ -798,6 +885,50 @@ local function looksThreatening(model, localPlayer)
     return false
 end
 
+function BeeSwarm:mobHitboxRadius(mobPart)
+    if not mobPart then
+        return 4
+    end
+    local model = mobPart:FindFirstAncestorOfClass("Model")
+    if model and model:IsA("Model") then
+        local ok, packed = pcall(function()
+            local cf, size = model:GetBoundingBox()
+            return size
+        end)
+        if ok and packed then
+            return math.max(packed.X, packed.Z) * 0.5
+        end
+    end
+    if mobPart:IsA("BasePart") then
+        return math.max(mobPart.Size.X, mobPart.Size.Z) * 0.5
+    end
+    return 4
+end
+
+function BeeSwarm:mobOrbitCFrame(mobPart, homePos, cfg, angleRad)
+    if not mobPart then
+        return nil
+    end
+    cfg = cfg or {}
+    local mobPos = mobPart.Position
+    local hitR = self:mobHitboxRadius(mobPart)
+    local pad = cfg.orbitRadius or cfg.mobStandoff or 4
+    local stand = hitR + pad
+    if self.monsterInfo then
+        stand = self.monsterInfo:standoffDistance(mobPart, pad)
+    end
+    local flat = Vector3.new(math.cos(angleRad) * stand, 0, math.sin(angleRad) * stand)
+    local y = mobPos.Y
+    if cfg.lockGroundHeight ~= false and typeof(homePos) == "Vector3" then
+        y = homePos.Y
+    elseif typeof(homePos) == "CFrame" then
+        y = homePos.Position.Y
+    end
+    local pos = Vector3.new(mobPos.X, y, mobPos.Z) + flat
+    local look = Vector3.new(mobPos.X, y, mobPos.Z)
+    return CFrame.lookAt(pos, look)
+end
+
 function BeeSwarm:nearestThreat(origin, radius, localPlayer)
     local nearest, nearestDist = nil, radius
     local function scan(container)
@@ -809,7 +940,11 @@ function BeeSwarm:nearestThreat(origin, radius, localPlayer)
                 local root = child.PrimaryPart or child:FindFirstChild("HumanoidRootPart") or child:FindFirstChildWhichIsA("BasePart")
                 if root then
                     local d = (root.Position - origin).Magnitude
-                    if d < nearestDist then
+                    local limit = nearestDist
+                    if self.monsterInfo then
+                        limit = math.min(limit, self.monsterInfo:aggroDistance(root))
+                    end
+                    if d < limit then
                         nearestDist = d
                         nearest = root
                     end

@@ -604,6 +604,21 @@ function ToolHooks:_toolCollectOnce(lc)
     end
 end
 
+function ToolHooks:ensureCollectionStarted()
+    local lc = self:_getLocalCollect()
+    if not lc then
+        return false
+    end
+    self:hookLocalCollect()
+    self:_runAsGame(function()
+        if not self._collectionStarted and type(lc.StartCollection) == "function" then
+            pcall(lc.StartCollection)
+            self._collectionStarted = true
+        end
+    end)
+    return true
+end
+
 function ToolHooks:autoHarvest()
     local lc = self:_getLocalCollect()
     if not lc then

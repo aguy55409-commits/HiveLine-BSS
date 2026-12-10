@@ -34,12 +34,15 @@ local Config = import("Config/Default.lua")
 local PlayerUtil = import("Core/Player.lua")
 local BeeSwarm = import("Game/BeeSwarm.lua")
 local FieldZones = import("Game/FieldZones.lua")
+local Quests = import("Game/Quests.lua")
+local FieldFlowers = import("Game/FieldFlowers.lua")
+local MonsterInfo = import("Game/MonsterInfo.lua")
 local Movement = import("Features/Movement.lua")
 local Collector = import("Features/Collector.lua")
 local RageFarm = import("Features/RageFarm.lua")
 local PositionGuard = import("Features/PositionGuard.lua")
-local FarmAvatar = import("Features/FarmAvatar.lua")
 local MobKite = import("Features/MobKite.lua")
+local TokenHitbox = import("Features/TokenHitbox.lua")
 local TokenEsp = import("Features/TokenEsp.lua")
 local MobEsp = import("Features/MobEsp.lua")
 local QoL = import("Features/QoL.lua")
@@ -52,6 +55,8 @@ local HiveHud = import("Features/HiveHud.lua")
 local HoneyConvert = import("Features/HoneyConvert.lua")
 local PromoCodes = import("Features/PromoCodes.lua")
 local ToolHooks = import("Features/ToolHooks.lua")
+local ZoneFarm = import("Features/ZoneFarm.lua")
+local QuestAssist = import("Features/QuestAssist.lua")
 local ConfigStore = import("Core/ConfigStore.lua")
 local ConfigSection = import("UI/ConfigSection.lua")
 local UI = import("UI/Linoria.lua")
@@ -65,8 +70,8 @@ local state = {
     collector = nil,
     rageFarm = nil,
     positionGuard = nil,
-    farmAvatar = nil,
     mobKite = nil,
+    tokenHitbox = nil,
     tokenEsp = nil,
     mobEsp = nil,
     qol = nil,
@@ -81,18 +86,24 @@ local state = {
     promoCodes = nil,
     guiTheme = GuiTheme,
     toolHooks = nil,
+    zoneFarm = nil,
+    quests = nil,
+    questAssist = nil,
     ui = nil,
 }
 
 state.fieldZones = FieldZones.new(Services)
 state.gameApi:setFieldZones(state.fieldZones)
+state.monsterInfo = MonsterInfo.new(Services)
+state.gameApi:setMonsterInfo(state.monsterInfo)
+state.fieldFlowers = FieldFlowers.new(Services, state.fieldZones)
 
 state.movement = Movement.new(state)
 state.collector = Collector.new(state)
 state.rageFarm = RageFarm.new(state)
 state.positionGuard = PositionGuard.new(state)
-state.farmAvatar = FarmAvatar.new(state)
 state.mobKite = MobKite.new(state)
+state.tokenHitbox = TokenHitbox.new(state)
 state.tokenEsp = TokenEsp.new(state)
 state.mobEsp = MobEsp.new(state)
 state.qol = QoL.new(state)
@@ -105,6 +116,9 @@ state.hiveHud = HiveHud.new(state, GuiTheme)
 state.honeyConvert = HoneyConvert.new(state)
 state.promoCodes = PromoCodes.new(state)
 state.toolHooks = ToolHooks.new(state)
+state.quests = Quests.new(Services)
+state.zoneFarm = ZoneFarm.new(state)
+state.questAssist = QuestAssist.new(state)
 
 state.movement:start()
 if state.config.visual.tokenEsp then
@@ -122,8 +136,25 @@ if state.config.honeyConvert and state.config.honeyConvert.enabled then
     state.honeyConvert:start()
 end
 state.mobKite:start()
+state.questAssist:start()
+if state.config.zoneFarm and state.config.zoneFarm.enabled then
+    state.zoneFarm:start()
+end
 if state.config.tokenFarm.enabled then
     state.rageFarm:start()
+end
+if type(state.config.tokenHitbox) ~= "table" then
+    state.config.tokenHitbox = {
+        enabled = true,
+        scale = 4,
+        maxSize = 28,
+        includeChildC = true,
+        showBox = true,
+        vacuum = true,
+    }
+end
+if state.config.tokenHitbox.enabled ~= false then
+    state.tokenHitbox:start()
 end
 
 local function shutdownFeatures()
@@ -136,8 +167,8 @@ local function shutdownFeatures()
     if state.rageFarm then
         state.rageFarm:stop()
     end
-    if state.farmAvatar then
-        state.farmAvatar:stop()
+    if state.tokenHitbox then
+        state.tokenHitbox:stop()
     end
     if state.mobKite then
         state.mobKite:stop()
@@ -171,6 +202,12 @@ local function shutdownFeatures()
     end
     if state.toolHooks then
         state.toolHooks:stop()
+    end
+    if state.zoneFarm then
+        state.zoneFarm:stop()
+    end
+    if state.questAssist then
+        state.questAssist:stop()
     end
     if state.movement then
         state.movement:stop()

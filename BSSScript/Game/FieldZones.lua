@@ -122,7 +122,17 @@ function FieldZones:resolveFieldName(preferred, position)
     if type(preferred) == "string" and preferred ~= "" and preferred ~= "Auto" then
         return preferred
     end
-  return self:nearestField(position)
+    return self:nearestField(position)
+end
+
+function FieldZones:standOnField(fieldName, gridPoint, hipHeight)
+    hipHeight = hipHeight or 2.5
+    local part = self:getPlatform(fieldName)
+    if part and part:IsA("BasePart") then
+        local topY = part.Position.Y + part.Size.Y * 0.5 + hipHeight
+        return CFrame.new(gridPoint.X, topY, gridPoint.Z)
+    end
+    return CFrame.new(gridPoint)
 end
 
 function FieldZones:buildRoute(fieldName, opts)
