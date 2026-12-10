@@ -42,7 +42,6 @@ local Collector = import("Features/Collector.lua")
 local RageFarm = import("Features/RageFarm.lua")
 local PositionGuard = import("Features/PositionGuard.lua")
 local MobKite = import("Features/MobKite.lua")
-local TokenHitbox = import("Features/TokenHitbox.lua")
 local TokenEsp = import("Features/TokenEsp.lua")
 local MobEsp = import("Features/MobEsp.lua")
 local QoL = import("Features/QoL.lua")
@@ -71,7 +70,6 @@ local state = {
     rageFarm = nil,
     positionGuard = nil,
     mobKite = nil,
-    tokenHitbox = nil,
     tokenEsp = nil,
     mobEsp = nil,
     qol = nil,
@@ -103,7 +101,6 @@ state.collector = Collector.new(state)
 state.rageFarm = RageFarm.new(state)
 state.positionGuard = PositionGuard.new(state)
 state.mobKite = MobKite.new(state)
-state.tokenHitbox = TokenHitbox.new(state)
 state.tokenEsp = TokenEsp.new(state)
 state.mobEsp = MobEsp.new(state)
 state.qol = QoL.new(state)
@@ -143,19 +140,6 @@ end
 if state.config.tokenFarm.enabled then
     state.rageFarm:start()
 end
-if type(state.config.tokenHitbox) ~= "table" then
-    state.config.tokenHitbox = {
-        enabled = true,
-        scale = 4,
-        maxSize = 28,
-        includeChildC = true,
-        showBox = true,
-        vacuum = true,
-    }
-end
-if state.config.tokenHitbox.enabled ~= false then
-    state.tokenHitbox:start()
-end
 
 local function shutdownFeatures()
     if state.positionGuard then
@@ -166,9 +150,6 @@ local function shutdownFeatures()
     end
     if state.rageFarm then
         state.rageFarm:stop()
-    end
-    if state.tokenHitbox then
-        state.tokenHitbox:stop()
     end
     if state.mobKite then
         state.mobKite:stop()
@@ -232,12 +213,12 @@ end
 getgenv().HiveLine = state
 state.promoCodes:maybeAutoRedeem()
 
-print("[HiveLine] loaded " .. HIVELINE_VERSION .. " — hive HUD, convert, codes")
+print("[HiveLine] loaded " .. HIVELINE_VERSION)
 
 pcall(function()
     game:GetService("StarterGui"):SetCore("SendNotification", {
         Title = "HiveLine " .. HIVELINE_VERSION,
-        Text = "Hive tab + in-game hive card. If tabs are missing, run entry.lua loadstring.",
-        Duration = 8,
+        Text = "Farm tab: quick start · Zone · Hive. End to toggle menu.",
+        Duration = 6,
     })
 end)

@@ -73,14 +73,6 @@ return {
             [3] = nil,
         },
     },
-    tokenHitbox = {
-        enabled = true,
-        scale = 4,
-        maxSize = 28,
-        includeChildC = true,
-        showBox = true,
-        vacuum = true,
-    },
     mobKite = {
         enabled = false,
         triggerRadius = 28,
@@ -107,7 +99,7 @@ return {
         mobAvoid = true,
         mobTrigger = 44,
         pauseTokenFarm = true,
-        snagToken = false,
+        snagToken = true,
         snagRadius = 22,
     },
     questAssist = {

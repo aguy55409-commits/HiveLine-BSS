@@ -1,5 +1,5 @@
 {
-  "version": "v59",
+  "version": "v60",
   "repo": "aguy55409-commits/HiveLine-BSS",
   "branch": "main",
   "files": [
@@ -16,7 +16,6 @@
     "Features/RageFarm.lua",
     "Features/PositionGuard.lua",
     "Features/MobKite.lua",
-    "Features/TokenHitbox.lua",
     "Features/TokenEsp.lua",
     "Features/TokenBeams.lua",
     "Features/SessionStats.lua",

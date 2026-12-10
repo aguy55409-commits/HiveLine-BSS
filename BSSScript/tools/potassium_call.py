@@ -3,8 +3,8 @@ import sys
 import urllib.request
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-mcp = json.loads((ROOT / ".cursor" / "mcp.json").read_text(encoding="utf-8"))
+mcp_path = Path.home() / ".cursor" / "mcp.json"
+mcp = json.loads(mcp_path.read_text(encoding="utf-8"))
 srv = mcp["mcpServers"]["potassium"]
 url = srv["url"]
 token = srv["headers"]["Authorization"]

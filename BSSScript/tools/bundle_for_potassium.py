@@ -8,7 +8,7 @@ import subprocess
 from pathlib import Path
 
 ROOT_NAME = "HiveLine"
-HIVELINE_VERSION = "v59"
+HIVELINE_VERSION = "v60"
 BSS = Path(__file__).resolve().parents[1]
 REL_FILES = [
     "init.lua",
@@ -24,7 +24,6 @@ REL_FILES = [
     "Features/RageFarm.lua",
     "Features/PositionGuard.lua",
     "Features/MobKite.lua",
-    "Features/TokenHitbox.lua",
     "Features/TokenEsp.lua",
     "Features/TokenBeams.lua",
     "Features/SessionStats.lua",
@@ -101,7 +100,7 @@ def main() -> None:
     tools = Path(__file__).parent
     out = tools / "args_deploy_hiveline.json"
     out.write_text(
-        json.dumps({"source": source, "pid": "32552"}, ensure_ascii=False),
+        json.dumps({"source": source, "pid": "10876"}, ensure_ascii=False),
         encoding="utf-8",
     )
     loader = BSS / "loader.lua"
