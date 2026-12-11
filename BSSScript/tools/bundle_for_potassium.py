@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 ROOT_NAME = "HiveLine"
-HIVELINE_VERSION = "v102"
+HIVELINE_VERSION = "v103"
 BSS = Path(__file__).resolve().parents[1]
 REL_FILES = [
     "init.lua",

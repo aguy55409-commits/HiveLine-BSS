@@ -10,7 +10,7 @@ return {
         showIcon = true,
         showDistance = true,
         maxLabels = 40,
-        refreshHz = 3,
+        refreshSec = 3, -- loot list + tags refresh interval (not per-frame)
         categories = {
             Weapon = true,
             Heal = true,

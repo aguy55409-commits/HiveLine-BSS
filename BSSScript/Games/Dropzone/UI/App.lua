@@ -375,6 +375,10 @@ function UI.build(ctx)
     Loot:Slider("Distance", 50, 800, le.maxDistance or 250, function(v)
         le.maxDistance = tonumber(v) or 250
     end, 0)
+    Loot:Slider("Refresh (sec)", 1, 15, le.refreshSec or le.refreshHz or 3, function(v)
+        le.refreshSec = tonumber(v) or 3
+        le.refreshHz = nil
+    end, 0)
     Loot:Toggle("Names", le.showName ~= false, function(v)
         le.showName = v == true
     end)

@@ -251,6 +251,28 @@ function DropzoneApi:_trackWorldInst(inst)
     }
 end
 
+function DropzoneApi:refreshWorldLootIndex()
+    local ws = self.services.Workspace
+    for _, inst in ipairs(ws:GetDescendants()) do
+        self:_trackWorldInst(inst)
+    end
+    for uid, entry in pairs(self._worldLoot) do
+        local model = entry.model
+        if not model or not model.Parent then
+            self._worldLoot[uid] = nil
+        elseif model:IsA("BasePart") then
+            entry.pos = model.Position
+        elseif model:IsA("Model") then
+            local part = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+            if part then
+                entry.pos = part.Position
+            else
+                self._worldLoot[uid] = nil
+            end
+        end
+    end
+end
+
 function DropzoneApi:_hookWorldLoot()
     local ws = self.services.Workspace
     -- One-time index (avoid per-frame GetDescendants)

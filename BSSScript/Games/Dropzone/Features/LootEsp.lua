@@ -112,6 +112,20 @@ function LootEsp:_anchorPart(entry)
     return nil
 end
 
+function LootEsp:_refreshSec()
+    local cfg = self.app.config.lootEsp or {}
+    local sec = tonumber(cfg.refreshSec)
+    if sec then
+        return math.clamp(sec, 1, 30)
+    end
+    -- legacy saves used refreshHz; treat small values as seconds (old code treated them as Hz)
+    local hz = tonumber(cfg.refreshHz)
+    if hz and hz >= 1 and hz <= 30 then
+        return hz
+    end
+    return 3
+end
+
 function LootEsp:_tick()
     if not self:_alive() then
         return
@@ -121,6 +135,12 @@ function LootEsp:_tick()
         self:_clear()
         return
     end
+    local api = self.app.gameApi
+    if api and api.refreshWorldLootIndex then
+        pcall(function()
+            api:refreshWorldLootIndex()
+        end)
+    end
     local folder = self:_ensureFolder()
     if not folder then
         return
@@ -129,7 +149,6 @@ function LootEsp:_tick()
     if not root then
         return
     end
-    local api = self.app.gameApi
     if not api then
         return
     end
@@ -240,14 +259,12 @@ end
 
 function LootEsp:start()
     self:stop()
-    local hz = (self.app.config.lootEsp and self.app.config.lootEsp.refreshHz) or 3
-    local interval = 1 / math.max(hz, 1)
     self._acc = 0
-    -- Heartbeat is enough; RenderStepped was wasting frames
     self._conn = self.app.services.RunService.Heartbeat:Connect(function(dt)
         if not self:_alive() then
             return
         end
+        local interval = self:_refreshSec()
         self._acc += dt
         if self._acc < interval then
             return

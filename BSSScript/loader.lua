@@ -1,6 +1,6 @@
 -- HiveLine deploy + load (generated)
-getgenv().HIVELINE_VERSION = "v102"
-print("[HiveLine] deploying v102 bundle to HiveLine/")
+getgenv().HIVELINE_VERSION = "v103"
+print("[HiveLine] deploying v103 bundle to HiveLine/")
 local ROOT = "HiveLine"
 local files = {
 	["init.lua"] = [=[
@@ -690,7 +690,7 @@ return {
         showIcon = true,
         showDistance = true,
         maxLabels = 40,
-        refreshHz = 3,
+        refreshSec = 3, -- loot list + tags refresh interval (not per-frame)
         categories = {
             Weapon = true,
             Heal = true,
@@ -1139,6 +1139,28 @@ function DropzoneApi:_trackWorldInst(inst)
     }
 end
 
+function DropzoneApi:refreshWorldLootIndex()
+    local ws = self.services.Workspace
+    for _, inst in ipairs(ws:GetDescendants()) do
+        self:_trackWorldInst(inst)
+    end
+    for uid, entry in pairs(self._worldLoot) do
+        local model = entry.model
+        if not model or not model.Parent then
+            self._worldLoot[uid] = nil
+        elseif model:IsA("BasePart") then
+            entry.pos = model.Position
+        elseif model:IsA("Model") then
+            local part = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+            if part then
+                entry.pos = part.Position
+            else
+                self._worldLoot[uid] = nil
+            end
+        end
+    end
+end
+
 function DropzoneApi:_hookWorldLoot()
     local ws = self.services.Workspace
     -- One-time index (avoid per-frame GetDescendants)
@@ -1384,6 +1406,20 @@ function LootEsp:_anchorPart(entry)
     return nil
 end
 
+function LootEsp:_refreshSec()
+    local cfg = self.app.config.lootEsp or {}
+    local sec = tonumber(cfg.refreshSec)
+    if sec then
+        return math.clamp(sec, 1, 30)
+    end
+    -- legacy saves used refreshHz; treat small values as seconds (old code treated them as Hz)
+    local hz = tonumber(cfg.refreshHz)
+    if hz and hz >= 1 and hz <= 30 then
+        return hz
+    end
+    return 3
+end
+
 function LootEsp:_tick()
     if not self:_alive() then
         return
@@ -1393,6 +1429,12 @@ function LootEsp:_tick()
         self:_clear()
         return
     end
+    local api = self.app.gameApi
+    if api and api.refreshWorldLootIndex then
+        pcall(function()
+            api:refreshWorldLootIndex()
+        end)
+    end
     local folder = self:_ensureFolder()
     if not folder then
         return
@@ -1401,7 +1443,6 @@ function LootEsp:_tick()
     if not root then
         return
     end
-    local api = self.app.gameApi
     if not api then
         return
     end
@@ -1512,14 +1553,12 @@ end
 
 function LootEsp:start()
     self:stop()
-    local hz = (self.app.config.lootEsp and self.app.config.lootEsp.refreshHz) or 3
-    local interval = 1 / math.max(hz, 1)
     self._acc = 0
-    -- Heartbeat is enough; RenderStepped was wasting frames
     self._conn = self.app.services.RunService.Heartbeat:Connect(function(dt)
         if not self:_alive() then
             return
         end
+        local interval = self:_refreshSec()
         self._acc += dt
         if self._acc < interval then
             return
@@ -3935,6 +3974,10 @@ function UI.build(ctx)
     end)
     Loot:Slider("Distance", 50, 800, le.maxDistance or 250, function(v)
         le.maxDistance = tonumber(v) or 250
+    end, 0)
+    Loot:Slider("Refresh (sec)", 1, 15, le.refreshSec or le.refreshHz or 3, function(v)
+        le.refreshSec = tonumber(v) or 3
+        le.refreshHz = nil
     end, 0)
     Loot:Toggle("Names", le.showName ~= false, function(v)
         le.showName = v == true
@@ -10679,7 +10722,7 @@ for path, src in pairs(files) do
 	writefile(full, src)
 	print("[HiveLine] wrote", full)
 end
-writefile(ROOT .. "/VERSION.txt", "v102")
+writefile(ROOT .. "/VERSION.txt", "v103")
 getgenv().BSS_ROOT = ROOT
 local chunk = loadstring(files["init.lua"], ROOT .. "/init.lua")
 if chunk then
