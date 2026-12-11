@@ -6,7 +6,8 @@ return function(ctx)
     local Services = import("Core/Services.lua")
     local PlayerUtil = import("Core/Player.lua")
     local AntiAfk = import("Features/AntiAfk.lua")
-    local Config = import("Games/Dropzone/Config/Default.lua")
+    local ConfigStore = import("Core/ConfigStore.lua")
+    local DefaultConfig = import("Games/Dropzone/Config/Default.lua")
     local DropzoneApi = import("Games/Dropzone/Game/DropzoneApi.lua")
     local LootEsp = import("Games/Dropzone/Features/LootEsp.lua")
     local PlayerEsp = import("Games/Dropzone/Features/PlayerEsp.lua")
@@ -24,7 +25,8 @@ return function(ctx)
         packName = pack.name,
         placeId = game.PlaceId,
         gameId = game.GameId,
-        config = Config,
+        config = nil,
+        configStore = nil,
         services = Services,
         player = PlayerUtil.new(Services),
         import = import,
@@ -53,6 +55,21 @@ return function(ctx)
             self._connections[#self._connections + 1] = conn
         end
         return conn
+    end
+
+    state.configStore = ConfigStore.new("HiveLine/settings")
+    local loadedConfig, loadErr = state.configStore:loadPackInto("Dropzone", DefaultConfig)
+    state.config = loadedConfig
+    if loadErr then
+        warn("[HiveLine/Dropzone] config load: " .. tostring(loadErr))
+    end
+
+    local function saveConfigNow()
+        if state.configStore and state.config then
+            pcall(function()
+                state.configStore:savePackConfig("Dropzone", state.config)
+            end)
+        end
     end
 
     state.gameApi = DropzoneApi.new(Services)
@@ -135,6 +152,7 @@ return function(ctx)
         getgenv().Options = nil
         getgenv().HiveLine = nil
         getgenv().HiveLineUnload = nil
+        saveConfigNow()
         print("[HiveLine/Dropzone] unloaded · session " .. tostring(SESSION_ID) .. " killed")
     end
 
@@ -171,6 +189,18 @@ return function(ctx)
             shutdownFeatures(true)
         end,
     })
+
+    local cfgAcc = 0
+    state:track(Services.RunService.Heartbeat:Connect(function(dt)
+        if not state:isAlive() then
+            return
+        end
+        cfgAcc += dt
+        if cfgAcc >= 2.5 then
+            cfgAcc = 0
+            saveConfigNow()
+        end
+    end))
 
     getgenv().HiveLine = state
     getgenv().HiveLineUnload = function()

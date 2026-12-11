@@ -1,6 +1,6 @@
 -- HiveLine deploy + load (generated)
-getgenv().HIVELINE_VERSION = "v101"
-print("[HiveLine] deploying v101 bundle to HiveLine/")
+getgenv().HIVELINE_VERSION = "v102"
+print("[HiveLine] deploying v102 bundle to HiveLine/")
 local ROOT = "HiveLine"
 local files = {
 	["init.lua"] = [=[
@@ -457,7 +457,8 @@ return function(ctx)
     local Services = import("Core/Services.lua")
     local PlayerUtil = import("Core/Player.lua")
     local AntiAfk = import("Features/AntiAfk.lua")
-    local Config = import("Games/Dropzone/Config/Default.lua")
+    local ConfigStore = import("Core/ConfigStore.lua")
+    local DefaultConfig = import("Games/Dropzone/Config/Default.lua")
     local DropzoneApi = import("Games/Dropzone/Game/DropzoneApi.lua")
     local LootEsp = import("Games/Dropzone/Features/LootEsp.lua")
     local PlayerEsp = import("Games/Dropzone/Features/PlayerEsp.lua")
@@ -475,7 +476,8 @@ return function(ctx)
         packName = pack.name,
         placeId = game.PlaceId,
         gameId = game.GameId,
-        config = Config,
+        config = nil,
+        configStore = nil,
         services = Services,
         player = PlayerUtil.new(Services),
         import = import,
@@ -504,6 +506,21 @@ return function(ctx)
             self._connections[#self._connections + 1] = conn
         end
         return conn
+    end
+
+    state.configStore = ConfigStore.new("HiveLine/settings")
+    local loadedConfig, loadErr = state.configStore:loadPackInto("Dropzone", DefaultConfig)
+    state.config = loadedConfig
+    if loadErr then
+        warn("[HiveLine/Dropzone] config load: " .. tostring(loadErr))
+    end
+
+    local function saveConfigNow()
+        if state.configStore and state.config then
+            pcall(function()
+                state.configStore:savePackConfig("Dropzone", state.config)
+            end)
+        end
     end
 
     state.gameApi = DropzoneApi.new(Services)
@@ -586,6 +603,7 @@ return function(ctx)
         getgenv().Options = nil
         getgenv().HiveLine = nil
         getgenv().HiveLineUnload = nil
+        saveConfigNow()
         print("[HiveLine/Dropzone] unloaded · session " .. tostring(SESSION_ID) .. " killed")
     end
 
@@ -622,6 +640,18 @@ return function(ctx)
             shutdownFeatures(true)
         end,
     })
+
+    local cfgAcc = 0
+    state:track(Services.RunService.Heartbeat:Connect(function(dt)
+        if not state:isAlive() then
+            return
+        end
+        cfgAcc += dt
+        if cfgAcc >= 2.5 then
+            cfgAcc = 0
+            saveConfigNow()
+        end
+    end))
 
     getgenv().HiveLine = state
     getgenv().HiveLineUnload = function()
@@ -3716,6 +3746,7 @@ function UI.build(ctx)
     -- ── Home ──────────────────────────────────────────────
     local Home = kontra:addTab("Home")
     Home:Label("Quick switches · Delete toggles menu")
+    Home:Label("Config auto-saves to workspace every ~2.5s")
     Home:Toggle("Player ESP", pe.enabled == true, function(v)
         pe.enabled = v == true
         if v then
@@ -4088,6 +4119,32 @@ return PlayerUtil]=],
 local ConfigStore = {}
 ConfigStore.__index = ConfigStore
 
+local function deepClone(tbl)
+    if type(tbl) ~= "table" then
+        return tbl
+    end
+    local out = {}
+    for k, v in pairs(tbl) do
+        out[k] = deepClone(v)
+    end
+    return out
+end
+
+local function deepMerge(base, patch)
+    if type(patch) ~= "table" then
+        return patch
+    end
+    local out = type(base) == "table" and deepClone(base) or {}
+    for k, v in pairs(patch) do
+        if type(v) == "table" and type(out[k]) == "table" then
+            out[k] = deepMerge(out[k], v)
+        else
+            out[k] = v
+        end
+    end
+    return out
+end
+
 local IGNORE = {
     MenuKeybind = true,
     HideMenuKeybind = true,
@@ -4271,6 +4328,67 @@ function ConfigStore:loadAutoload(afterApply)
         return false, "no autoload"
     end
     return self:load(name, afterApply)
+end
+
+function ConfigStore:packAutosaveName(packId)
+    local slug = tostring(packId or "default"):gsub("[^%w_%-]", ""):lower()
+    if slug == "" then
+        slug = "default"
+    end
+    return slug .. "_autosave"
+end
+
+function ConfigStore:sanitizePackConfig(cfg)
+    if type(cfg) ~= "table" then
+        return cfg
+    end
+    local copy = deepClone(cfg)
+    if type(copy.viewmodel) == "table" then
+        copy.viewmodel._handTActive = nil
+        copy.viewmodel._weapTActive = nil
+    end
+    return copy
+end
+
+function ConfigStore:savePackConfig(packId, configTable)
+    local name = self:packAutosaveName(packId)
+    local ok, err = self:ensure()
+    if not ok then
+        return false, err
+    end
+    local payload = {
+        version = 1,
+        pack = packId,
+        savedAt = os.time(),
+        config = self:sanitizePackConfig(configTable),
+    }
+    local encodedOk, encoded = pcall(function()
+        return self:_encode(payload)
+    end)
+    if not encodedOk or type(encoded) ~= "string" then
+        return false, "encode failed"
+    end
+    writefile(self:filePath(name), encoded)
+    return true
+end
+
+function ConfigStore:loadPackInto(packId, defaults)
+    local merged = deepClone(defaults or {})
+    local ok, err = self:ensure()
+    if not ok then
+        return merged, err
+    end
+    local path = self:filePath(self:packAutosaveName(packId))
+    if not isfile(path) then
+        return merged, nil
+    end
+    local decodeOk, data = pcall(function()
+        return self:_decode(readfile(path))
+    end)
+    if decodeOk and type(data) == "table" and type(data.config) == "table" then
+        merged = deepMerge(merged, data.config)
+    end
+    return merged, nil
 end
 
 return ConfigStore]=],
@@ -10561,7 +10679,7 @@ for path, src in pairs(files) do
 	writefile(full, src)
 	print("[HiveLine] wrote", full)
 end
-writefile(ROOT .. "/VERSION.txt", "v101")
+writefile(ROOT .. "/VERSION.txt", "v102")
 getgenv().BSS_ROOT = ROOT
 local chunk = loadstring(files["init.lua"], ROOT .. "/init.lua")
 if chunk then

@@ -185,6 +185,7 @@ function UI.build(ctx)
     -- ── Home ──────────────────────────────────────────────
     local Home = kontra:addTab("Home")
     Home:Label("Quick switches · Delete toggles menu")
+    Home:Label("Config auto-saves to workspace every ~2.5s")
     Home:Toggle("Player ESP", pe.enabled == true, function(v)
         pe.enabled = v == true
         if v then

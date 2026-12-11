@@ -1,6 +1,32 @@
 local ConfigStore = {}
 ConfigStore.__index = ConfigStore
 
+local function deepClone(tbl)
+    if type(tbl) ~= "table" then
+        return tbl
+    end
+    local out = {}
+    for k, v in pairs(tbl) do
+        out[k] = deepClone(v)
+    end
+    return out
+end
+
+local function deepMerge(base, patch)
+    if type(patch) ~= "table" then
+        return patch
+    end
+    local out = type(base) == "table" and deepClone(base) or {}
+    for k, v in pairs(patch) do
+        if type(v) == "table" and type(out[k]) == "table" then
+            out[k] = deepMerge(out[k], v)
+        else
+            out[k] = v
+        end
+    end
+    return out
+end
+
 local IGNORE = {
     MenuKeybind = true,
     HideMenuKeybind = true,
@@ -184,6 +210,67 @@ function ConfigStore:loadAutoload(afterApply)
         return false, "no autoload"
     end
     return self:load(name, afterApply)
+end
+
+function ConfigStore:packAutosaveName(packId)
+    local slug = tostring(packId or "default"):gsub("[^%w_%-]", ""):lower()
+    if slug == "" then
+        slug = "default"
+    end
+    return slug .. "_autosave"
+end
+
+function ConfigStore:sanitizePackConfig(cfg)
+    if type(cfg) ~= "table" then
+        return cfg
+    end
+    local copy = deepClone(cfg)
+    if type(copy.viewmodel) == "table" then
+        copy.viewmodel._handTActive = nil
+        copy.viewmodel._weapTActive = nil
+    end
+    return copy
+end
+
+function ConfigStore:savePackConfig(packId, configTable)
+    local name = self:packAutosaveName(packId)
+    local ok, err = self:ensure()
+    if not ok then
+        return false, err
+    end
+    local payload = {
+        version = 1,
+        pack = packId,
+        savedAt = os.time(),
+        config = self:sanitizePackConfig(configTable),
+    }
+    local encodedOk, encoded = pcall(function()
+        return self:_encode(payload)
+    end)
+    if not encodedOk or type(encoded) ~= "string" then
+        return false, "encode failed"
+    end
+    writefile(self:filePath(name), encoded)
+    return true
+end
+
+function ConfigStore:loadPackInto(packId, defaults)
+    local merged = deepClone(defaults or {})
+    local ok, err = self:ensure()
+    if not ok then
+        return merged, err
+    end
+    local path = self:filePath(self:packAutosaveName(packId))
+    if not isfile(path) then
+        return merged, nil
+    end
+    local decodeOk, data = pcall(function()
+        return self:_decode(readfile(path))
+    end)
+    if decodeOk and type(data) == "table" and type(data.config) == "table" then
+        merged = deepMerge(merged, data.config)
+    end
+    return merged, nil
 end
 
 return ConfigStore
