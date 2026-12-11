@@ -45,6 +45,9 @@ function AntiAfk:start()
     self:_silenceIdleEvent()
 
     self._idleConn = player.Idled:Connect(function()
+        if self.app.isAlive and not self.app:isAlive() then
+            return
+        end
         local cfg = self.app.config.qol
         if not cfg or not cfg.antiAfk then
             return
@@ -54,6 +57,9 @@ function AntiAfk:start()
 
     local acc = 0
     self._pulseConn = rs.Heartbeat:Connect(function(dt)
+        if self.app.isAlive and not self.app:isAlive() then
+            return
+        end
         local cfg = self.app.config.qol
         if not cfg or not cfg.antiAfk then
             return

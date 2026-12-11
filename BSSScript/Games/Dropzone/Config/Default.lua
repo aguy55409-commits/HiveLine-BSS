@@ -1,0 +1,94 @@
+return {
+    qol = {
+        antiAfk = true,
+        antiAfkInterval = 60,
+    },
+    lootEsp = {
+        enabled = true,
+        maxDistance = 250,
+        showName = true,
+        showIcon = true,
+        showDistance = true,
+        maxLabels = 40,
+        refreshHz = 3,
+        categories = {
+            Weapon = true,
+            Heal = true,
+            Ammo = true,
+            Attachment = true,
+            Helmet = true,
+            Vest = true,
+            Backpack = true,
+            Throwable = true,
+            Boost = true,
+            Fuel = true,
+            Other = true,
+        },
+    },
+    playerEsp = {
+        enabled = true,
+        maxDistance = 600,
+        -- tags (off — chams only)
+        showTags = false,
+        showName = false,
+        showDistance = false,
+        showHealth = false,
+        showWeapon = false,
+        showTeam = false,
+        textSize = 12,
+        tagTransparency = 20,
+        -- filters
+        showBots = true,
+        hideTeammates = true,
+        -- colors
+        teamColor = true,
+        colorPreset = "Red",
+        -- geometry off — chams only
+        box = false,
+        boxStyle = "Full",
+        boxThickness = 1.5,
+        skeleton = false,
+        skeletonThickness = 1.5,
+        tracers = false,
+        tracerFrom = "Bottom",
+        tracerThickness = 1.2,
+        healthBar = false,
+        chams = true,
+        chamsTransparency = 45,
+        drawTransparency = 0,
+        maxLabels = 60,
+        refreshHz = 60,
+    },
+    combat = {
+        killFeed = true,
+        damageLog = true,
+        maxFeed = 8,
+        aimlock = false,
+        aimKey = "E",
+        aimKeyMode = "Hold", -- Hold | Toggle
+        aimFov = 120,
+        aimSmooth = 0.65, -- 0 = hard 1-lock, 1 = max smooth
+        aimPart = "Head",
+        aimShowFov = true,
+        aimTeamCheck = true,
+        aimVisibleOnly = true,
+    },
+    viewmodel = {
+        enabled = true,
+        keepApplied = true,
+        refreshSec = 0.75,
+        skinToneIndex = 1, -- 0 = leave, 1..n = CosmeticConfig.SkinTones
+        outfitLabel = "Default (none)",
+        -- materials: "Default" = don't touch
+        handMaterial = "Default",
+        handColor = "Default",
+        handTransparency = 0, -- 0 solid .. 100 invisible
+        weaponMaterial = "Default",
+        weaponColor = "Default",
+        weaponTransparency = 0,
+        stripSurfaces = true, -- remove SurfaceAppearance so Material/Color show
+    },
+    visual = {
+        honeyTheme = false,
+    },
+}

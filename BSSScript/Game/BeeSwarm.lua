@@ -114,6 +114,8 @@ function BeeSwarm:pulseTouchTokensInRadius(origin, radius, root, maxCount)
                 pcall(function()
                     touch(token, root, 0)
                     touch(token, root, 1)
+                    touch(root, token, 0)
+                    touch(root, token, 1)
                 end)
             end
             n += 1
@@ -451,18 +453,42 @@ end
 
 function BeeSwarm:raycastStandCFrame(target, lift)
     lift = lift or 4
+    local y = self:groundYAt(target.X, target.Z, target.Y)
+    if y then
+        return CFrame.new(target.X, y + lift, target.Z)
+    end
+    return CFrame.new(target + Vector3.new(0, lift, 0))
+end
+
+function BeeSwarm:groundYAt(x, z, hintY)
+    hintY = tonumber(hintY) or 0
     local character = self.services.Players.LocalPlayer.Character
     local params = RaycastParams.new()
     params.FilterType = Enum.RaycastFilterType.Blacklist
+    local block = {}
     if character then
-        params.FilterDescendantsInstances = { character }
+        block[#block + 1] = character
     end
-    local origin = target + Vector3.new(0, 250, 0)
-    local result = self.services.Workspace:Raycast(origin, Vector3.new(0, -500, 0), params)
+    local markers = self.services.Workspace:FindFirstChild("HiveLineRouteMarkers")
+    if markers then
+        block[#block + 1] = markers
+    end
+    params.FilterDescendantsInstances = block
+    local originY = math.max(hintY + 40, 120)
+    local origin = Vector3.new(x, originY, z)
+    local result = self.services.Workspace:Raycast(origin, Vector3.new(0, -400, 0), params)
     if result then
-        return CFrame.new(result.Position + Vector3.new(0, lift, 0))
+        return result.Position.Y
     end
-    return CFrame.new(target + Vector3.new(0, lift, 0))
+    return hintY
+end
+
+function BeeSwarm:snapPositionOnGround(pos)
+    if typeof(pos) ~= "Vector3" then
+        return pos
+    end
+    local y = self:groundYAt(pos.X, pos.Z, pos.Y)
+    return Vector3.new(pos.X, y, pos.Z)
 end
 
 function BeeSwarm:teleportToField(fieldName, root)
@@ -470,8 +496,7 @@ function BeeSwarm:teleportToField(fieldName, root)
     if not pos or not root then
         return false
     end
-    root.CFrame = self:raycastStandCFrame(pos, 4)
-    return true
+    return self:teleportHrp(root, self:raycastStandCFrame(pos, 4))
 end
 
 -- Macro-style collectible check: flat token in Workspace.Collectibles (YVector.Y == 1),
@@ -789,31 +814,187 @@ function BeeSwarm:redeemPromoCode(code)
     return ok
 end
 
+function BeeSwarm:_ownerMatches(ownerInst, player)
+    if not ownerInst or player == nil then
+        return false
+    end
+    local val = ownerInst.Value
+    if val == nil then
+        return false
+    end
+    if val == player then
+        return true
+    end
+    if typeof(val) == "Instance" and val:IsA("Player") then
+        return val == player
+    end
+    if val == player.Name or val == player.UserId then
+        return true
+    end
+    local s = tostring(val)
+    return s == player.Name or s == tostring(player.UserId)
+end
+
+function BeeSwarm:getOwnedHiveModel(localPlayer)
+    local player = localPlayer or self.services.Players.LocalPlayer
+    local combs = self.services.Workspace:FindFirstChild("Honeycombs")
+        or self.services.Workspace:FindFirstChild("Hives")
+    if not combs then
+        return nil
+    end
+    for _, hive in ipairs(combs:GetChildren()) do
+        local owner = hive:FindFirstChild("Owner")
+            or hive:FindFirstChild("HiveOwner")
+            or hive:FindFirstChild("Player")
+            or hive:FindFirstChild("OwnerName")
+        if owner and self:_ownerMatches(owner, player) then
+            return hive
+        end
+    end
+    return nil
+end
+
+function BeeSwarm:getHiveStandPart(hive)
+    if not hive then
+        return nil
+    end
+    -- Prefer real stand/spawn parts under the owned honeycomb model.
+    for _, name in ipairs({
+        "Spawn",
+        "HoneySpawn",
+        "Platform",
+        "Pad",
+        "Convert",
+        "Stand",
+        "Floor",
+        "Base",
+    }) do
+        local inst = hive:FindFirstChild(name, true)
+        if inst and inst:IsA("BasePart") then
+            return inst
+        end
+    end
+    if hive.PrimaryPart then
+        return hive.PrimaryPart
+    end
+    return hive:FindFirstChildWhichIsA("BasePart", true)
+end
+
+-- Oriented stand pose for HRP (top of part + HRP half-height along stand up).
+function BeeSwarm:cframeOnPart(part, root)
+    if not part or not part:IsA("BasePart") then
+        return nil
+    end
+    local hrp = root
+    if not hrp then
+        local char = self.services.Players.LocalPlayer.Character
+        hrp = char and char:FindFirstChild("HumanoidRootPart")
+    end
+    local halfHrp = (hrp and hrp.Size.Y or 2) * 0.5
+    local top = part.CFrame * CFrame.new(0, part.Size.Y * 0.5 + halfHrp, 0)
+    local look = part.CFrame.LookVector
+    if look.Magnitude < 1e-3 then
+        look = Vector3.new(0, 0, -1)
+    end
+    return CFrame.lookAt(top.Position, top.Position + Vector3.new(look.X, 0, look.Z))
+end
+
+function BeeSwarm:getHiveStandCFrame(localPlayer, _lift)
+    local hive = self:getOwnedHiveModel(localPlayer)
+    local stand = self:getHiveStandPart(hive)
+    if not stand then
+        return nil, false, nil, nil
+    end
+    local cf = self:cframeOnPart(stand, nil)
+    if not cf then
+        return nil, false, hive, stand
+    end
+    return cf, true, hive, stand
+end
+
+function BeeSwarm:describeOwnedHive(localPlayer)
+    local hive = self:getOwnedHiveModel(localPlayer)
+    local stand = self:getHiveStandPart(hive)
+    if not hive then
+        return "Hive: not claimed"
+    end
+    local standName = stand and stand.Name or "?"
+    return string.format("Hive: %s · stand %s", hive.Name, standName)
+end
+
+-- Unified HRP teleport — never creates hitbox parts.
+function BeeSwarm:teleportHrp(root, cf)
+    if typeof(root) == "CFrame" and cf == nil then
+        cf = root
+        local char = self.services.Players.LocalPlayer.Character
+        root = char and char:FindFirstChild("HumanoidRootPart")
+    end
+    if not root or typeof(cf) ~= "CFrame" then
+        return false
+    end
+    if root.Name ~= "HumanoidRootPart" then
+        local hrp = root.Parent and root.Parent:FindFirstChild("HumanoidRootPart")
+        root = hrp or root
+    end
+    root.CFrame = cf
+    pcall(function()
+        root.AssemblyLinearVelocity = Vector3.zero
+        root.AssemblyAngularVelocity = Vector3.zero
+    end)
+    return true
+end
+
+function BeeSwarm:teleportHrpToPart(root, part)
+    local cf = self:cframeOnPart(part, root)
+    if not cf then
+        return false
+    end
+    return self:teleportHrp(root, cf)
+end
+
+function BeeSwarm:computePath(fromPos, toPos)
+    if typeof(fromPos) ~= "Vector3" or typeof(toPos) ~= "Vector3" then
+        return { toPos }
+    end
+    local pfs = self.services.PathfindingService
+    if not pfs then
+        return { toPos }
+    end
+    local path = pfs:CreatePath({
+        AgentRadius = 2,
+        AgentHeight = 5,
+        AgentCanJump = true,
+        WaypointSpacing = 6,
+    })
+    local ok = pcall(function()
+        path:ComputeAsync(fromPos, toPos)
+    end)
+    if not ok or path.Status ~= Enum.PathStatus.Success then
+        return { toPos }
+    end
+    local out = {}
+    for _, wp in ipairs(path:GetWaypoints()) do
+        out[#out + 1] = wp.Position
+    end
+    if #out == 0 then
+        out[1] = toPos
+    end
+    return out
+end
+
 function BeeSwarm:teleportToHive(localPlayer, root)
+    if not root then
+        local char = self.services.Players.LocalPlayer.Character
+        root = char and char:FindFirstChild("HumanoidRootPart")
+    end
     if not root then
         return false
     end
-    local player = localPlayer or self.services.Players.LocalPlayer
-    local combs = self.services.Workspace:FindFirstChild("Honeycombs")
-    if combs then
-        for _, hive in ipairs(combs:GetChildren()) do
-            local owner = hive:FindFirstChild("Owner") or hive:FindFirstChild("HiveOwner")
-            if owner and owner.Value == player.Name then
-                local stand = hive:FindFirstChild("Spawn")
-                    or hive:FindFirstChild("HoneySpawn")
-                    or hive:FindFirstChild("Platform")
-                    or hive.PrimaryPart
-                    or hive:FindFirstChildWhichIsA("BasePart", true)
-                if stand then
-                    local y = stand.Position + Vector3.new(0, 5, 0)
-                    root.CFrame = CFrame.new(y)
-                    return true
-                end
-            end
-        end
+    local cf, ok = self:getHiveStandCFrame(localPlayer)
+    if not ok or not cf then
+        return false
     end
-    root.CFrame = CFrame.new(-16, 6, 296)
-    return true
+    return self:teleportHrp(root, cf)
 end
 
 function BeeSwarm:teleportToSpawn(root)
@@ -822,8 +1003,7 @@ function BeeSwarm:teleportToSpawn(root)
     end
     local spawn = self.services.Workspace:FindFirstChild("Spawn")
     if spawn and spawn:IsA("BasePart") then
-        root.CFrame = spawn.CFrame + Vector3.new(0, 4, 0)
-        return true
+        return self:teleportHrpToPart(root, spawn)
     end
     root.CFrame = CFrame.new(0, 10, 0)
     return true

@@ -659,6 +659,9 @@ function ToolHooks:start()
     self._patchAcc = 0
     self._fireAcc = 0
     self._conn = services.RunService.Heartbeat:Connect(function(dt)
+        if self.app.isAlive and not self.app:isAlive() then
+            return
+        end
         self._patchAcc += dt
         if self._patchAcc >= 0.35 then
             self._patchAcc = 0
@@ -685,6 +688,16 @@ function ToolHooks:stop()
     if self._conn then
         self._conn:Disconnect()
         self._conn = nil
+    end
+    if self._charConn then
+        self._charConn:Disconnect()
+        self._charConn = nil
+    end
+    for tool, conn in pairs(self._toolConns) do
+        pcall(function()
+            conn:Disconnect()
+        end)
+        self._toolConns[tool] = nil
     end
     self._collectionStarted = false
     local lc = self._localCollect

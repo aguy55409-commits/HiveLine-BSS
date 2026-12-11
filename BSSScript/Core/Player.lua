@@ -23,6 +23,20 @@ function PlayerUtil:root()
     return char and char:FindFirstChild("HumanoidRootPart")
 end
 
+-- Sole teleport primitive: HumanoidRootPart only (no fake pads / hitboxes).
+function PlayerUtil:teleportHrp(cf)
+    local root = self:root()
+    if not root or typeof(cf) ~= "CFrame" then
+        return false
+    end
+    root.CFrame = cf
+    pcall(function()
+        root.AssemblyLinearVelocity = Vector3.zero
+        root.AssemblyAngularVelocity = Vector3.zero
+    end)
+    return true
+end
+
 function PlayerUtil:alive()
     local hum = self:humanoid()
     return hum ~= nil and hum.Health > 0

@@ -1,13 +1,24 @@
-local LINORIA = "https://raw.githubusercontent.com/violin-suzutsuki/LinoriaLib/main/"
-
-local function httpGet(url)
-    if game.HttpGet then
-        return game:HttpGet(url)
-    end
-    return game:HttpGetAsync(url)
-end
-
 local UI = {}
+
+local KONTRA_ACCENT = Color3.fromRGB(52, 132, 235)
+local HONEY_ACCENT = Color3.fromRGB(255, 176, 32)
+
+local function loadKontraUi()
+    local read = readfile or (syn and syn.readfile)
+    local ROOT = (getgenv and getgenv().BSS_ROOT) or "HiveLine"
+    local src
+    if read then
+        src = read(ROOT .. "/UI/KontraVapeV3.lua") or read("HiveLine/UI/KontraVapeV3.lua")
+    end
+    if type(src) ~= "string" or src == "" then
+        error("[HiveLine] missing bundled UI/KontraVapeV3.lua")
+    end
+    local chunk = loadstring(src, "KontraVapeV3")
+    if not chunk then
+        error("[HiveLine] failed to compile Kontra UI")
+    end
+    return chunk()
+end
 
 function UI.build(ctx)
     local state = ctx.state
@@ -16,15 +27,15 @@ function UI.build(ctx)
     if not ConfigSection or not ConfigStoreMod then
         error("[HiveLine] UI.build missing configSection or configStore")
     end
-    local Library = loadstring(httpGet(LINORIA .. "Library.lua"))()
-    local ThemeManager = loadstring(httpGet(LINORIA .. "addons/ThemeManager.lua"))()
-    local SaveManager = loadstring(httpGet(LINORIA .. "addons/SaveManager.lua"))()
-
-    local function unloadScript()
-        pcall(function()
-            Library:Unload()
-        end)
-    end
+    local VapeV3 = loadKontraUi()
+    local Library = { Unloaded = false }
+    local Toggles = {}
+    local Options = {}
+    local signalBuckets = {}
+    local toggleHooks = {}
+    local optionHooks = {}
+    local toggleHandles = {}
+    local optionHandles = {}
 
     local function resolveBuildTag()
         local tag = getgenv().HIVELINE_VERSION
@@ -41,39 +52,235 @@ function UI.build(ctx)
     end
 
     local versionTag = resolveBuildTag()
-    local Window = Library:CreateWindow({
-        Title = "HiveLine  ·  " .. tostring(versionTag),
-        Center = true,
-        AutoShow = true,
-        TabPadding = 10,
-        MenuFadeTime = 0.15,
-    })
 
-    local function applyHoneyTheme()
+    local playerGui = state.services.Players.LocalPlayer:WaitForChild("PlayerGui")
+    local kontra = VapeV3.new({
+        parent = playerGui,
+        name = "HiveLineKontra",
+        title = "HiveLine",
+        subtitle = tostring(versionTag) .. " · private server",
+        accent = state.config.visual and state.config.visual.honeyTheme ~= false and HONEY_ACCENT or KONTRA_ACCENT,
+        size = Vector2.new(600, 420),
+        toggleKey = Enum.KeyCode.Delete,
+        startHidden = false,
+        menuKeys = { Enum.KeyCode.Delete },
+    })
+    Library._kontra = kontra
+    Library._root = kontra.screenGui
+
+    function Library:Notify(msg, _duration)
+        kontra:notify("HiveLine", tostring(msg or ""))
+    end
+
+    function Library:Toggle(value)
+        if type(value) == "boolean" then
+            kontra:setMenuVisible(value)
+            return
+        end
+        kontra:setMenuVisible(not kontra.visible)
+    end
+
+    function Library:Unload()
+        kontra:destroy()
+    end
+
+    local WindowHolder = kontra.main
+
+    local function unloadScript()
+        if Library.Unloaded then
+            return
+        end
+        Library.Unloaded = true
+        if Library._onUnload then
+            pcall(Library._onUnload)
+        end
         pcall(function()
-            Library.AccentColor = Color3.fromRGB(255, 186, 72)
-            Library.AccentColorDark = Color3.fromRGB(210, 140, 45)
-            Library.OutlineColor = Color3.fromRGB(48, 44, 54)
-            Library.MainColor = Color3.fromRGB(26, 24, 32)
-            Library.BackgroundColor = Color3.fromRGB(14, 12, 18)
-            Library.FontColor = Color3.fromRGB(246, 242, 235)
-            if Library.UpdateColorsUsingRegistry then
-                Library:UpdateColorsUsingRegistry()
-            end
+            Library:Unload()
         end)
     end
-    if state.config.visual.honeyTheme ~= false then
-        applyHoneyTheme()
+
+    local function wrapSection(tabApi)
+        local box = {}
+        function box:AddLabel(text, _)
+            local lbl = tabApi:Label(tostring(text or " "))
+            return {
+                SetText = function(_, t)
+                    lbl.Text = tostring(t or "")
+                end,
+            }
+        end
+        function box:AddDivider()
+            tabApi:Label(" ")
+        end
+        function box:AddToggle(name, opts)
+            local default = opts.Default == true
+            toggleHooks[name] = {}
+            Toggles[name] = {
+                Type = "Toggle",
+                Value = default,
+                SetValue = function(_, v)
+                    local handle = toggleHandles[name]
+                    if handle then
+                        handle:Set(v == true)
+                    else
+                        Toggles[name].Value = v == true
+                        for _, fn in ipairs(toggleHooks[name]) do
+                            task.spawn(fn)
+                        end
+                    end
+                end,
+                OnChanged = function(_, fn)
+                    toggleHooks[name][#toggleHooks[name] + 1] = fn
+                end,
+            }
+            toggleHandles[name] = tabApi:Toggle(opts.Text, default, function(v)
+                Toggles[name].Value = v
+                for _, fn in ipairs(toggleHooks[name]) do
+                    task.spawn(fn)
+                end
+            end)
+            return box
+        end
+        function box:AddSlider(name, opts)
+            local decimals = tonumber(opts.Rounding) or 0
+            local start = tonumber(opts.Default) or opts.Min
+            optionHooks[name] = {}
+            Options[name] = {
+                Type = "Slider",
+                Value = start,
+                SetValue = function(_, v)
+                    local handle = optionHandles[name]
+                    if handle then
+                        handle:Set(tonumber(v) or start)
+                    end
+                    Options[name].Value = tonumber(v) or start
+                    for _, fn in ipairs(optionHooks[name]) do
+                        task.spawn(fn)
+                    end
+                end,
+                OnChanged = function(_, fn)
+                    optionHooks[name][#optionHooks[name] + 1] = fn
+                end,
+            }
+            optionHandles[name] = tabApi:Slider(opts.Text, opts.Min, opts.Max, start, function(v)
+                Options[name].Value = tonumber(v) or v
+                for _, fn in ipairs(optionHooks[name]) do
+                    task.spawn(fn)
+                end
+            end, decimals)
+            return box
+        end
+        function box:AddDropdown(name, opts)
+            local values = opts.Values or opts.list or {}
+            local default = opts.Default or values[1]
+            optionHooks[name] = {}
+            Options[name] = {
+                Type = "Dropdown",
+                Value = default,
+                SetValue = function(_, v)
+                    local handle = optionHandles[name]
+                    if handle then
+                        handle:Set(v)
+                    end
+                    Options[name].Value = v
+                    for _, fn in ipairs(optionHooks[name]) do
+                        task.spawn(fn)
+                    end
+                end,
+                SetValues = function(_, v)
+                    local handle = optionHandles[name]
+                    if handle and handle.SetValues then
+                        handle:SetValues(v)
+                    end
+                    if type(v) == "table" and v[1] then
+                        Options[name].Value = v[1]
+                    end
+                end,
+                OnChanged = function(_, fn)
+                    optionHooks[name][#optionHooks[name] + 1] = fn
+                end,
+            }
+            optionHandles[name] = tabApi:Dropdown(opts.Text, values, default, function(v)
+                Options[name].Value = v
+                for _, fn in ipairs(optionHooks[name]) do
+                    task.spawn(fn)
+                end
+            end)
+            return box
+        end
+        function box:AddInput(name, opts)
+            optionHooks[name] = {}
+            Options[name] = {
+                Type = "Input",
+                Value = opts.Default or "",
+                SetValue = function(_, v)
+                    local handle = optionHandles[name]
+                    if handle then
+                        handle:Set(v)
+                    end
+                    Options[name].Value = v
+                    for _, fn in ipairs(optionHooks[name]) do
+                        task.spawn(fn)
+                    end
+                end,
+                OnChanged = function(_, fn)
+                    optionHooks[name][#optionHooks[name] + 1] = fn
+                end,
+            }
+            optionHandles[name] = tabApi:Textbox(opts.Text, opts.Default or "", function(v)
+                Options[name].Value = v
+                for _, fn in ipairs(optionHooks[name]) do
+                    task.spawn(fn)
+                end
+            end)
+            return box
+        end
+        function box:AddButton(textOrOpts, func)
+            local text, callback
+            if type(textOrOpts) == "table" then
+                text = textOrOpts.Text
+                callback = textOrOpts.Func
+            else
+                text = textOrOpts
+                callback = func
+            end
+            tabApi:Button(text, callback)
+            return box
+        end
+        function box:AddKeyPicker(name, opts)
+            local keyName = opts.Default
+            local key = (type(keyName) == "string" and Enum.KeyCode[keyName]) or keyName or Enum.KeyCode.End
+            Options[name] = { Value = key.Name }
+            if not opts.NoUI then
+                tabApi:Label((opts.Text or name) .. ": " .. key.Name)
+            end
+            return opts.NoUI and Options[name] or box
+        end
+        return box
+    end
+
+    local function tabProxy(tabApi)
+        return {
+            AddLeftGroupbox = function(_, title)
+                tabApi:Label("— " .. title)
+                return wrapSection(tabApi)
+            end,
+            AddRightGroupbox = function(_, title)
+                tabApi:Label("— " .. title)
+                return wrapSection(tabApi)
+            end,
+        }
     end
 
     local Tabs = {
-        Farm = Window:AddTab("Farm"),
-        Zone = Window:AddTab("Zone"),
-        Visuals = Window:AddTab("Visuals"),
-        Hive = Window:AddTab("Hive"),
-        Travel = Window:AddTab("Travel"),
-        Extras = Window:AddTab("Extras"),
-        Settings = Window:AddTab("Settings"),
+        Farm = tabProxy(kontra:addTab("Farm")),
+        Tokens = tabProxy(kontra:addTab("Tokens")),
+        Zone = tabProxy(kontra:addTab("Zone")),
+        Visuals = tabProxy(kontra:addTab("Visuals")),
+        Hive = tabProxy(kontra:addTab("Hive")),
+        Travel = tabProxy(kontra:addTab("Travel")),
+        Extras = tabProxy(kontra:addTab("Extras")),
+        Settings = tabProxy(kontra:addTab("Settings")),
     }
     Tabs.Main = Tabs.Farm
     Tabs.Rage = Tabs.Farm
@@ -83,6 +290,41 @@ function UI.build(ctx)
     Tabs.QoL = Tabs.Extras
     Tabs.Stats = Tabs.Extras
     Tabs["UI Settings"] = Tabs.Settings
+
+    local wmGui = Instance.new("ScreenGui")
+    wmGui.Name = "HiveLineWatermark"
+    wmGui.ResetOnSpawn = false
+    wmGui.IgnoreGuiInset = true
+    wmGui.DisplayOrder = 20
+    wmGui.Parent = state.services.Players.LocalPlayer:WaitForChild("PlayerGui")
+    local wmLabel = Instance.new("TextLabel")
+    wmLabel.BackgroundTransparency = 0.35
+    wmLabel.BackgroundColor3 = Color3.fromRGB(12, 16, 24)
+    wmLabel.BorderSizePixel = 0
+    wmLabel.Position = UDim2.new(0.5, -260, 0, 6)
+    wmLabel.Size = UDim2.new(0, 520, 0, 22)
+    wmLabel.Font = Enum.Font.GothamMedium
+    wmLabel.TextSize = 13
+    wmLabel.TextColor3 = Color3.fromRGB(200, 220, 245)
+    wmLabel.Text = ""
+    wmLabel.Visible = true
+    wmLabel.Parent = wmGui
+
+    function Library:SetWatermark(line)
+        wmLabel.Text = tostring(line or "")
+    end
+
+    function Library:SetWatermarkVisibility(show)
+        wmLabel.Visible = show ~= false
+    end
+
+    function Library:GiveSignal(conn)
+        signalBuckets[#signalBuckets + 1] = conn
+    end
+
+    function Library:OnUnload(fn)
+        Library._onUnload = fn
+    end
 
     local MainUnload = Tabs.Farm:AddLeftGroupbox("HiveLine")
     MainUnload:AddLabel("Private server · " .. tostring(versionTag), true)
@@ -204,7 +446,7 @@ function UI.build(ctx)
         Default = state.config.visual.sessionHud ~= false,
     })
 
-    local TokenTpBox = Tabs.Farm:AddLeftGroupbox("Token snap farm")
+    local TokenTpBox = Tabs.Tokens:AddLeftGroupbox("Token snap farm")
     TokenTpBox:AddLabel("Teleports to tokens, chains pickups, returns to your spot.", true)
     TokenTpBox:AddToggle("TokenTpEnabled", {
         Text = "Enable token farm",
@@ -219,11 +461,7 @@ function UI.build(ctx)
         Text = "Return after chain",
         Default = state.config.tokenFarm.returnToSpot ~= false,
     })
-    TokenTpBox:AddDropdown("TokenPickMode", {
-        Text = "Pick tokens by",
-        Values = { "Priority", "Nearest" },
-        Default = state.config.tokenFarm.tokenPick or "Priority",
-    })
+    TokenTpBox:AddLabel('Token pick: Nearest (fixed)', true)
     TokenTpBox:AddSlider("TokenScanRadius", {
         Text = "Scan radius",
         Default = state.config.tokenFarm.scanRadius or 140,
@@ -240,7 +478,7 @@ function UI.build(ctx)
         Rounding = 0,
     })
 
-    local FarmAdvanced = Tabs.Farm:AddLeftGroupbox("Token farm · tuning")
+    local FarmAdvanced = Tabs.Tokens:AddLeftGroupbox("Tuning")
     FarmAdvanced:AddToggle("TokenMobAvoid", {
         Text = "Avoid mobs while snapping",
         Default = state.config.tokenFarm.mobAvoid,
@@ -289,22 +527,22 @@ function UI.build(ctx)
         Suffix = " studs",
     })
 
-    local FarmPlus = Tabs.Farm:AddRightGroupbox("Token filters")
-    FarmPlus:AddLabel("Shared Collectibles cache — keep filters light.", true)
+    local FarmPlus = Tabs.Tokens:AddLeftGroupbox("Filters")
+    FarmPlus:AddLabel("Optional — leave defaults for most private testing.", true)
     FarmPlus:AddToggle("TokenNearestField", {
-        Text = "Only tokens on your current field",
+        Text = "Current field only",
         Default = state.config.tokenFarm.nearestFieldOnly ~= false,
     })
     FarmPlus:AddToggle("TokenFieldOnly", {
-        Text = "Must be inside any field zone",
+        Text = "Inside a field zone",
         Default = state.config.tokenFarm.fieldOnly == true,
     })
     FarmPlus:AddToggle("TokenPauseOnMob", {
-        Text = "Pause farm while mob nearby",
+        Text = "Pause if mob near",
         Default = state.config.tokenFarm.pauseOnMob ~= false,
     })
     FarmPlus:AddToggle("TokenAutoSafeSnap", {
-        Text = "Auto safe snap on mob (uses anchor)",
+        Text = "Safe snap when mob close",
         Default = state.config.tokenFarm.autoSafeSnap ~= false,
     })
     FarmPlus:AddSlider("TokenMinPriority", {
@@ -331,7 +569,7 @@ function UI.build(ctx)
         Suffix = " s",
     })
 
-    local HarvestBox = Tabs.Farm:AddRightGroupbox("Auto harvest")
+    local HarvestBox = Tabs.Farm:AddLeftGroupbox("Auto harvest")
     HarvestBox:AddLabel("LocalCollect swings while on a field.", true)
     HarvestBox:AddToggle("HarvestEnabled", {
         Text = "Auto harvest",
@@ -411,7 +649,7 @@ function UI.build(ctx)
         end,
     })
 
-    local MobKiteBox = Tabs.Farm:AddRightGroupbox("Mob orbit")
+    local MobKiteBox = Tabs.Tokens:AddLeftGroupbox("Mob orbit")
     MobKiteBox:AddLabel("Orbit outside MonsterTypes AttackRadius. Returns to your save spot.", true)
     MobKiteBox:AddToggle("MobKiteEnabled", {
         Text = "Mob orbit avoid",
@@ -446,7 +684,7 @@ function UI.build(ctx)
         Default = state.config.mobKite.lockGroundHeight ~= false,
     })
 
-    local AnchorBox = Tabs.Farm:AddRightGroupbox("Safe spot")
+    local AnchorBox = Tabs.Tokens:AddLeftGroupbox("Safe spot")
     AnchorBox:AddLabel("Optional return / avoid point for token farm.", true)
     AnchorBox:AddButton({
         Text = "Set safe spot",
@@ -476,7 +714,7 @@ function UI.build(ctx)
         end,
     })
 
-    local SoftBox = Tabs.Farm:AddRightGroupbox("Soft collect")
+    local SoftBox = Tabs.Farm:AddLeftGroupbox("Soft collect")
     SoftBox:AddToggle("AutoCollect", {
         Text = "Soft auto collect",
         Default = state.config.farm.autoCollect,
@@ -496,10 +734,15 @@ function UI.build(ctx)
     end
 
     local ZoneBox = Tabs.Zone:AddLeftGroupbox("Flower route")
-    ZoneBox:AddLabel("Walks real Workspace.Flowers in the field + LocalCollect.", true)
+    ZoneBox:AddLabel("Route: Flowers (real blooms), Grid (zigzag/spiral), or Custom saved path.", true)
     ZoneBox:AddToggle("ZoneFarmEnabled", {
-        Text = "Zone grid farm",
+        Text = "Zone route farm",
         Default = state.config.zoneFarm.enabled == true,
+    })
+    ZoneBox:AddDropdown("ZoneFarmRouteMode", {
+        Text = "Route type",
+        Values = { "Flowers", "Grid", "Custom" },
+        Default = state.config.zoneFarm.routeMode or "Flowers",
     })
     ZoneBox:AddDropdown("ZoneFarmField", {
         Text = "Field",
@@ -533,6 +776,120 @@ function UI.build(ctx)
     ZoneBox:AddToggle("ZoneFarmSnag", {
         Text = "Snag nearby token each cell",
         Default = state.config.zoneFarm.snagToken ~= false,
+    })
+
+    local routeNames = { "—" }
+    if state.routeStore then
+        local names = state.routeStore:list()
+        for _, n in ipairs(names or {}) do
+            routeNames[#routeNames + 1] = n
+        end
+    end
+    local RouteBox = Tabs.Zone:AddLeftGroupbox("Route builder")
+    RouteBox:AddLabel("Record a walk path → save → set Route type: Custom + zone farm on.", true)
+    RouteBox:AddInput("RouteSaveName", {
+        Text = "Route name",
+        Default = state.config.routes.active or "my_route",
+    })
+    RouteBox:AddDropdown("ActiveRouteName", {
+        Text = "Saved routes",
+        Values = routeNames,
+        Default = state.config.routes.active ~= "" and state.config.routes.active or routeNames[2] or "—",
+    })
+    RouteBox:AddSlider("RouteRecordSpacing", {
+        Text = "Auto record every",
+        Default = state.config.routes.recordMinStuds or 5,
+        Min = 3,
+        Max = 16,
+        Rounding = 0,
+        Suffix = " studs",
+    })
+    local routeStatus = RouteBox:AddLabel("Waypoints: 0", true)
+    RouteBox:AddButton({
+        Text = "Add waypoint (here)",
+        Func = function()
+            if state.routeRecorder:addWaypoint() then
+                routeStatus:SetText("Waypoints: " .. tostring(state.routeRecorder:pointCount()))
+                Library:Notify("Waypoint added", 2)
+            end
+        end,
+    })
+    RouteBox:AddButton({
+        Text = "Start recording",
+        Func = function()
+            state.routeRecorder:start()
+            routeStatus:SetText("Recording… walk the field")
+            Library:Notify("Route recording — walk your path", 3)
+        end,
+    })
+    RouteBox:AddButton({
+        Text = "Stop recording",
+        Func = function()
+            state.routeRecorder:stop()
+            routeStatus:SetText("Waypoints: " .. tostring(state.routeRecorder:pointCount()))
+            Library:Notify("Stopped · " .. state.routeRecorder:pointCount() .. " points", 3)
+        end,
+    })
+    RouteBox:AddButton({
+        Text = "Save route to disk",
+        Func = function()
+            local name = Options.RouteSaveName and Options.RouteSaveName.Value or "my_route"
+            name = name:gsub("%s+", "_")
+            local pts = state.routeRecorder:getPoints()
+            if #pts < 2 then
+                return Library:Notify("Need at least 2 waypoints", 3)
+            end
+            local ok, err = state.routeStore:save(name, pts)
+            if not ok then
+                return Library:Notify("Save failed: " .. tostring(err), 4)
+            end
+            state.config.routes.active = name
+            if Options.ActiveRouteName then
+                local all = state.routeStore:list()
+                Options.ActiveRouteName:SetValues((#all > 0 and all) or { "—" })
+                Options.ActiveRouteName:SetValue(name)
+            end
+            Options.RouteSaveName:SetValue(name)
+            if state.zoneFarm then
+                state.zoneFarm:invalidateRoute()
+            end
+            Library:Notify("Saved route " .. name, 3)
+        end,
+    })
+    RouteBox:AddButton({
+        Text = "Use selected route + start zone farm",
+        Func = function()
+            local picked = Options.ActiveRouteName and Options.ActiveRouteName.Value
+            if not picked or picked == "—" then
+                picked = Options.RouteSaveName and Options.RouteSaveName.Value
+            end
+            if not picked or picked == "" then
+                return Library:Notify("Pick or name a route", 2)
+            end
+            state.config.routes.active = picked
+            state.config.zoneFarm.routeMode = "Custom"
+            if Options.ZoneFarmRouteMode then
+                Options.ZoneFarmRouteMode:SetValue("Custom")
+            end
+            if Toggles.ZoneFarmEnabled then
+                Toggles.ZoneFarmEnabled:SetValue(true)
+            end
+            if state.zoneFarm then
+                state.zoneFarm:invalidateRoute()
+            end
+            syncZoneFarm()
+            Library:Notify("Custom route: " .. picked, 3)
+        end,
+    })
+    RouteBox:AddButton({
+        Text = "Refresh route list",
+        Func = function()
+            local all = state.routeStore:list()
+            if Options.ActiveRouteName then
+                Options.ActiveRouteName:SetValues((#all > 0 and all) or { "—" })
+            end
+            Library:Notify((#all > 0) and ("Routes: " .. table.concat(all, ", ")) or "No saved routes", 4)
+        end,
     })
 
     local QuestBox = Tabs.Zone:AddRightGroupbox("Quest helper")
@@ -590,8 +947,9 @@ function UI.build(ctx)
         Text = "Refresh field list (from game)",
         Func = function()
             state.gameApi:refreshFields()
-            Options.FieldSelect:SetValues(state.gameApi:fieldNames())
-            Library:Notify("Fields refreshed from FlowerZones", 2)
+            local fields = state.gameApi:fieldNames()
+            Options.FieldSelect:SetValues(fields)
+            Library:Notify("Fields refreshed · " .. tostring(fields[1] or "?"), 3)
         end,
     })
     TpBox:AddDropdown("FieldSelect", {
@@ -696,18 +1054,7 @@ function UI.build(ctx)
 
     local MenuGroup = Tabs["UI Settings"]:AddRightGroupbox("Menu")
     MenuGroup:AddButton("Unload", unloadScript)
-    MenuGroup:AddLabel("Menu bind"):AddKeyPicker("MenuKeybind", {
-        Default = "End",
-        NoUI = true,
-        Text = "Menu keybind",
-    })
-    Library.ToggleKeybind = Options.MenuKeybind
-    MenuGroup:AddLabel("Hide menu but keep the normal game mouse visible.", true)
-    MenuGroup:AddLabel("Hide menu bind"):AddKeyPicker("HideMenuKeybind", {
-        Default = "Home",
-        NoUI = true,
-        Text = "Hide menu keep cursor",
-    })
+    MenuGroup:AddLabel("Menu toggle: Delete key", true)
 
     local InputService = state.services.UserInputService
     local RenderStepped = state.services.RunService.RenderStepped
@@ -725,8 +1072,7 @@ function UI.build(ctx)
         local generation = keepMouseGeneration
         task.spawn(function()
             while keepGameMouse and generation == keepMouseGeneration and not Library.Unloaded do
-                local holder = Window.Holder
-                if holder and not holder.Visible then
+                if Library._kontra and not Library._kontra.visible then
                     InputService.MouseIconEnabled = true
                 end
                 RenderStepped:Wait()
@@ -735,8 +1081,7 @@ function UI.build(ctx)
     end
 
     local function hideMenuKeepCursor()
-        local holder = Window.Holder
-        if not holder or not holder.Visible then
+        if not Library._kontra or not Library._kontra.visible then
             return
         end
         Library:Toggle()
@@ -748,14 +1093,6 @@ function UI.build(ctx)
         end)
     end
 
-    local nativeToggle = Library.Toggle
-    function Library.Toggle()
-        nativeToggle()
-        if Window.Holder and Window.Holder.Visible then
-            stopKeepGameMouse()
-        end
-    end
-
     Library:GiveSignal(InputService.InputBegan:Connect(function(input, processed)
         if processed or Library.Unloaded then
             return
@@ -763,18 +1100,10 @@ function UI.build(ctx)
         if input.UserInputType ~= Enum.UserInputType.Keyboard then
             return
         end
-        local pick = Options.HideMenuKeybind
-        if not pick or input.KeyCode.Name ~= pick.Value then
-            return
+        if input.KeyCode == Enum.KeyCode.Home then
+            hideMenuKeepCursor()
         end
-        hideMenuKeepCursor()
     end))
-
-    ThemeManager:SetLibrary(Library)
-    SaveManager:SetLibrary(Library)
-    SaveManager:IgnoreThemeSettings()
-    ThemeManager:SetFolder("HiveLine")
-    SaveManager:SetFolder("HiveLine/bss")
 
     local configStore = ConfigStoreMod.new("HiveLine/settings")
 
@@ -827,10 +1156,9 @@ function UI.build(ctx)
         vis.debugOverlay = toggleVal("DebugOverlay", vis.debugOverlay == true)
         vis.espMaxTokens = optVal("EspMaxTokens", vis.espMaxTokens or 55)
         vis.espScanCap = optVal("EspScanCap", vis.espScanCap or 350)
-        if vis.honeyTheme then
-            applyHoneyTheme()
+        if kontra then
+            kontra:setAccent(vis.honeyTheme ~= false and HONEY_ACCENT or KONTRA_ACCENT)
         end
-
         if state.tokenEsp then
             if vis.tokenEsp then
                 if not state.tokenEsp._conn then
@@ -921,7 +1249,8 @@ function UI.build(ctx)
         tf.scanRadius = optVal("TokenScanRadius", tf.scanRadius or 50)
         tf.actionInterval = optVal("TokenActionInterval", tf.actionInterval or 0.12)
         tf.collectHold = optVal("TokenCollectHold", tf.collectHold or 0.1)
-        tf.tokenPick = optVal("TokenPickMode", tf.tokenPick or "Priority")
+        tf.tokenPick = "Nearest"
+        state.config.tokenFarm.tokenPick = "Nearest"
         tf.tokenCandidates = optVal("TokenCandidates", tf.tokenCandidates or 24)
         tf.chainCount = optVal("TokenChainCount", tf.chainCount or 4)
         tf.retryCount = optVal("TokenRetryCount", tf.retryCount or 2)
@@ -974,7 +1303,18 @@ function UI.build(ctx)
         end
         zf.enabled = toggleVal("ZoneFarmEnabled", zf.enabled == true)
         zf.field = optVal("ZoneFarmField", zf.field or "Auto")
+        zf.routeMode = optVal("ZoneFarmRouteMode", zf.routeMode or "Flowers")
         zf.pattern = optVal("ZoneFarmPattern", zf.pattern or "ZigZag")
+        local routes = state.config.routes or {}
+        local picked = optVal("ActiveRouteName", routes.active or "")
+        if picked and picked ~= "—" then
+            routes.active = picked
+        end
+        routes.recordMinStuds = optVal("RouteRecordSpacing", routes.recordMinStuds or 5)
+        state.config.routes = routes
+        if state.zoneFarm then
+            state.zoneFarm:invalidateRoute()
+        end
         zf.spacing = optVal("ZoneFarmSpacing", zf.spacing or 12)
         local dwellCs = optVal("ZoneFarmDwell", math.floor((zf.dwell or 0.38) * 100))
         zf.dwell = math.clamp((tonumber(dwellCs) or 38) / 100, 0.1, 1.2)
@@ -1072,8 +1412,8 @@ function UI.build(ctx)
         syncPromoConfig()
     end
 
-    ConfigSection.build(Tabs["UI Settings"], Library, configStore, resyncAll)
-    ThemeManager:ApplyToTab(Tabs["UI Settings"])
+    local settingsBox = Tabs.Settings:AddLeftGroupbox("Configuration")
+    ConfigSection.build(settingsBox, Library, configStore, resyncAll, Options)
 
     bindOpt("WalkSpeed", syncMovement)
     bindOpt("JumpPower", syncMovement)
@@ -1101,7 +1441,6 @@ function UI.build(ctx)
     bindOpt("TokenScanRadius", syncTokenFarm)
     bindOpt("TokenActionInterval", syncTokenFarm)
     bindOpt("TokenCollectHold", syncTokenFarm)
-    bindOpt("TokenPickMode", syncTokenFarm)
     bindOpt("TokenCandidates", syncTokenFarm)
     bindOpt("TokenChainCount", syncTokenFarm)
     bindOpt("TokenRetryCount", syncTokenFarm)
@@ -1122,6 +1461,9 @@ function UI.build(ctx)
     bindToggle("MobKiteLockGround", syncMobKite)
 
     bindToggle("ZoneFarmEnabled", syncZoneFarm)
+    bindOpt("ZoneFarmRouteMode", syncZoneFarm)
+    bindOpt("ActiveRouteName", syncZoneFarm)
+    bindOpt("RouteRecordSpacing", syncZoneFarm)
     bindOpt("ZoneFarmField", syncZoneFarm)
     bindOpt("ZoneFarmPattern", syncZoneFarm)
     bindOpt("ZoneFarmSpacing", syncZoneFarm)
@@ -1140,6 +1482,14 @@ function UI.build(ctx)
     bindToggle("PromoAutoLoad", syncPromoConfig)
     bindToggle("PromoUseDefaults", syncPromoConfig)
     bindOpt("PromoExtraCodes", syncPromoConfig)
+
+    getgenv().Toggles = Toggles
+    getgenv().Options = Options
+    if rawget(_G, "Toggles") ~= Toggles then
+        _G.Toggles = Toggles
+        _G.Options = Options
+    end
+    resyncAll()
 
     Library:SetWatermarkVisibility(true)
     local frameTimer = tick()
@@ -1204,10 +1554,17 @@ function UI.build(ctx)
         stopKeepGameMouse()
         InputService.MouseIconEnabled = true
         watermarkConn:Disconnect()
+        if wmGui then
+            wmGui:Destroy()
+        end
+        for _, c in ipairs(signalBuckets) do
+            pcall(function()
+                c:Disconnect()
+            end)
+        end
         if ctx.onUnload then
             ctx.onUnload()
         end
-        Library.Unloaded = true
     end)
 
     task.defer(function()
@@ -1230,7 +1587,7 @@ function UI.build(ctx)
 
     return {
         library = Library,
-        window = Window,
+        window = WindowHolder,
     }
 end
 

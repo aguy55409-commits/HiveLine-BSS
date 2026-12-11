@@ -61,6 +61,8 @@ end
 
 function ConfigStore:snapshot()
     local data = { version = 1, toggles = {}, options = {} }
+    local Toggles = getgenv().Toggles
+    local Options = getgenv().Options
     if Toggles then
         for idx, toggle in pairs(Toggles) do
             if not IGNORE[idx] and toggle and toggle.Type == "Toggle" then
@@ -131,6 +133,9 @@ function ConfigStore:load(name, afterApply)
     if not decodeOk or type(data) ~= "table" then
         return false, "decode failed"
     end
+
+    local Toggles = getgenv().Toggles
+    local Options = getgenv().Options
 
     for idx, val in pairs(data.toggles or {}) do
         local t = Toggles and Toggles[idx]

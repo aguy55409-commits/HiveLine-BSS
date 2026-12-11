@@ -11,4 +11,5 @@ return {
     ReplicatedStorage = cloneref(game:GetService("ReplicatedStorage")),
     Workspace = cloneref(workspace),
     VirtualUser = cloneref(game:GetService("VirtualUser")),
+    PathfindingService = cloneref(game:GetService("PathfindingService")),
 }

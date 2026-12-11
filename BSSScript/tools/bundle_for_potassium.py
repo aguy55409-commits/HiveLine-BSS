@@ -3,62 +3,53 @@
 from __future__ import annotations
 
 import json
-import re
-import subprocess
 from pathlib import Path
 
 ROOT_NAME = "HiveLine"
-HIVELINE_VERSION = "v60"
+HIVELINE_VERSION = "v101"
 BSS = Path(__file__).resolve().parents[1]
 REL_FILES = [
     "init.lua",
+    "Shared/KillPrevious.lua",
+    "Games/Registry.lua",
+    "Games/BSS/init.lua",
+    "Games/Dropzone/init.lua",
+    "Games/Dropzone/Config/Default.lua",
+    "Games/Dropzone/Core/DrawingUtil.lua",
+    "Games/Dropzone/Game/DropzoneApi.lua",
+    "Games/Dropzone/Features/LootEsp.lua",
+    "Games/Dropzone/Features/PlayerEsp.lua",
+    "Games/Dropzone/Features/CombatFeed.lua",
+    "Games/Dropzone/Features/CombatAssist.lua",
+    "Games/Dropzone/Features/ViewmodelChanger.lua",
+    "Games/Dropzone/UI/App.lua",
     "Core/Services.lua",
     "Core/Player.lua",
     "Core/ConfigStore.lua",
-    "Core/GuiTheme.lua",
+    "Core/RouteStore.lua",
+    "Core/HomeStore.lua",
     "Config/Default.lua",
     "Game/BeeSwarm.lua",
     "Game/FieldZones.lua",
-    "Features/Movement.lua",
-    "Features/Collector.lua",
-    "Features/RageFarm.lua",
-    "Features/PositionGuard.lua",
-    "Features/MobKite.lua",
-    "Features/TokenEsp.lua",
-    "Features/TokenBeams.lua",
-    "Features/SessionStats.lua",
-    "Features/FarmBrain.lua",
-    "Features/MobRadar.lua",
-    "Features/MobEsp.lua",
-    "Features/QoL.lua",
-    "Features/AntiAfk.lua",
-    "Features/HiveHud.lua",
-    "Features/HoneyConvert.lua",
-    "Features/PromoCodes.lua",
-    "Features/ToolHooks.lua",
-    "Features/ZoneFarm.lua",
-    "Features/QuestAssist.lua",
-    "Game/Quests.lua",
     "Game/FieldFlowers.lua",
-    "Game/MonsterInfo.lua",
+    "Features/Movement.lua",
+    "Features/ToolHooks.lua",
+    "Features/PathWalk.lua",
+    "Features/TokenFarm.lua",
+    "Features/ZoneFarm.lua",
+    "Features/HoneyConvert.lua",
+    "Features/AntiAfk.lua",
+    "Features/RouteRecorder.lua",
+    "Features/RouteVisual.lua",
     "UI/ConfigSection.lua",
-    "UI/Linoria.lua",
+    "UI/KontraVapeV3.lua",
+    "UI/App.lua",
 ]
 
 
-def lua_quote(s: str) -> str:
-    return s.replace("\\", "\\\\").replace("]", "\\]")
-
-
-def sync_entry_version() -> None:
-    pass
-
-
 def main() -> None:
-    sync_entry_version()
     entries: list[tuple[str, str]] = []
     for rel in REL_FILES:
-        path = BSS / rel.replace("/", "\\") if "\\" not in rel else BSS / rel
         path = BSS / rel
         entries.append((rel.replace("\\", "/"), path.read_text(encoding="utf-8")))
 
@@ -78,47 +69,48 @@ def main() -> None:
             "\tif not isfolder(p) then makefolder(p) end",
             "end",
             "ensure(ROOT)",
-            'ensure(ROOT .. "/Core")',
-            'ensure(ROOT .. "/Config")',
-            'ensure(ROOT .. "/Game")',
-            'ensure(ROOT .. "/Features")',
-            'ensure(ROOT .. "/UI")',
-            "for rel, src in pairs(files) do",
-            "\twritefile(ROOT .. '/' .. rel, src)",
+            "for path, src in pairs(files) do",
+            "\tlocal parts = {}",
+            '\tfor seg in string.gmatch(path, "[^/]+") do',
+            "\t\tparts[#parts + 1] = seg",
+            "\tend",
+            "\tfor i = 1, #parts - 1 do",
+            '\t\tensure(ROOT .. "/" .. table.concat(parts, "/", 1, i))',
+            "\tend",
+            '\tlocal full = ROOT .. "/" .. path',
+            "\twritefile(full, src)",
+            "\tprint(\"[HiveLine] wrote\", full)",
             "end",
-            f'writefile(ROOT .. "/VERSION.txt", "{HIVELINE_VERSION}")',
+            'writefile(ROOT .. "/VERSION.txt", "' + HIVELINE_VERSION + '")',
             "getgenv().BSS_ROOT = ROOT",
-            'local initPath = ROOT .. "/init.lua"',
-            "local chunk = loadstring(readfile(initPath), initPath)",
-            'if not chunk then error("[HiveLine] compile failed") end',
-            "chunk()",
-            f'print("[HiveLine] {HIVELINE_VERSION} deployed and loaded from", ROOT)',
+            'local chunk = loadstring(files["init.lua"], ROOT .. "/init.lua")',
+            "if chunk then",
+            "    local ok, err = pcall(chunk)",
+            "    if not ok then",
+            '        warn("[HiveLine] init failed:", err)',
+            "    end",
+            "end",
         ]
     )
     source = "\n".join(lines)
-
     tools = Path(__file__).parent
     out = tools / "args_deploy_hiveline.json"
     out.write_text(
-        json.dumps({"source": source, "pid": "10876"}, ensure_ascii=False),
+        json.dumps({"source": source, "pid": "19980"}, ensure_ascii=False),
         encoding="utf-8",
     )
-    loader = BSS / "loader.lua"
-    loader.write_text(source, encoding="utf-8")
+    (BSS / "loader.lua").write_text(source, encoding="utf-8")
     (BSS / "VERSION.txt").write_text(HIVELINE_VERSION + "\n", encoding="utf-8")
     manifest = {
         "version": HIVELINE_VERSION,
-        "repo": "aguy55409-commits/HiveLine-BSS",
-        "branch": "main",
-        "files": [rel.replace("\\", "/") for rel, _ in entries],
+        "files": [rel for rel, _ in entries],
+        "places": {
+            "1537690962": "BSS",
+            "97410220632721": "Dropzone",
+        },
     }
-    (BSS / "deploy_manifest.json").write_text(
-        json.dumps(manifest, indent=2) + "\n",
-        encoding="utf-8",
-    )
+    (BSS / "deploy_manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print("wrote", out, "bytes", len(source))
-    print("wrote", loader, "bytes", len(source))
-    print("wrote", BSS / "deploy_manifest.json")
 
 
 if __name__ == "__main__":

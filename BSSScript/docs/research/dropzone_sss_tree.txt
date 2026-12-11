@@ -1,0 +1,420 @@
+children 1
+ServerScriptService ServerScriptService
+  Folder Modules
+    Folder Systems
+      Folder Economy
+        Folder CosmeticsSystem
+          Folder SystemPackage
+            ModuleScript AssetLookup *SCRIPT*
+            ModuleScript CosmeticConfig *SCRIPT*
+            ModuleScript CosmeticFxLod *SCRIPT*
+            ModuleScript CosmeticsClientService *SCRIPT*
+            ModuleScript CosmeticsNetwork *SCRIPT*
+            ModuleScript GearSkinConfig *SCRIPT*
+            ModuleScript GearVisuals *SCRIPT*
+            ModuleScript OutfitFx *SCRIPT*
+            ModuleScript OutfitKit *SCRIPT*
+            ModuleScript ParachuteSkinConfig *SCRIPT*
+            ModuleScript SkinDetail *SCRIPT*
+            ModuleScript OutfitLod *SCRIPT*
+            ModuleScript SkinPulse *SCRIPT*
+            ModuleScript KillFxConfig *SCRIPT*
+            ModuleScript KillFx *SCRIPT*
+            ModuleScript GlitchFx *SCRIPT*
+        Folder MonetizationSystem
+          Folder SystemPackage
+            ModuleScript MonetizationConfig *SCRIPT*
+        Folder CrateSystem
+          Folder SystemPackage
+            ModuleScript CrateConfig *SCRIPT*
+            ModuleScript CrateItems *SCRIPT*
+            ModuleScript CrateRules *SCRIPT*
+        Folder MarketSystem
+          Folder SystemPackage
+            ModuleScript MarketConfig *SCRIPT*
+            ModuleScript MarketNetwork *SCRIPT*
+            ModuleScript MarketRules *SCRIPT*
+            ModuleScript MarketTypes *SCRIPT*
+        Folder BoostSystem
+          Folder SystemPackage
+            ModuleScript BoostConfig *SCRIPT*
+        Folder HappyHourSystem
+          Folder SystemPackage
+            ModuleScript HappyHourConfig *SCRIPT*
+      Folder Gameplay
+        Folder ArenaSystem
+          Folder SystemPackage
+            ModuleScript ArenaClientService *SCRIPT*
+            ModuleScript WarmupArena *SCRIPT*
+        Folder BotSystem
+          Folder SystemPackage
+            ModuleScript BotConfig *SCRIPT*
+        Folder CharacterSystem
+          Folder SystemPackage
+            ModuleScript AnimConfig *SCRIPT*
+            ModuleScript AnimGuard *SCRIPT*
+            ModuleScript BodyLine *SCRIPT*
+            ModuleScript CharAnim *SCRIPT*
+            ModuleScript CharMap *SCRIPT*
+            ModuleScript CharacterClientService *SCRIPT*
+            ModuleScript Fall *SCRIPT*
+            ModuleScript VaultWindows *SCRIPT*
+            ModuleScript Water *SCRIPT*
+        Folder DamageSystem
+          Folder SystemPackage
+            ModuleScript DamageClientService *SCRIPT*
+            ModuleScript DamageConfig *SCRIPT*
+        Folder DeploySystem
+          Folder Implementation
+            ModuleScript _DeployClientSetup *SCRIPT*
+          Folder SystemPackage
+            ModuleScript DeployClientService *SCRIPT*
+            ModuleScript PlaneIntro *SCRIPT*
+            ModuleScript LandingFlare *SCRIPT*
+            ModuleScript DeployConfig *SCRIPT*
+        Folder DoorSystem
+          Folder SystemPackage
+            ModuleScript DoorClientService *SCRIPT*
+            ModuleScript DoorRules *SCRIPT*
+        Folder HealSystem
+          Folder SystemPackage
+            ModuleScript HealClientService *SCRIPT*
+        Folder InventorySystem
+          Folder Implementation
+            ModuleScript _InventoryClientSetup *SCRIPT*
+          Folder SystemPackage
+            ModuleScript DragDrop *SCRIPT*
+            ModuleScript Inv *SCRIPT*
+            ModuleScript InventoryClientService *SCRIPT*
+            ModuleScript InventoryScreen *SCRIPT*
+            ModuleScript ItemConfig *SCRIPT*
+            ModuleScript ItemIcon *SCRIPT*
+            ModuleScript ItemInfo *SCRIPT*
+            ModuleScript LootNeed *SCRIPT*
+            ModuleScript InventoryLook *SCRIPT*
+        Folder KnockSystem
+          Folder SystemPackage
+            ModuleScript KnockClientService *SCRIPT*
+        Folder LobbySystem
+          Folder Implementation
+            ModuleScript _LobbyClientSetup *SCRIPT*
+          Folder SystemPackage
+            ModuleScript LobbyArt *SCRIPT*
+            ModuleScript LobbyClientService *SCRIPT*
+            ModuleScript LobbyScreen *SCRIPT*
+        Folder LootSystem
+          Folder SystemPackage
+            ModuleScript LootClientService *SCRIPT*
+            ModuleScript LootConfig *SCRIPT*
+        Folder MapSystem
+          Folder SystemPackage
+            ModuleScript MapBake *SCRIPT*
+            ModuleScript MapClientService *SCRIPT*
+            ModuleScript MapRender *SCRIPT*
+            ModuleScript Markers *SCRIPT*
+            ModuleScript RouteOverlay *SCRIPT*
+        Folder MatchSystem
+          Folder Implementation
+            ModuleScript _MatchResetMediator *SCRIPT*
+          Folder SystemPackage
+            ModuleScript Countdown *SCRIPT*
+            ModuleScript KillBanner *SCRIPT*
+            ModuleScript KillBannerConfig *SCRIPT*
+            ModuleScript MatchClientService *SCRIPT*
+            ModuleScript Nametags *SCRIPT*
+            ModuleScript Participant *SCRIPT*
+            ModuleScript StagingCountdown *SCRIPT*
+            ModuleScript TeamData *SCRIPT*
+        Folder MeleeSystem
+          Folder SystemPackage
+            ModuleScript MeleeClientService *SCRIPT*
+        Folder MovementSystem
+          Folder SystemPackage
+            ModuleScript MovementClientService *SCRIPT*
+            ModuleScript MovementConfig *SCRIPT*
+            ModuleScript CrawlRay *SCRIPT*
+            ModuleScript NavZones *SCRIPT*
+        Folder PingSystem
+          Folder SystemPackage
+            ModuleScript PingClientService *SCRIPT*
+            ModuleScript PingConfig *SCRIPT*
+            ModuleScript PingRay *SCRIPT*
+        Folder RecallSystem
+          Folder Implementation
+            ModuleScript _RecallClientSetup *SCRIPT*
+          Folder SystemPackage
+            ModuleScript RecallClientService *SCRIPT*
+            ModuleScript RecallConfig *SCRIPT*
+            ModuleScript RecallMarkers *SCRIPT*
+            ModuleScript RecallScreen *SCRIPT*
+        Folder SpectateSystem
+          Folder Implementation
+            ModuleScript _SpectateClientSetup *SCRIPT*
+          Folder SystemPackage
+            ModuleScript SpectateClientService *SCRIPT*
+            ModuleScript SpectateScreen *SCRIPT*
+        Folder SupplyDropSystem
+          Folder SystemPackage
+            ModuleScript FlareSky *SCRIPT*
+            ModuleScript SupplyMarkers *SCRIPT*
+        Folder ThrowableSystem
+          Folder SystemPackage
+            ModuleScript ThrowableClientService *SCRIPT*
+        Folder TrainingSystem
+          Folder SystemPackage
+            ModuleScript TrainingClientService *SCRIPT*
+        Folder VehicleSystem
+          Folder SystemPackage
+            ModuleScript ExitSpot *SCRIPT*
+            ModuleScript Physics *SCRIPT*
+            ModuleScript VehicleClientService *SCRIPT*
+            ModuleScript VehicleConfig *SCRIPT*
+            ModuleScript VehicleFire *SCRIPT*
+            ModuleScript VehicleHud *SCRIPT*
+        Folder WeaponSystem
+          Folder SystemPackage
+            ModuleScript AttachmentConfig *SCRIPT*
+            ModuleScript Ballistics *SCRIPT*
+            ModuleScript BallisticsFx *SCRIPT*
+            ModuleScript Hitbox *SCRIPT*
+            ModuleScript RecoilPatterns *SCRIPT*
+            ModuleScript ShellFx *SCRIPT*
+            ModuleScript WeaponClientService *SCRIPT*
+            ModuleScript WeaponConfig *SCRIPT*
+            ModuleScript WeaponRig *SCRIPT*
+            ModuleScript WeaponStats *SCRIPT*
+            ModuleScript TppGuns *SCRIPT*
+            ModuleScript PelletSeed *SCRIPT*
+            ModuleScript FireRate *SCRIPT*
+        Folder WorldSystem
+          Folder SystemPackage
+            ModuleScript LightingConfig *SCRIPT*
+        Folder ZoneSystem
+          Folder SystemPackage
+            ModuleScript ZoneConfig *SCRIPT*
+            ModuleScript ZoneMath *SCRIPT*
+            ModuleScript ZoneClientService *SCRIPT*
+        Folder DeathmatchSystem
+          Folder SystemPackage
+            ModuleScript DeathmatchConfig *SCRIPT*
+            ModuleScript DeathmatchRules *SCRIPT*
+            ModuleScript DeathmatchScoreBar *SCRIPT*
+            ModuleScript DeathmatchClientService *SCRIPT*
+            ModuleScript DeathmatchRoom *SCRIPT*
+      Folder Tooling
+        Folder AdminSystem
+          Folder SystemPackage
+            ModuleScript AdminClientService *SCRIPT*
+            ModuleScript GrantScreen *SCRIPT*
+            ModuleScript HappyHourPanel *SCRIPT*
+        Folder DebugSystem
+          Folder Implementation
+            ModuleScript _MatchCleanupMonitor *SCRIPT*
+          Folder SystemPackage
+            ModuleScript DebugClientService *SCRIPT*
+        Folder StaffSpectateSystem
+          Folder SystemPackage
+            ModuleScript StaffSpectateClientService *SCRIPT*
+            ModuleScript ClipReplay *SCRIPT*
+            ModuleScript SpecFreeCam *SCRIPT*
+            ModuleScript SpecTrailsClient *SCRIPT*
+        Folder StaffSystem
+          Folder Implementation
+            ModuleScript _StaffClientSetup *SCRIPT*
+          Folder SystemPackage
+            ModuleScript StaffClientService *SCRIPT*
+            ModuleScript StaffTools *SCRIPT*
+        Folder ViewStreamSystem
+          Folder SystemPackage
+            ModuleScript ViewStream *SCRIPT*
+            ModuleScript ViewStreamClientService *SCRIPT*
+            ModuleScript ViewStreamRate *SCRIPT*
+            ModuleScript ViewRing *SCRIPT*
+            ModuleScript ViewClip *SCRIPT*
+        Folder GyroLabSystem
+          Folder SystemPackage
+            ModuleScript GyroLabClientService *SCRIPT*
+            ModuleScript GyroLabConfig *SCRIPT*
+            ModuleScript GyroLabMath *SCRIPT*
+      Folder Core
+        Folder AnalyticsSystem
+          Folder SystemPackage
+            ModuleScript AnalyticsConfig *SCRIPT*
+        Folder AntiCheatSystem
+          Folder SystemPackage
+            ModuleScript AntiCheatBands *SCRIPT*
+            ModuleScript AntiCheatLines *SCRIPT*
+            ModuleScript AntiCheatClientService *SCRIPT*
+        Folder AudioSystem
+          Folder Implementation
+            ModuleScript _AudioClientSetup *SCRIPT*
+          Folder SystemPackage
+            ModuleScript AudioClientService *SCRIPT*
+            ModuleScript AudioConfig *SCRIPT*
+            ModuleScript FootstepMix *SCRIPT*
+        Folder DeviceSystem
+          Folder SystemPackage
+            ModuleScript DeviceClientService *SCRIPT*
+        Folder InputSystem
+          Folder Implementation
+            ModuleScript _InputClientSetup *SCRIPT*
+          Folder SystemPackage
+            ModuleScript InputClientService *SCRIPT*
+            ModuleScript KeyHints *SCRIPT*
+            ModuleScript PadConfig *SCRIPT*
+            ModuleScript PadHaptics *SCRIPT*
+            ModuleScript PadMenus *SCRIPT*
+            ModuleScript PadWheel *SCRIPT*
+            ModuleScript TouchControls *SCRIPT*
+        Folder NotifySystem
+          Folder SystemPackage
+            ModuleScript NotifyClientService *SCRIPT*
+        Folder PreloadSystem
+          Folder SystemPackage
+            ModuleScript PreloadClientService *SCRIPT*
+        Folder RegionSystem
+          Folder SystemPackage
+            ModuleScript RegionConfig *SCRIPT*
+        Folder SettingsSystem
+          Folder Implementation
+            ModuleScript _SettingsClientSetup *SCRIPT*
+          Folder SystemPackage
+            ModuleScript SettingsClientService *SCRIPT*
+            ModuleScript SettingsConfig *SCRIPT*
+            ModuleScript SettingsScreen *SCRIPT*
+      Folder Presentation
+        Folder CameraSystem
+          Folder Implementation
+            ModuleScript _CameraClientSetup *SCRIPT*
+          Folder SystemPackage
+            ModuleScript CameraClientService *SCRIPT*
+            ModuleScript CameraConfig *SCRIPT*
+        Folder FootstepSystem
+          Folder SystemPackage
+            ModuleScript FootstepClientService *SCRIPT*
+            ModuleScript FootstepConfig *SCRIPT*
+        Folder GraphicsSystem
+          Folder SystemPackage
+            ModuleScript GraphicsClientService *SCRIPT*
+            ModuleScript ShadowLod *SCRIPT*
+            ModuleScript LowTextures *SCRIPT*
+            ModuleScript GraphicsChoiceScreen *SCRIPT*
+        Folder HudSystem
+          Folder SystemPackage
+            ModuleScript HudClientService *SCRIPT*
+            ModuleScript ViewHint *SCRIPT*
+            ModuleScript MinimapSize *SCRIPT*
+            ModuleScript HudLayoutMath *SCRIPT*
+            ModuleScript StepMark *SCRIPT*
+        Folder ViewmodelSystem
+          Folder SystemPackage
+            ModuleScript Pose *SCRIPT*
+            ModuleScript ViewmodelArms *SCRIPT*
+            ModuleScript ViewmodelClientService *SCRIPT*
+        Folder StreamSightSystem
+          Folder SystemPackage
+            ModuleScript SightBoxes *SCRIPT*
+            ModuleScript StreamSightClientService *SCRIPT*
+      Folder Progression
+        Folder CareerSystem
+          Folder SystemPackage
+            ModuleScript CareerShowcase *SCRIPT*
+        Folder LeaderboardSystem
+          Folder SystemPackage
+            ModuleScript LeaderboardConfig *SCRIPT*
+        Folder QuestSystem
+          Folder SystemPackage
+            ModuleScript QuestConfig *SCRIPT*
+        Folder RankSystem
+          Folder SystemPackage
+            ModuleScript RankClientService *SCRIPT*
+            ModuleScript RankConfig *SCRIPT*
+            ModuleScript RankRewardConfig *SCRIPT*
+        Folder RewardSystem
+          Folder SystemPackage
+            ModuleScript BadgeConfig *SCRIPT*
+            ModuleScript XpToast *SCRIPT*
+            ModuleScript RewardClientService *SCRIPT*
+        Folder SeasonSystem
+          Folder SystemPackage
+            ModuleScript SeasonConfig *SCRIPT*
+            ModuleScript SeasonPassConfig *SCRIPT*
+        Folder TutorialSystem
+          Folder SystemPackage
+            ModuleScript TutorialClientService *SCRIPT*
+            ModuleScript TutorialConfig *SCRIPT*
+        Folder ChristmasSystem
+          Folder Implementation
+            ModuleScript _ChristmasHudMediator *SCRIPT*
+            ModuleScript _ChristmasLobbyMediator *SCRIPT*
+            ModuleScript _ChristmasWorldClientMediator *SCRIPT*
+          Folder SystemPackage
+            ModuleScript ChristmasConfig *SCRIPT*
+            ModuleScript ChristmasProfile *SCRIPT*
+            ModuleScript SockField *SCRIPT*
+            ModuleScript ChristmasClientService *SCRIPT*
+            ModuleScript ChristmasArt *SCRIPT*
+            ModuleScript Keyframes *SCRIPT*
+            ModuleScript ChristmasPassConfig *SCRIPT*
+            ModuleScript ChristmasPass *SCRIPT*
+            ModuleScript ChristmasRewards *SCRIPT*
+            ModuleScript ChristmasMenu *SCRIPT*
+            ModuleScript ChristmasQuests *SCRIPT*
+            ModuleScript Snowfall *SCRIPT*
+      Folder Social
+        Folder ChatSystem
+          Folder SystemPackage
+            ModuleScript ChatClientService *SCRIPT*
+            ModuleScript ChatConfig *SCRIPT*
+        Folder RatePromptSystem
+          Folder SystemPackage
+            ModuleScript RatePromptClientService *SCRIPT*
+        Folder ReportSystem
+          Folder SystemPackage
+            ModuleScript ReportClientService *SCRIPT*
+        Folder ClanSystem
+          Folder SystemPackage
+            ModuleScript ClanConfig *SCRIPT*
+            ModuleScript ClanTypes *SCRIPT*
+            ModuleScript ClanNetwork *SCRIPT*
+            ModuleScript ClanRules *SCRIPT*
+            ModuleScript ClanTag *SCRIPT*
+    Folder Utilities
+      ModuleScript Followers *SCRIPT*
+      ModuleScript Format *SCRIPT*
+      ModuleScript Net *SCRIPT*
+      ModuleScript RateLimit *SCRIPT*
+      ModuleScript RoTime *SCRIPT*
+      ModuleScript Signal *SCRIPT*
+      ModuleScript Spring *SCRIPT*
+      ModuleScript Units *SCRIPT*
+      ModuleScript WeightedRandom *SCRIPT*
+      ModuleScript OwnState *SCRIPT*
+    Folder Catalogs
+      ModuleScript GameConfig *SCRIPT*
+      ModuleScript MapData *SCRIPT*
+      ModuleScript PlaceConfig *SCRIPT*
+      ModuleScript MapArea *SCRIPT*
+      ModuleScript MapLayout *SCRIPT*
+      ModuleScript LowTextureIds *SCRIPT*
+    Folder UIKit
+      ModuleScript Art *SCRIPT*
+      ModuleScript Deps *SCRIPT*
+      ModuleScript PadNav *SCRIPT*
+      ModuleScript Root *SCRIPT*
+      ModuleScript Sound *SCRIPT*
+      ModuleScript State *SCRIPT*
+      ModuleScript TabTransition *SCRIPT*
+      ModuleScript Templates *SCRIPT*
+      ModuleScript Theme *SCRIPT*
+      ModuleScript UI *SCRIPT*
+      ModuleScript Widgets *SCRIPT*
+      ModuleScript Sprites *SCRIPT*
+      ModuleScript HudText *SCRIPT*
+      ModuleScript Photos *SCRIPT*
+      ModuleScript NotifyStack *SCRIPT*
+      ModuleScript LobbyKit *SCRIPT*
+      ModuleScript LobbyTheme *SCRIPT*
+      ModuleScript Motion *SCRIPT*
+      ModuleScript RollText *SCRIPT*
+LINES 418
