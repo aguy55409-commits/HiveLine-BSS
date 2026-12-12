@@ -1,6 +1,6 @@
 -- HiveLine deploy + load (generated)
-getgenv().HIVELINE_VERSION = "v120"
-print("[HiveLine] deploying v120 bundle to HiveLine/")
+getgenv().HIVELINE_VERSION = "v121"
+print("[HiveLine] deploying v121 bundle to HiveLine/")
 local ROOT = "HiveLine"
 local files = {
 	["init.lua"] = [=[
@@ -648,7 +648,7 @@ return function(ctx)
     if state.config.viewmodel and state.config.viewmodel.enabled then
         state.viewmodel:start()
     end
-    if state.config.lunge and state.config.lunge.enabled then
+    if state.config.lunge and state.config.lunge.enabled ~= false then
         state.lunge:start()
     end
 
@@ -921,6 +921,165 @@ end
 
 return DrawingUtil
 ]=],
+	["Games/Dropzone/Core/FovRing.lua"] = [=[
+-- Crosshair FOV ring: executor Drawing API or ScreenGui + UIStroke fallback.
+local FovRing = {}
+FovRing.__index = FovRing
+
+function FovRing.new(app, guiName, defaultColor)
+    return setmetatable({
+        app = app,
+        _guiName = guiName or "HiveLineFovRing",
+        _defaultColor = defaultColor or Color3.fromRGB(90, 225, 115),
+        _draw = nil,
+        _gui = nil,
+        _frame = nil,
+        _stroke = nil,
+        _mode = nil,
+    }, FovRing)
+end
+
+function FovRing:_drawingUtil()
+    if self.app.import then
+        return self.app.import("Games/Dropzone/Core/DrawingUtil.lua")
+    end
+    return nil
+end
+
+function FovRing:_ensure()
+    if self._mode then
+        return true
+    end
+    local du = self:_drawingUtil()
+    if du and du.available() then
+        self._draw = du.circle({
+            Radius = 80,
+            Thickness = 3.2,
+            Color = self._defaultColor,
+            Transparency = 0,
+        })
+        if self._draw then
+            if self._draw.Filled ~= nil then
+                self._draw.Filled = false
+            end
+            self._mode = "drawing"
+            return true
+        end
+    end
+    self:_ensureGui()
+    self._mode = self._frame and "gui" or nil
+    return self._mode ~= nil
+end
+
+function FovRing:_ensureGui()
+    if self._gui and self._gui.Parent then
+        return
+    end
+    local lp = self.app.services.Players.LocalPlayer
+    local pg = lp and lp:FindFirstChild("PlayerGui")
+    if not pg then
+        return
+    end
+    local old = pg:FindFirstChild(self._guiName)
+    if old then
+        old:Destroy()
+    end
+
+    local gui = Instance.new("ScreenGui")
+    gui.Name = self._guiName
+    gui.ResetOnSpawn = false
+    gui.IgnoreGuiInset = true
+    gui.DisplayOrder = 220
+    gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    gui.Parent = pg
+
+    local frame = Instance.new("Frame")
+    frame.Name = "Ring"
+    frame.AnchorPoint = Vector2.new(0.5, 0.5)
+    frame.BackgroundTransparency = 1
+    frame.BorderSizePixel = 0
+    frame.Visible = false
+    frame.Parent = gui
+    Instance.new("UICorner", frame).CornerRadius = UDim.new(1, 0)
+
+    local stroke = Instance.new("UIStroke")
+    stroke.Thickness = 3
+    stroke.Color = self._defaultColor
+    stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    stroke.Parent = frame
+
+    self._gui = gui
+    self._frame = frame
+    self._stroke = stroke
+end
+
+function FovRing:update(camera, radius, color, visible)
+    if not self:_ensure() then
+        return
+    end
+    if not camera then
+        self:hide()
+        return
+    end
+
+    local vs = camera.ViewportSize
+    local center = Vector2.new(vs.X * 0.5, vs.Y * 0.5)
+    local r = math.max(10, tonumber(radius) or 80)
+
+    if not visible then
+        self:hide()
+        return
+    end
+
+    if self._mode == "drawing" and self._draw then
+        self._draw.Position = center
+        self._draw.Radius = r
+        self._draw.Color = color or self._defaultColor
+        self._draw.Thickness = 3.2
+        self._draw.Transparency = 0
+        if self._draw.Filled ~= nil then
+            self._draw.Filled = false
+        end
+        self._draw.Visible = true
+        return
+    end
+
+    if self._frame and self._stroke then
+        self._frame.Position = UDim2.fromOffset(center.X, center.Y)
+        self._frame.Size = UDim2.fromOffset(r * 2, r * 2)
+        self._stroke.Color = color or self._defaultColor
+        self._stroke.Thickness = 3
+        self._frame.Visible = true
+    end
+end
+
+function FovRing:hide()
+    if self._draw then
+        self._draw.Visible = false
+    end
+    if self._frame then
+        self._frame.Visible = false
+    end
+end
+
+function FovRing:destroy()
+    local du = self:_drawingUtil()
+    if self._draw and du then
+        du.destroy(self._draw)
+    end
+    self._draw = nil
+    if self._gui then
+        pcall(function()
+            self._gui:Destroy()
+        end)
+    end
+    self._gui = nil
+    self._frame = nil
+    self._stroke = nil
+    self._mode = nil
+end
+
+return FovRing]=],
 	["Games/Dropzone/Game/DropzoneApi.lua"] = [=[
 local DropzoneApi = {}
 DropzoneApi.__index = DropzoneApi
@@ -3199,7 +3358,7 @@ function CombatAssist.new(app)
         _conn = nil,
         _bound = false,
         _inputConns = {},
-        _fov = nil,
+        _fovRing = nil,
         _targetModel = nil,
         _stickyTarget = nil,
         _stickyNeedRelease = false,
@@ -3221,30 +3380,22 @@ function CombatAssist:_du()
     return self.DrawingUtil
 end
 
-function CombatAssist:_ensureFov()
-    local du = self:_du()
-    if not du or not du.available() then
+function CombatAssist:_ensureFovRing()
+    if self._fovRing then
+        return self._fovRing
+    end
+    if not self.app.import then
         return nil
     end
-    if self._fov then
-        return self._fov
-    end
-    self._fov = du.circle({
-        Radius = 80,
-        Thickness = 3.2,
-        Color = ACCENT,
-        Transparency = 0,
-    })
-    return self._fov
+    local FovRing = self.app.import("Games/Dropzone/Core/FovRing.lua")
+    self._fovRing = FovRing.new(self.app, "HiveLineDzFovAim", Color3.fromRGB(90, 225, 115))
+    return self._fovRing
 end
 
 function CombatAssist:_destroyVisuals()
-    local du = self:_du()
-    if self._fov then
-        if du then
-            du.destroy(self._fov)
-        end
-        self._fov = nil
+    if self._fovRing then
+        self._fovRing:destroy()
+        self._fovRing = nil
     end
 end
 
@@ -3506,23 +3657,16 @@ function CombatAssist:_applyAim(cfg, dt, camera, target)
 end
 
 function CombatAssist:_drawFov(cfg, camera, active)
+    local ring = self:_ensureFovRing()
     if cfg.aimShowFov == false or cfg.aimlock ~= true then
-        if self._fov then
-            self._fov.Visible = false
+        if ring then
+            ring:hide()
         end
         return
     end
-    local circle = self:_ensureFov()
-    if not circle or not camera then
+    if not ring or not camera then
         return
     end
-    local vs = camera.ViewportSize
-    local center = Vector2.new(vs.X * 0.5, vs.Y * 0.5)
-    local radius = cfg.aimFov or 120
-    circle.Position = center
-    circle.Radius = radius
-    circle.Thickness = 3.2
-    circle.Transparency = 0
 
     local color
     if not active then
@@ -3532,11 +3676,7 @@ function CombatAssist:_drawFov(cfg, camera, active)
     else
         color = Color3.fromRGB(90, 225, 115)
     end
-    circle.Color = color
-    circle.Visible = true
-    if circle.Filled ~= nil then
-        circle.Filled = false
-    end
+    ring:update(camera, cfg.aimFov or 120, color, true)
 end
 
 function CombatAssist:_tick(dt)
@@ -3548,8 +3688,8 @@ function CombatAssist:_tick(dt)
         self._targetModel = nil
         self._stickyTarget = nil
         self._stickyNeedRelease = false
-        if self._fov then
-            self._fov.Visible = false
+        if self._fovRing then
+            self._fovRing:hide()
         end
         return
     end
@@ -3720,7 +3860,7 @@ function SilentAim.new(app)
         _stickyNeedRelease = false,
         _active = false,
         DrawingUtil = nil,
-        _fov = nil,
+        _fovRing = nil,
         _vizConn = nil,
         _vizHasTarget = false,
     }, SilentAim)
@@ -3734,65 +3874,39 @@ function SilentAim:_cfg()
     return self.app.config and self.app.config.combat
 end
 
-function SilentAim:_du()
-    if self.DrawingUtil then
-        return self.DrawingUtil
+function SilentAim:_ensureFovRing()
+    if self._fovRing then
+        return self._fovRing
     end
-    if self.app.import then
-        self.DrawingUtil = self.app.import("Games/Dropzone/Core/DrawingUtil.lua")
+    if not self.app.import then
+        return nil
     end
-    return self.DrawingUtil
+    local FovRing = self.app.import("Games/Dropzone/Core/FovRing.lua")
+    self._fovRing = FovRing.new(self.app, "HiveLineDzFovSilent", SILENT_ACCENT)
+    return self._fovRing
 end
 
 function SilentAim:_destroyVisuals()
-    local du = self:_du()
-    if self._fov then
-        if du then
-            du.destroy(self._fov)
-        end
-        self._fov = nil
+    if self._fovRing then
+        self._fovRing:destroy()
+        self._fovRing = nil
     end
-end
-
-function SilentAim:_ensureFov()
-    local du = self:_du()
-    if not du or not du.available() then
-        return nil
-    end
-    if self._fov then
-        return self._fov
-    end
-    self._fov = du.circle({
-        Radius = 80,
-        Thickness = 3.2,
-        Color = SILENT_ACCENT,
-        Transparency = 0,
-    })
-    return self._fov
 end
 
 function SilentAim:_drawFovRing()
     local cfg = self:_cfg()
+    local ring = self:_ensureFovRing()
     if not cfg or cfg.silentAim ~= true or cfg.silentShowFov == false then
-        if self._fov then
-            self._fov.Visible = false
+        if ring then
+            ring:hide()
         end
         return
     end
 
     local camera = self.app.services.Workspace.CurrentCamera
-    local circle = self:_ensureFov()
-    if not circle or not camera then
+    if not ring or not camera then
         return
     end
-
-    local vs = camera.ViewportSize
-    local center = Vector2.new(vs.X * 0.5, vs.Y * 0.5)
-    local radius = tonumber(cfg.silentFov) or 120
-    circle.Position = center
-    circle.Radius = radius
-    circle.Thickness = 3.2
-    circle.Transparency = 0
 
     local color
     if self._vizHasTarget then
@@ -3800,11 +3914,7 @@ function SilentAim:_drawFovRing()
     else
         color = SILENT_ACCENT
     end
-    circle.Color = color
-    circle.Visible = true
-    if circle.Filled ~= nil then
-        circle.Filled = false
-    end
+    ring:update(camera, tonumber(cfg.silentFov) or 120, color, true)
 end
 
 function SilentAim:_vizTick()
@@ -5140,7 +5250,8 @@ function Lunge:_ensureGui()
     gui.Name = GUI_NAME
     gui.ResetOnSpawn = false
     gui.IgnoreGuiInset = true
-    gui.DisplayOrder = 8
+    gui.DisplayOrder = 210
+    gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     gui.Parent = pg
 
     local frame = Instance.new("Frame")
@@ -5191,7 +5302,7 @@ end
 
 function Lunge:_updateHud()
     local cfg = self:_cfg()
-    if not cfg or cfg.enabled ~= true or cfg.showCooldown == false then
+    if not cfg or cfg.enabled == false or cfg.showCooldown == false then
         if self._frame then
             self._frame.Visible = false
         end
@@ -5204,15 +5315,21 @@ function Lunge:_updateHud()
 
     local cd = self:_cooldownSec()
     local rem = self:_remaining()
-    if rem <= 0.05 then
-        self._frame.Visible = false
-        return
-    end
+    local ready = rem <= 0.05
 
     self._frame.Visible = true
-    self._label.Text = string.format("Lunge  %.1fs", rem)
-    if self._barFill then
-        self._barFill.Size = UDim2.new(math.clamp(rem / cd, 0, 1), 0, 1, 0)
+    if ready then
+        self._label.Text = "Lunge — Ready"
+        if self._barFill then
+            self._barFill.BackgroundColor3 = ACCENT
+            self._barFill.Size = UDim2.new(1, 0, 1, 0)
+        end
+    else
+        self._label.Text = string.format("Lunge  %.1fs", rem)
+        if self._barFill then
+            self._barFill.BackgroundColor3 = Color3.fromRGB(200, 90, 90)
+            self._barFill.Size = UDim2.new(math.clamp(rem / cd, 0, 1), 0, 1, 0)
+        end
     end
 end
 
@@ -5295,10 +5412,12 @@ end
 function Lunge:start()
     self:stop()
     local cfg = self:_cfg()
-    if not cfg or cfg.enabled ~= true then
+    if not cfg or cfg.enabled == false then
         return
     end
     self:_bindInput()
+    self:_ensureGui()
+    self:_updateHud()
     local rs = self.app.services.RunService
     self._tickConn = rs.RenderStepped:Connect(function()
         if not self:_alive() then
@@ -5324,7 +5443,7 @@ end
 
 function Lunge:sync()
     local cfg = self:_cfg()
-    if cfg and cfg.enabled == true then
+    if cfg and cfg.enabled ~= false then
         if not self._tickConn then
             self:start()
         else
@@ -5864,8 +5983,9 @@ function UI.build(ctx)
     Move:Slider("Cooldown (s)", 1, 15, lg.cooldownSec or 5, function(v)
         lg.cooldownSec = tonumber(v) or 5
     end, 0)
-    Move:Toggle("Show cooldown HUD", lg.showCooldown ~= false, function(v)
+    Move:Toggle("Show lunge HUD", lg.showCooldown ~= false, function(v)
         lg.showCooldown = v == true
+        syncLunge()
     end)
 
     return {
@@ -12528,7 +12648,7 @@ for path, src in pairs(files) do
 	writefile(full, src)
 	print("[HiveLine] wrote", full)
 end
-writefile(ROOT .. "/VERSION.txt", "v120")
+writefile(ROOT .. "/VERSION.txt", "v121")
 getgenv().BSS_ROOT = ROOT
 local chunk = loadstring(files["init.lua"], ROOT .. "/init.lua")
 if chunk then

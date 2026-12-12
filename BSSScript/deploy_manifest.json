@@ -1,5 +1,5 @@
 {
-  "version": "v120",
+  "version": "v121",
   "files": [
     "init.lua",
     "Shared/KillPrevious.lua",
@@ -8,6 +8,7 @@
     "Games/Dropzone/init.lua",
     "Games/Dropzone/Config/Default.lua",
     "Games/Dropzone/Core/DrawingUtil.lua",
+    "Games/Dropzone/Core/FovRing.lua",
     "Games/Dropzone/Game/DropzoneApi.lua",
     "Games/Dropzone/Game/Ballistics.lua",
     "Games/Dropzone/Features/LootEsp.lua",

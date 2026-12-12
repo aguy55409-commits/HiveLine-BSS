@@ -43,7 +43,7 @@ function SilentAim.new(app)
         _stickyNeedRelease = false,
         _active = false,
         DrawingUtil = nil,
-        _fov = nil,
+        _fovRing = nil,
         _vizConn = nil,
         _vizHasTarget = false,
     }, SilentAim)
@@ -57,65 +57,39 @@ function SilentAim:_cfg()
     return self.app.config and self.app.config.combat
 end
 
-function SilentAim:_du()
-    if self.DrawingUtil then
-        return self.DrawingUtil
+function SilentAim:_ensureFovRing()
+    if self._fovRing then
+        return self._fovRing
     end
-    if self.app.import then
-        self.DrawingUtil = self.app.import("Games/Dropzone/Core/DrawingUtil.lua")
+    if not self.app.import then
+        return nil
     end
-    return self.DrawingUtil
+    local FovRing = self.app.import("Games/Dropzone/Core/FovRing.lua")
+    self._fovRing = FovRing.new(self.app, "HiveLineDzFovSilent", SILENT_ACCENT)
+    return self._fovRing
 end
 
 function SilentAim:_destroyVisuals()
-    local du = self:_du()
-    if self._fov then
-        if du then
-            du.destroy(self._fov)
-        end
-        self._fov = nil
+    if self._fovRing then
+        self._fovRing:destroy()
+        self._fovRing = nil
     end
-end
-
-function SilentAim:_ensureFov()
-    local du = self:_du()
-    if not du or not du.available() then
-        return nil
-    end
-    if self._fov then
-        return self._fov
-    end
-    self._fov = du.circle({
-        Radius = 80,
-        Thickness = 3.2,
-        Color = SILENT_ACCENT,
-        Transparency = 0,
-    })
-    return self._fov
 end
 
 function SilentAim:_drawFovRing()
     local cfg = self:_cfg()
+    local ring = self:_ensureFovRing()
     if not cfg or cfg.silentAim ~= true or cfg.silentShowFov == false then
-        if self._fov then
-            self._fov.Visible = false
+        if ring then
+            ring:hide()
         end
         return
     end
 
     local camera = self.app.services.Workspace.CurrentCamera
-    local circle = self:_ensureFov()
-    if not circle or not camera then
+    if not ring or not camera then
         return
     end
-
-    local vs = camera.ViewportSize
-    local center = Vector2.new(vs.X * 0.5, vs.Y * 0.5)
-    local radius = tonumber(cfg.silentFov) or 120
-    circle.Position = center
-    circle.Radius = radius
-    circle.Thickness = 3.2
-    circle.Transparency = 0
 
     local color
     if self._vizHasTarget then
@@ -123,11 +97,7 @@ function SilentAim:_drawFovRing()
     else
         color = SILENT_ACCENT
     end
-    circle.Color = color
-    circle.Visible = true
-    if circle.Filled ~= nil then
-        circle.Filled = false
-    end
+    ring:update(camera, tonumber(cfg.silentFov) or 120, color, true)
 end
 
 function SilentAim:_vizTick()

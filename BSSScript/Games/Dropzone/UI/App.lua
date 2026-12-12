@@ -525,8 +525,9 @@ function UI.build(ctx)
     Move:Slider("Cooldown (s)", 1, 15, lg.cooldownSec or 5, function(v)
         lg.cooldownSec = tonumber(v) or 5
     end, 0)
-    Move:Toggle("Show cooldown HUD", lg.showCooldown ~= false, function(v)
+    Move:Toggle("Show lunge HUD", lg.showCooldown ~= false, function(v)
         lg.showCooldown = v == true
+        syncLunge()
     end)
 
     return {

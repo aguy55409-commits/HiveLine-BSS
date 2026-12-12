@@ -113,7 +113,8 @@ function Lunge:_ensureGui()
     gui.Name = GUI_NAME
     gui.ResetOnSpawn = false
     gui.IgnoreGuiInset = true
-    gui.DisplayOrder = 8
+    gui.DisplayOrder = 210
+    gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     gui.Parent = pg
 
     local frame = Instance.new("Frame")
@@ -164,7 +165,7 @@ end
 
 function Lunge:_updateHud()
     local cfg = self:_cfg()
-    if not cfg or cfg.enabled ~= true or cfg.showCooldown == false then
+    if not cfg or cfg.enabled == false or cfg.showCooldown == false then
         if self._frame then
             self._frame.Visible = false
         end
@@ -177,15 +178,21 @@ function Lunge:_updateHud()
 
     local cd = self:_cooldownSec()
     local rem = self:_remaining()
-    if rem <= 0.05 then
-        self._frame.Visible = false
-        return
-    end
+    local ready = rem <= 0.05
 
     self._frame.Visible = true
-    self._label.Text = string.format("Lunge  %.1fs", rem)
-    if self._barFill then
-        self._barFill.Size = UDim2.new(math.clamp(rem / cd, 0, 1), 0, 1, 0)
+    if ready then
+        self._label.Text = "Lunge — Ready"
+        if self._barFill then
+            self._barFill.BackgroundColor3 = ACCENT
+            self._barFill.Size = UDim2.new(1, 0, 1, 0)
+        end
+    else
+        self._label.Text = string.format("Lunge  %.1fs", rem)
+        if self._barFill then
+            self._barFill.BackgroundColor3 = Color3.fromRGB(200, 90, 90)
+            self._barFill.Size = UDim2.new(math.clamp(rem / cd, 0, 1), 0, 1, 0)
+        end
     end
 end
 
@@ -268,10 +275,12 @@ end
 function Lunge:start()
     self:stop()
     local cfg = self:_cfg()
-    if not cfg or cfg.enabled ~= true then
+    if not cfg or cfg.enabled == false then
         return
     end
     self:_bindInput()
+    self:_ensureGui()
+    self:_updateHud()
     local rs = self.app.services.RunService
     self._tickConn = rs.RenderStepped:Connect(function()
         if not self:_alive() then
@@ -297,7 +306,7 @@ end
 
 function Lunge:sync()
     local cfg = self:_cfg()
-    if cfg and cfg.enabled == true then
+    if cfg and cfg.enabled ~= false then
         if not self._tickConn then
             self:start()
         else

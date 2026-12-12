@@ -197,7 +197,7 @@ return function(ctx)
     if state.config.viewmodel and state.config.viewmodel.enabled then
         state.viewmodel:start()
     end
-    if state.config.lunge and state.config.lunge.enabled then
+    if state.config.lunge and state.config.lunge.enabled ~= false then
         state.lunge:start()
     end
 

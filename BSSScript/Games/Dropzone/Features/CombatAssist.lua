@@ -36,7 +36,7 @@ function CombatAssist.new(app)
         _conn = nil,
         _bound = false,
         _inputConns = {},
-        _fov = nil,
+        _fovRing = nil,
         _targetModel = nil,
         _stickyTarget = nil,
         _stickyNeedRelease = false,
@@ -58,30 +58,22 @@ function CombatAssist:_du()
     return self.DrawingUtil
 end
 
-function CombatAssist:_ensureFov()
-    local du = self:_du()
-    if not du or not du.available() then
+function CombatAssist:_ensureFovRing()
+    if self._fovRing then
+        return self._fovRing
+    end
+    if not self.app.import then
         return nil
     end
-    if self._fov then
-        return self._fov
-    end
-    self._fov = du.circle({
-        Radius = 80,
-        Thickness = 3.2,
-        Color = ACCENT,
-        Transparency = 0,
-    })
-    return self._fov
+    local FovRing = self.app.import("Games/Dropzone/Core/FovRing.lua")
+    self._fovRing = FovRing.new(self.app, "HiveLineDzFovAim", Color3.fromRGB(90, 225, 115))
+    return self._fovRing
 end
 
 function CombatAssist:_destroyVisuals()
-    local du = self:_du()
-    if self._fov then
-        if du then
-            du.destroy(self._fov)
-        end
-        self._fov = nil
+    if self._fovRing then
+        self._fovRing:destroy()
+        self._fovRing = nil
     end
 end
 
@@ -343,23 +335,16 @@ function CombatAssist:_applyAim(cfg, dt, camera, target)
 end
 
 function CombatAssist:_drawFov(cfg, camera, active)
+    local ring = self:_ensureFovRing()
     if cfg.aimShowFov == false or cfg.aimlock ~= true then
-        if self._fov then
-            self._fov.Visible = false
+        if ring then
+            ring:hide()
         end
         return
     end
-    local circle = self:_ensureFov()
-    if not circle or not camera then
+    if not ring or not camera then
         return
     end
-    local vs = camera.ViewportSize
-    local center = Vector2.new(vs.X * 0.5, vs.Y * 0.5)
-    local radius = cfg.aimFov or 120
-    circle.Position = center
-    circle.Radius = radius
-    circle.Thickness = 3.2
-    circle.Transparency = 0
 
     local color
     if not active then
@@ -369,11 +354,7 @@ function CombatAssist:_drawFov(cfg, camera, active)
     else
         color = Color3.fromRGB(90, 225, 115)
     end
-    circle.Color = color
-    circle.Visible = true
-    if circle.Filled ~= nil then
-        circle.Filled = false
-    end
+    ring:update(camera, cfg.aimFov or 120, color, true)
 end
 
 function CombatAssist:_tick(dt)
@@ -385,8 +366,8 @@ function CombatAssist:_tick(dt)
         self._targetModel = nil
         self._stickyTarget = nil
         self._stickyNeedRelease = false
-        if self._fov then
-            self._fov.Visible = false
+        if self._fovRing then
+            self._fovRing:hide()
         end
         return
     end
