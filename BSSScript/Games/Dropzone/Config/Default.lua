@@ -57,7 +57,8 @@ return {
         chamsTransparency = 45,
         drawTransparency = 0,
         maxLabels = 60,
-        refreshHz = 60,
+        refreshSec = 3, -- chams roster rescan (chams-only mode)
+        refreshHz = 60, -- legacy draw overlay mode if enabled
     },
     combat = {
         killFeed = true,

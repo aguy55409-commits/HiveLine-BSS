@@ -1,6 +1,6 @@
 -- HiveLine deploy + load (generated)
-getgenv().HIVELINE_VERSION = "v103"
-print("[HiveLine] deploying v103 bundle to HiveLine/")
+getgenv().HIVELINE_VERSION = "v104"
+print("[HiveLine] deploying v104 bundle to HiveLine/")
 local ROOT = "HiveLine"
 local files = {
 	["init.lua"] = [=[
@@ -737,7 +737,8 @@ return {
         chamsTransparency = 45,
         drawTransparency = 0,
         maxLabels = 60,
-        refreshHz = 60,
+        refreshSec = 3, -- chams roster rescan (chams-only mode)
+        refreshHz = 60, -- legacy draw overlay mode if enabled
     },
     combat = {
         killFeed = true,
@@ -1741,6 +1742,64 @@ function PlayerEsp:_drawAlpha(cfg)
     return math.clamp(t / 100, 0, 0.95)
 end
 
+function PlayerEsp:_refreshSec()
+    local cfg = self.app.config.playerEsp or {}
+    local sec = tonumber(cfg.refreshSec)
+    if sec then
+        return math.clamp(sec, 1, 30)
+    end
+    return 3
+end
+
+function PlayerEsp:_chamsOnlyMode(cfg)
+    if not cfg or cfg.chams ~= true then
+        return false
+    end
+    local tagsOn = cfg.showTags ~= false
+        and (
+            cfg.showName ~= false
+            or cfg.showDistance ~= false
+            or cfg.showHealth ~= false
+            or cfg.showWeapon ~= false
+            or cfg.showTeam ~= false
+        )
+    return not tagsOn and not cfg.skeleton and not cfg.box and not cfg.tracers and not cfg.healthBar
+end
+
+function PlayerEsp:_collectModels(localPlayer)
+    local out = {}
+    local seen = {}
+    local function add(m)
+        if not m or not m:IsA("Model") or seen[m] then
+            return
+        end
+        if localPlayer and m.Name == localPlayer.Name then
+            return
+        end
+        seen[m] = true
+        out[#out + 1] = m
+    end
+
+    local ws = self.app.services.Workspace
+    local live = self.app.gameApi and self.app.gameApi:liveFolder()
+    if not live then
+        live = ws:FindFirstChild("Live")
+    end
+    if live then
+        for _, c in ipairs(live:GetChildren()) do
+            add(c)
+        end
+    end
+
+    for _, plr in ipairs(self.app.services.Players:GetPlayers()) do
+        if plr ~= localPlayer then
+            add(plr.Character)
+        end
+    end
+
+    return out
+end
+
 function PlayerEsp:_myTeamId()
     local lp = self.app.services.Players.LocalPlayer
     local live = self.app.gameApi and self.app.gameApi:liveFolder()
@@ -2092,11 +2151,10 @@ function PlayerEsp:_tick()
         return
     end
     local folder = self:_ensureFolder()
-    local live = self.app.gameApi and self.app.gameApi:liveFolder()
     local localPlayer = self.app.services.Players.LocalPlayer
     local myRoot = self.app.player:root()
     local camera = self.app.services.Workspace.CurrentCamera
-    if not folder or not live or not myRoot or not camera then
+    if not folder or not myRoot or not camera then
         return
     end
 
@@ -2110,7 +2168,7 @@ function PlayerEsp:_tick()
     local used = {}
     local count = 0
 
-    for _, model in ipairs(live:GetChildren()) do
+    for _, model in ipairs(self:_collectModels(localPlayer)) do
         if count >= maxLabels then
             break
         end
@@ -2293,17 +2351,41 @@ end
 
 function PlayerEsp:start()
     self:stop()
-    self._conn = self.app.services.RunService.RenderStepped:Connect(function()
-        if not self:_alive() then
-            return
-        end
+    local cfg = self.app.config.playerEsp or {}
+    self._acc = 0
+    local rs = self.app.services.RunService
+
+    local function runTick()
         local ok, err = pcall(function()
             self:_tick()
         end)
         if not ok then
             warn("[HiveLine/Dropzone] PlayerEsp", err)
         end
-    end)
+    end
+
+    if self:_chamsOnlyMode(cfg) then
+        self._conn = rs.Heartbeat:Connect(function(dt)
+            if not self:_alive() then
+                return
+            end
+            self._acc += dt
+            if self._acc < self:_refreshSec() then
+                return
+            end
+            self._acc = 0
+            runTick()
+        end)
+        task.defer(runTick)
+    else
+        self._conn = rs.RenderStepped:Connect(function()
+            if not self:_alive() then
+                return
+            end
+            runTick()
+        end)
+        task.defer(runTick)
+    end
 end
 
 function PlayerEsp:stop()
@@ -3827,6 +3909,10 @@ function UI.build(ctx)
     end, 0)
     Esp:Slider("Fade", 10, 90, pe.chamsTransparency or 45, function(v)
         pe.chamsTransparency = tonumber(v) or 45
+    end, 0)
+    Esp:Slider("Refresh (sec)", 1, 15, pe.refreshSec or 3, function(v)
+        pe.refreshSec = tonumber(v) or 3
+        syncPlayers()
     end, 0)
     Esp:Toggle("Team colors", pe.teamColor ~= false, function(v)
         pe.teamColor = v == true
@@ -10722,7 +10808,7 @@ for path, src in pairs(files) do
 	writefile(full, src)
 	print("[HiveLine] wrote", full)
 end
-writefile(ROOT .. "/VERSION.txt", "v103")
+writefile(ROOT .. "/VERSION.txt", "v104")
 getgenv().BSS_ROOT = ROOT
 local chunk = loadstring(files["init.lua"], ROOT .. "/init.lua")
 if chunk then
