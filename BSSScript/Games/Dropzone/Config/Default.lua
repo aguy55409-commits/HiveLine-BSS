@@ -56,7 +56,7 @@ return {
         chams = true,
         chamsTransparency = 45,
         drawTransparency = 0,
-        maxLabels = 60,
+        maxLabels = 100,
         refreshSec = 3, -- chams roster rescan (chams-only mode)
         refreshHz = 60, -- legacy draw overlay mode if enabled
     },

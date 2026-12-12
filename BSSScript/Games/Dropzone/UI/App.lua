@@ -228,10 +228,7 @@ function UI.build(ctx)
     Esp:Slider("Fade", 10, 90, pe.chamsTransparency or 45, function(v)
         pe.chamsTransparency = tonumber(v) or 45
     end, 0)
-    Esp:Slider("Refresh (sec)", 1, 15, pe.refreshSec or 3, function(v)
-        pe.refreshSec = tonumber(v) or 3
-        syncPlayers()
-    end, 0)
+    Esp:Label("Chams refresh: every Heartbeat")
     Esp:Toggle("Team colors", pe.teamColor ~= false, function(v)
         pe.teamColor = v == true
     end)

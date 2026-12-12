@@ -47,7 +47,43 @@ function PlayerEsp.new(app)
         _chams = {},
         _draw = {},
         _myTeam = nil,
+        _extraConns = {},
     }, PlayerEsp)
+end
+
+function PlayerEsp:_modelRoot(model)
+    if not model then
+        return nil
+    end
+    local hrp = model:FindFirstChild("HumanoidRootPart")
+    if hrp and hrp:IsA("BasePart") then
+        return hrp
+    end
+    local head = model:FindFirstChild("Head")
+    if head and head:IsA("BasePart") then
+        return head
+    end
+    if model.PrimaryPart and model.PrimaryPart:IsA("BasePart") then
+        return model.PrimaryPart
+    end
+    return model:FindFirstChildWhichIsA("BasePart", true)
+end
+
+function PlayerEsp:_liveFolder()
+    local ws = self.app.services.Workspace
+    local live = self.app.gameApi and self.app.gameApi:liveFolder()
+    return live or ws:FindFirstChild("Live")
+end
+
+function PlayerEsp:_modelKey(model)
+    if not model then
+        return nil
+    end
+    local uid = model:GetAttribute("UserId")
+    if type(uid) == "number" then
+        return "u:" .. tostring(uid)
+    end
+    return "n:" .. model.Name
 end
 
 function PlayerEsp:_alive()
@@ -175,36 +211,70 @@ end
 
 function PlayerEsp:_collectModels(localPlayer)
     local out = {}
-    local seen = {}
+    local seenInst = {}
+    local seenKey = {}
+    local live = self:_liveFolder()
+    local Players = self.app.services.Players
+
     local function add(m)
-        if not m or not m:IsA("Model") or seen[m] then
+        if not m or not m:IsA("Model") then
             return
         end
-        if localPlayer and m.Name == localPlayer.Name then
+        if seenInst[m] then
             return
         end
-        seen[m] = true
+        if localPlayer and (m.Name == localPlayer.Name or m:GetAttribute("UserId") == localPlayer.UserId) then
+            return
+        end
+        local key = self:_modelKey(m)
+        if key and seenKey[key] then
+            return
+        end
+        seenInst[m] = true
+        if key then
+            seenKey[key] = m
+        end
         out[#out + 1] = m
     end
 
-    local ws = self.app.services.Workspace
-    local live = self.app.gameApi and self.app.gameApi:liveFolder()
-    if not live then
-        live = ws:FindFirstChild("Live")
-    end
     if live then
         for _, c in ipairs(live:GetChildren()) do
-            add(c)
+            if c:IsA("Model") then
+                add(c)
+            end
         end
     end
 
-    for _, plr in ipairs(self.app.services.Players:GetPlayers()) do
+    for _, plr in ipairs(Players:GetPlayers()) do
         if plr ~= localPlayer then
-            add(plr.Character)
+            local fromLive = live and live:FindFirstChild(plr.Name)
+            if fromLive and fromLive:IsA("Model") then
+                add(fromLive)
+            elseif plr.Character then
+                add(plr.Character)
+            end
         end
     end
 
     return out
+end
+
+function PlayerEsp:_sortModelsByDistance(models, origin)
+    if typeof(origin) ~= "Vector3" then
+        return models
+    end
+    table.sort(models, function(a, b)
+        local pa = self:_modelRoot(a)
+        local pb = self:_modelRoot(b)
+        if not pa then
+            return false
+        end
+        if not pb then
+            return true
+        end
+        return (pa.Position - origin).Magnitude < (pb.Position - origin).Magnitude
+    end)
+    return models
 end
 
 function PlayerEsp:_myTeamId()
@@ -561,9 +631,10 @@ function PlayerEsp:_tick()
     local localPlayer = self.app.services.Players.LocalPlayer
     local myRoot = self.app.player:root()
     local camera = self.app.services.Workspace.CurrentCamera
-    if not folder or not myRoot or not camera then
+    if not folder or not camera then
         return
     end
+    local origin = myRoot and myRoot.Position or camera.CFrame.Position
 
     local myTeam = self:_myTeamId()
     local maxDist = cfg.maxDistance or 600
@@ -575,24 +646,30 @@ function PlayerEsp:_tick()
     local used = {}
     local count = 0
 
-    for _, model in ipairs(self:_collectModels(localPlayer)) do
+    local models = self:_sortModelsByDistance(self:_collectModels(localPlayer), origin)
+    for _, model in ipairs(models) do
         if count >= maxLabels then
             break
         end
-        if model:IsA("Model") and model.Name ~= localPlayer.Name then
+        if model:IsA("Model") then
             local hum = model:FindFirstChildOfClass("Humanoid")
-            local hrp = model:FindFirstChild("HumanoidRootPart")
+            local hrp = self:_modelRoot(model)
             local head = model:FindFirstChild("Head")
             local isBot = model:GetAttribute("IsBot") == true
             local teamId = model:GetAttribute("TeamId")
             local teammate = cfg.hideTeammates == true and myTeam ~= nil and teamId ~= nil and teamId == myTeam
-            local skip = not hum
-                or not hrp
-                or hum.Health <= 0
+            local chamsOnly = self:_chamsOnlyMode(cfg)
+            local skip = not hrp
                 or (isBot and cfg.showBots == false)
                 or teammate
+            if hum and hum.Health <= 0 then
+                skip = true
+            end
+            if chamsOnly and hrp and not hum then
+                skip = false
+            end
             if not skip then
-                local delta = hrp.Position - myRoot.Position
+                local delta = hrp.Position - origin
                 local distSq = delta.X * delta.X + delta.Y * delta.Y + delta.Z * delta.Z
                 if distSq <= maxDistSq then
                     local dist = math.sqrt(distSq)
@@ -756,10 +833,33 @@ function PlayerEsp:_tick()
     end
 end
 
+function PlayerEsp:_hookRoster(runTick)
+    local Players = self.app.services.Players
+    self._extraConns[#self._extraConns + 1] = Players.PlayerAdded:Connect(function(plr)
+        self._extraConns[#self._extraConns + 1] = plr.CharacterAdded:Connect(function()
+            task.defer(runTick)
+        end)
+        task.defer(runTick)
+    end)
+    for _, plr in ipairs(Players:GetPlayers()) do
+        self._extraConns[#self._extraConns + 1] = plr.CharacterAdded:Connect(function()
+            task.defer(runTick)
+        end)
+    end
+    local live = self:_liveFolder()
+    if live then
+        self._extraConns[#self._extraConns + 1] = live.ChildAdded:Connect(function()
+            task.defer(runTick)
+        end)
+        self._extraConns[#self._extraConns + 1] = live.ChildRemoved:Connect(function()
+            task.defer(runTick)
+        end)
+    end
+end
+
 function PlayerEsp:start()
     self:stop()
     local cfg = self.app.config.playerEsp or {}
-    self._acc = 0
     local rs = self.app.services.RunService
 
     local function runTick()
@@ -771,16 +871,13 @@ function PlayerEsp:start()
         end
     end
 
+    self:_hookRoster(runTick)
+
     if self:_chamsOnlyMode(cfg) then
-        self._conn = rs.Heartbeat:Connect(function(dt)
+        self._conn = rs.Heartbeat:Connect(function()
             if not self:_alive() then
                 return
             end
-            self._acc += dt
-            if self._acc < self:_refreshSec() then
-                return
-            end
-            self._acc = 0
             runTick()
         end)
         task.defer(runTick)
@@ -800,6 +897,12 @@ function PlayerEsp:stop()
         self._conn:Disconnect()
         self._conn = nil
     end
+    for _, c in ipairs(self._extraConns) do
+        pcall(function()
+            c:Disconnect()
+        end)
+    end
+    self._extraConns = {}
     self:_clear()
     if self._folder then
         pcall(function()
