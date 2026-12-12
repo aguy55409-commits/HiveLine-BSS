@@ -490,6 +490,12 @@ function UI.build(ctx)
     silentFold:Toggle("Visible check", cb.silentVisibleOnly == true, function(v)
         cb.silentVisibleOnly = v == true
     end)
+    silentFold:Toggle("Ballistic correction", cb.silentBallistics ~= false, function(v)
+        cb.silentBallistics = v == true
+    end)
+    silentFold:Toggle("Redirect gun raycasts", cb.silentRaycast ~= false, function(v)
+        cb.silentRaycast = v == true
+    end)
 
     Combat:Toggle("Team check (both)", cb.aimTeamCheck ~= false, function(v)
         cb.aimTeamCheck = v == true

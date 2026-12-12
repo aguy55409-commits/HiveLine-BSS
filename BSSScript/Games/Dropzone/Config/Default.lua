@@ -81,6 +81,8 @@ return {
         silentVisibleOnly = false,
         silentShowFov = true,
         silentPart = "Head",
+        silentBallistics = true,
+        silentRaycast = true,
     },
     viewmodel = {
         enabled = true,

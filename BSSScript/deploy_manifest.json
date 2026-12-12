@@ -1,5 +1,5 @@
 {
-  "version": "v117",
+  "version": "v118",
   "files": [
     "init.lua",
     "Shared/KillPrevious.lua",

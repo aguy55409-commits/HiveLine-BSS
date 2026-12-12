@@ -1,6 +1,6 @@
 -- HiveLine deploy + load (generated)
-getgenv().HIVELINE_VERSION = "v117"
-print("[HiveLine] deploying v117 bundle to HiveLine/")
+getgenv().HIVELINE_VERSION = "v118"
+print("[HiveLine] deploying v118 bundle to HiveLine/")
 local ROOT = "HiveLine"
 local files = {
 	["init.lua"] = [=[
@@ -779,6 +779,8 @@ return {
         silentVisibleOnly = false,
         silentShowFov = true,
         silentPart = "Head",
+        silentBallistics = true,
+        silentRaycast = true,
     },
     viewmodel = {
         enabled = true,
@@ -3720,7 +3722,15 @@ local function keyIsOrigin(kn)
 end
 
 local function keyIsHit(kn)
-    return kn:find("hit", 1, true) or kn:find("impact", 1, true) or kn == "end"
+    return kn:find("hit", 1, true)
+        or kn:find("impact", 1, true)
+        or kn == "end"
+        or kn:find("point", 1, true)
+        or kn:find("target", 1, true)
+end
+
+local function keyIsCFrame(kn)
+    return kn == "cframe" or kn:find("cf", 1, true) or kn:find("rot", 1, true)
 end
 
 function SilentAim.new(app)
@@ -4063,6 +4073,23 @@ function SilentAim:_targetAimPoint(cfg)
     return part.Position, model
 end
 
+function SilentAim:_aimPointAt(origin, cfg)
+    local targetPos, model = self:_targetAimPoint(cfg)
+    if not targetPos or not model then
+        return nil
+    end
+    if cfg.silentBallistics ~= false and self.app.gameApi and typeof(origin) == "Vector3" then
+        local api = self.app.gameApi
+        local hrp = model:FindFirstChild("HumanoidRootPart")
+        local vel = hrp and hrp.AssemblyLinearVelocity or Vector3.zero
+        local predicted = api:predictAimPoint(origin, targetPos, vel, api:getEquippedWeaponId())
+        if typeof(predicted) == "Vector3" then
+            return predicted
+        end
+    end
+    return targetPos
+end
+
 function SilentAim:_firing()
     local cfg = self:_cfg()
     if cfg and cfg.silentWhileFiring == false then
@@ -4117,11 +4144,23 @@ function SilentAim:_findOriginInValue(val, depth)
     return nil
 end
 
+function SilentAim:_directionTo(origin, targetPos, priorDir)
+    local delta = targetPos - origin
+    if delta.Magnitude < 0.01 then
+        return priorDir
+    end
+    local unit = delta.Unit
+    if typeof(priorDir) == "Vector3" then
+        local mag = priorDir.Magnitude
+        if mag > 1.5 then
+            return unit * mag
+        end
+    end
+    return unit
+end
+
 function SilentAim:_patchValue(val, origin, targetPos, depth)
     if depth > MAX_DEPTH then
-        return
-    end
-    if typeof(val) == "Vector3" then
         return
     end
     if type(val) ~= "table" then
@@ -4140,32 +4179,52 @@ function SilentAim:_patchValue(val, origin, targetPos, depth)
     if not base then
         base = origin
     end
-    if not base then
+    if not base or typeof(targetPos) ~= "Vector3" then
         return
     end
 
-    local delta = targetPos - base
-    if delta.Magnitude < 0.01 then
-        return
+    local unitDir = self:_directionTo(base, targetPos, nil)
+
+    local n = #val
+    if n > 0 then
+        for i = 1, n do
+            self:_patchNode(val[i], base, targetPos, unitDir, depth + 1)
+        end
     end
-    local unit = delta.Unit
 
     for k, v in pairs(val) do
-        local kn = string.lower(tostring(k))
-        if typeof(v) == "Vector3" then
-            if keyIsDirection(kn) then
-                local mag = v.Magnitude
-                if mag > 1.5 then
-                    val[k] = unit * mag
-                else
-                    val[k] = unit
-                end
-            elseif keyIsHit(kn) then
-                val[k] = targetPos
-            end
-        elseif type(v) == "table" then
-            self:_patchValue(v, base, targetPos, depth + 1)
+        if type(k) ~= "number" or k < 1 or k > n then
+            self:_patchNode(v, base, targetPos, unitDir, depth + 1, k, val)
         end
+    end
+end
+
+function SilentAim:_patchNode(v, base, targetPos, unitDir, depth, key, parent)
+    if depth > MAX_DEPTH then
+        return
+    end
+    if typeof(v) == "Vector3" then
+        if type(key) == "string" then
+            local kn = string.lower(key)
+            if keyIsDirection(kn) and parent then
+                parent[key] = self:_directionTo(base, targetPos, v)
+            elseif keyIsHit(kn) and parent then
+                parent[key] = targetPos
+            elseif keyIsOrigin(kn) and not base and parent then
+                base = v
+            end
+        end
+        return
+    end
+    if typeof(v) == "CFrame" and type(key) == "string" and parent then
+        local kn = string.lower(key)
+        if keyIsCFrame(kn) or keyIsDirection(kn) then
+            parent[key] = CFrame.lookAt(base, targetPos)
+        end
+        return
+    end
+    if type(v) == "table" then
+        self:_patchValue(v, base, targetPos, depth)
     end
 end
 
@@ -4174,28 +4233,87 @@ function SilentAim:_patchFireArgs(args)
     if not cfg then
         return args
     end
-    local targetPos = select(1, self:_targetAimPoint(cfg))
-    if not targetPos then
-        return args
-    end
 
     local camera = self.app.services.Workspace.CurrentCamera
-    local fallbackOrigin = camera and camera.CFrame.Position
+    local api = self.app.gameApi
+    local fallbackOrigin = (api and api:muzzleOrigin(camera)) or (camera and camera.CFrame.Position)
+
+    if #args >= 2 and typeof(args[1]) == "Vector3" and typeof(args[2]) == "Vector3" then
+        local origin = args[1]
+        local aim = self:_aimPointAt(origin, cfg) or self:_aimPointAt(fallbackOrigin, cfg)
+        if aim then
+            args[2] = self:_directionTo(origin, aim, args[2])
+        end
+    end
 
     for i = 1, #args do
         local a = args[i]
         local origin = self:_findOriginInValue(a, 0) or fallbackOrigin
-        if type(a) == "table" then
-            self:_patchValue(a, origin, targetPos, 0)
-        elseif typeof(a) == "Vector3" and origin and i == 2 then
-            -- Some remotes pass (origin, direction) as bare vectors
-            local d = targetPos - origin
-            if d.Magnitude > 0.01 then
-                args[i] = d.Unit
+        local targetPos = self:_aimPointAt(origin, cfg)
+        if not targetPos then
+            targetPos = self:_aimPointAt(fallbackOrigin, cfg)
+            origin = fallbackOrigin
+        end
+        if targetPos and origin then
+            if type(a) == "table" then
+                self:_patchValue(a, origin, targetPos, 0)
+            elseif typeof(a) == "Vector3" and i >= 2 then
+                args[i] = self:_directionTo(origin, targetPos, a)
             end
         end
     end
     return args
+end
+
+function SilentAim:_rayFromWeapon(origin)
+    if typeof(origin) ~= "Vector3" then
+        return false
+    end
+    local camera = self.app.services.Workspace.CurrentCamera
+    if not camera then
+        return false
+    end
+    local api = self.app.gameApi
+    local muzzle = api and api:muzzleOrigin(camera)
+    if muzzle and (origin - muzzle).Magnitude <= 40 then
+        return true
+    end
+    if (origin - camera.CFrame.Position).Magnitude <= 40 then
+        return true
+    end
+    local root = self.app.player:root()
+    if root and (origin - root.Position).Magnitude <= 45 then
+        return true
+    end
+    return false
+end
+
+function SilentAim:_patchRaycastArgs(args)
+    if typeof(args[1]) ~= "Vector3" or typeof(args[2]) ~= "Vector3" then
+        return args
+    end
+    local origin = args[1]
+    if not self:_rayFromWeapon(origin) then
+        return args
+    end
+    local cfg = self:_cfg()
+    if not cfg then
+        return args
+    end
+    local aim = self:_aimPointAt(origin, cfg)
+    if not aim then
+        return args
+    end
+    args[2] = self:_directionTo(origin, aim, args[2])
+    return args
+end
+
+function SilentAim:_shouldPatchRay()
+    local cfg = self:_cfg()
+    if not cfg or cfg.silentRaycast == false then
+        return false
+    end
+    return self:_shouldPatch()
 end
 
 function SilentAim:_ensureRemote()
@@ -4222,15 +4340,23 @@ function SilentAim:_installHook()
     end
 
     local selfRef = self
+    local workspace = self.app.services.Workspace
     local old
-    old = hookmetamethod(game, "__namecall", function(self, ...)
+    old = hookmetamethod(game, "__namecall", function(obj, ...)
         local method = getnamecallmethod()
-        if method == "FireServer" and self == remote and selfRef._active and selfRef:_shouldPatch() then
-            local args = { ... }
-            selfRef:_patchFireArgs(args)
-            return old(self, table.unpack(args))
+        if selfRef._active and selfRef:_alive() then
+            if method == "FireServer" and obj == remote and selfRef:_shouldPatch() then
+                local args = { ... }
+                selfRef:_patchFireArgs(args)
+                return old(obj, table.unpack(args))
+            end
+            if method == "Raycast" and obj == workspace and selfRef:_shouldPatchRay() then
+                local args = { ... }
+                selfRef:_patchRaycastArgs(args)
+                return old(obj, table.unpack(args))
+            end
         end
-        return old(self, ...)
+        return old(obj, ...)
     end)
     self._oldNamecall = old
     self._hooked = true
@@ -5749,6 +5875,12 @@ function UI.build(ctx)
     end)
     silentFold:Toggle("Visible check", cb.silentVisibleOnly == true, function(v)
         cb.silentVisibleOnly = v == true
+    end)
+    silentFold:Toggle("Ballistic correction", cb.silentBallistics ~= false, function(v)
+        cb.silentBallistics = v == true
+    end)
+    silentFold:Toggle("Redirect gun raycasts", cb.silentRaycast ~= false, function(v)
+        cb.silentRaycast = v == true
     end)
 
     Combat:Toggle("Team check (both)", cb.aimTeamCheck ~= false, function(v)
@@ -12443,7 +12575,7 @@ for path, src in pairs(files) do
 	writefile(full, src)
 	print("[HiveLine] wrote", full)
 end
-writefile(ROOT .. "/VERSION.txt", "v117")
+writefile(ROOT .. "/VERSION.txt", "v118")
 getgenv().BSS_ROOT = ROOT
 local chunk = loadstring(files["init.lua"], ROOT .. "/init.lua")
 if chunk then
