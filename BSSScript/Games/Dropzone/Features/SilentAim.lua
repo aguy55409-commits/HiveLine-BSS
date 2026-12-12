@@ -49,7 +49,17 @@ function SilentAim.new(app)
         _patchPart = nil,
         _patchModel = nil,
         _directHooked = false,
+        _skipRayHook = false,
     }, SilentAim)
+end
+
+function SilentAim:_userInput()
+    local s = self.app and self.app.services
+    local uis = s and s.UserInputService
+    if uis and typeof(uis) == "Instance" and uis:IsA("UserInputService") then
+        return uis
+    end
+    return game:GetService("UserInputService")
 end
 
 function SilentAim:_alive()
@@ -179,8 +189,12 @@ function SilentAim:_isVisible(camera, fromPos, targetModel, aimPart)
     params.FilterDescendantsInstances = filter
     params.IgnoreWater = true
 
-    local result = self.app.services.Workspace:Raycast(origin, delta.Unit * (delta.Magnitude + 1.5), params)
-    if not result or not result.Instance then
+    self._skipRayHook = true
+    local okRay, result = pcall(function()
+        return self.app.services.Workspace:Raycast(origin, delta.Unit * (delta.Magnitude + 1.5), params)
+    end)
+    self._skipRayHook = false
+    if not okRay or not result or not result.Instance then
         return true
     end
     if result.Instance:IsDescendantOf(targetModel) then
@@ -346,11 +360,14 @@ function SilentAim:_firing()
     if cfg and cfg.silentWhileFiring == false then
         return true
     end
-    local uis = self.app.services.UserInputService
-    if not uis then
-        return true
+    local uis = self:_userInput()
+    local ok, pressed = pcall(function()
+        return uis:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+    end)
+    if not ok then
+        return false
     end
-    return uis:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+    return pressed == true
 end
 
 function SilentAim:_shouldPatch()
@@ -582,6 +599,9 @@ function SilentAim:_patchRaycastArgs(args)
 end
 
 function SilentAim:_shouldPatchRay()
+    if self._skipRayHook then
+        return false
+    end
     local cfg = self:_cfg()
     if not cfg or cfg.silentRaycast == false then
         return false
