@@ -1,9 +1,10 @@
 --[[
-  HiveLine entry — always downloads the newest files from GitHub main, then runs.
+  HiveLine entry — downloads newest files from GitHub main, then runs init.
 
   loadstring(game:HttpGet("https://raw.githubusercontent.com/aguy55409-commits/HiveLine-BSS/main/BSSScript/entry.lua?nocache=" .. tostring(os.time()) .. "_" .. tostring(math.random(1, 1e9))))()
 
-  Tip: the ?nocache= on entry.lua matters so your executor does not reuse an old copy of this file.
+  jsDelivr mirror (if raw GitHub is blocked):
+  loadstring(game:HttpGet("https://cdn.jsdelivr.net/gh/aguy55409-commits/HiveLine-BSS@main/BSSScript/entry.lua"))()
 ]]
 
 local REPO = "aguy55409-commits/HiveLine-BSS"
@@ -12,7 +13,11 @@ local SCRIPT_ROOT = "BSSScript"
 local LOCAL_ROOT = "HiveLine"
 
 local Http = game:GetService("HttpService")
-local _restorePrint
+local USER_AGENT = "HiveLine-entry/1.0"
+
+local function warnLine(...)
+    warn("[HiveLine/entry]", ...)
+end
 
 local function bust(url)
     local sep = string.find(url, "?", 1, true) and "&" or "?"
@@ -24,7 +29,7 @@ local function bust(url)
         .. tostring(math.random(1, 1e9))
 end
 
-local function httpGet(url)
+local function httpGetOne(url)
     local target = bust(url)
     local req = (syn and syn.request)
         or (http and http.request)
@@ -36,31 +41,81 @@ local function httpGet(url)
                 Url = target,
                 Method = "GET",
                 Headers = {
+                    ["User-Agent"] = USER_AGENT,
                     ["Cache-Control"] = "no-cache, no-store, must-revalidate",
                     Pragma = "no-cache",
                 },
             })
         end)
         if ok and res and res.Body and #res.Body > 0 then
+            if res.StatusCode and (res.StatusCode < 200 or res.StatusCode >= 300) then
+                return nil
+            end
             return res.Body
         end
     end
-    if game.HttpGet then
-        return game:HttpGet(target)
+    local ok, body = pcall(function()
+        if game.HttpGet then
+            return game:HttpGet(target)
+        end
+        return game:HttpGetAsync(target)
+    end)
+    if ok and type(body) == "string" and #body > 0 then
+        return body
     end
-    return game:HttpGetAsync(target)
+    return nil
+end
+
+local function httpGetAny(urls)
+    for _, url in ipairs(urls) do
+        local body = httpGetOne(url)
+        if body and #body > 0 then
+            return body, url
+        end
+    end
+    return nil, nil
+end
+
+local function fileUrls(gitRef, relPath)
+    local urls = {
+        string.format(
+            "https://cdn.jsdelivr.net/gh/%s@%s/%s/%s",
+            REPO,
+            gitRef,
+            SCRIPT_ROOT,
+            relPath
+        ),
+        string.format(
+            "https://cdn.jsdelivr.net/gh/%s@%s/%s/%s",
+            REPO,
+            "refs/heads/" .. BRANCH,
+            SCRIPT_ROOT,
+            relPath
+        ),
+        string.format(
+            "https://raw.githubusercontent.com/%s/%s/%s/%s",
+            REPO,
+            gitRef,
+            SCRIPT_ROOT,
+            relPath
+        ),
+        string.format(
+            "https://raw.githubusercontent.com/%s/%s/%s/%s",
+            REPO,
+            BRANCH,
+            SCRIPT_ROOT,
+            relPath
+        ),
+    }
+    return urls
 end
 
 local function latestCommitRef()
-    local ok, json = pcall(function()
-        return httpGet(
-            "https://api.github.com/repos/"
-                .. REPO
-                .. "/commits/"
-                .. BRANCH
-        )
-    end)
-    if not ok or type(json) ~= "string" or json == "" then
+    local apiUrls = {
+        "https://api.github.com/repos/" .. REPO .. "/commits/" .. BRANCH,
+    }
+    local json = select(1, httpGetAny(apiUrls))
+    if type(json) ~= "string" or json == "" then
         return BRANCH
     end
     local data = nil
@@ -71,16 +126,6 @@ local function latestCommitRef()
         return data.sha
     end
     return BRANCH
-end
-
-local function rawFileUrl(gitRef, relPath)
-    return string.format(
-        "https://raw.githubusercontent.com/%s/%s/%s/%s",
-        REPO,
-        gitRef,
-        SCRIPT_ROOT,
-        relPath
-    )
 end
 
 local function ensureTree()
@@ -116,6 +161,9 @@ local function writeLocal(rel, body)
     if type(body) ~= "string" or body == "" then
         return false
     end
+    if not writefile then
+        return false
+    end
     if makefolder and isfolder then
         ensureParentDirs(rel)
     end
@@ -124,12 +172,9 @@ local function writeLocal(rel, body)
 end
 
 local function deployFromManifest(gitRef)
-    local manifestSrc = nil
-    pcall(function()
-        manifestSrc = httpGet(rawFileUrl(gitRef, "deploy_manifest.json"))
-    end)
+    local manifestSrc = select(1, httpGetAny(fileUrls(gitRef, "deploy_manifest.json")))
     if type(manifestSrc) ~= "string" or #manifestSrc < 4 then
-        return false, "no manifest"
+        return false, "no manifest (cdn + raw failed)"
     end
 
     local manifest = nil
@@ -137,7 +182,7 @@ local function deployFromManifest(gitRef)
         manifest = Http:JSONDecode(manifestSrc)
     end)
     if not decodeOk or type(manifest) ~= "table" or type(manifest.files) ~= "table" then
-        return false, "bad manifest"
+        return false, "bad manifest json"
     end
 
     local version = manifest.version or "latest"
@@ -150,30 +195,29 @@ local function deployFromManifest(gitRef)
         if type(rel) ~= "string" or rel == "" then
             return false, "bad manifest entry"
         end
-        local body = httpGet(rawFileUrl(gitRef, rel))
+        local body, used = httpGetAny(fileUrls(gitRef, rel))
         if not writeLocal(rel, body) then
-            return false, "empty file: " .. rel
+            return false, "download failed: " .. tostring(rel) .. " (" .. tostring(used) .. ")"
         end
     end
 
     writefile(LOCAL_ROOT .. "/VERSION.txt", tostring(version))
+    warnLine("deployed", version, "ref", gitRef, "files", #manifest.files)
     return true, version
 end
 
 local function deployFromLoader(gitRef)
-    local body = httpGet(rawFileUrl(gitRef, "loader.lua"))
+    local body = select(1, httpGetAny(fileUrls(gitRef, "loader.lua")))
     if type(body) ~= "string" or #body < 50000 then
-        return false
+        return false, "loader download too small or missing"
     end
     local chunk = loadstring(body, "HiveLine-loader")
     if not chunk then
-        return false
-    end
-    if _restorePrint then
-        _restorePrint()
+        return false, "loader compile failed"
     end
     chunk()
-    return true
+    warnLine("ran bundled loader.lua")
+    return true, "loader"
 end
 
 local function runInit()
@@ -194,11 +238,17 @@ local function runInit()
 end
 
 local function bootstrap()
+    if not writefile or not readfile then
+        error("[HiveLine/entry] executor needs writefile + readfile")
+    end
+
     local gitRef = latestCommitRef()
     getgenv().HIVELINE_GIT_REF = gitRef
+    warnLine("git ref", gitRef)
 
     local ok, detail = deployFromManifest(gitRef)
     if not ok and gitRef ~= BRANCH then
+        warnLine("manifest @ sha failed:", detail, "— retry @ main")
         ok, detail = deployFromManifest(BRANCH)
         if ok then
             gitRef = BRANCH
@@ -210,24 +260,25 @@ local function bootstrap()
         return true, "manifest"
     end
 
-    local loaderOk = deployFromLoader(gitRef)
+    warnLine("manifest failed:", detail, "— trying loader.lua")
+    local loaderOk, loaderDetail = deployFromLoader(gitRef)
     if not loaderOk and gitRef ~= BRANCH then
-        loaderOk = deployFromLoader(BRANCH)
+        loaderOk, loaderDetail = deployFromLoader(BRANCH)
     end
     if loaderOk then
         return true, "loader"
     end
 
-    error("[HiveLine] Could not download HiveLine (manifest + loader). Need HttpGet and writefile.")
+    error(
+        "[HiveLine/entry] Could not download HiveLine. "
+            .. tostring(detail)
+            .. " | loader: "
+            .. tostring(loaderDetail)
+            .. ". Try jsDelivr entry mirror or the static loader.lua loadstring."
+    )
 end
 
-local _print = print
-_restorePrint = function()
-    print = _print
-end
-print = function() end
 local bootstrapOk, bootstrapMode = pcall(bootstrap)
-print = _print
 if not bootstrapOk then
     error(bootstrapMode)
 end
