@@ -50,16 +50,10 @@ function SilentAim.new(app)
         _patchModel = nil,
         _directHooked = false,
         _skipRayHook = false,
+        _inVizTick = false,
+        _inTargetPick = false,
+        _hookBusy = false,
     }, SilentAim)
-end
-
-function SilentAim:_userInput()
-    local s = self.app and self.app.services
-    local uis = s and s.UserInputService
-    if uis and typeof(uis) == "Instance" and uis:IsA("UserInputService") then
-        return uis
-    end
-    return game:GetService("UserInputService")
 end
 
 function SilentAim:_alive()
@@ -123,15 +117,22 @@ function SilentAim:_vizTick()
         return
     end
 
-    local camera = self.app.services.Workspace.CurrentCamera
-    local myRoot = self.app.player:root()
-    if camera and myRoot then
-        local model = self:_pickTarget(cfg, camera, myRoot, self:_myTeamId())
-        self._vizHasTarget = model ~= nil
-    else
-        self._vizHasTarget = false
+    self._inVizTick = true
+    local okViz, errViz = pcall(function()
+        local camera = self.app.services.Workspace.CurrentCamera
+        local myRoot = self.app.player:root()
+        if camera and myRoot then
+            local model = self:_pickTarget(cfg, camera, myRoot, self:_myTeamId(), true)
+            self._vizHasTarget = model ~= nil
+        else
+            self._vizHasTarget = false
+        end
+        self:_drawFovRing()
+    end)
+    self._inVizTick = false
+    if not okViz then
+        error(errViz)
     end
-    self:_drawFovRing()
 end
 
 function SilentAim:_myTeamId()
@@ -235,7 +236,7 @@ function SilentAim:_stickyAllowed(model, cfg, myTeam)
     return true
 end
 
-function SilentAim:_pickTarget(cfg, camera, myRoot, myTeam)
+function SilentAim:_pickTarget(cfg, camera, myRoot, myTeam, forViz)
     local live = self.app.gameApi and self.app.gameApi:liveFolder()
     local lp = self.app.services.Players.LocalPlayer
     if not live or not camera or not myRoot or not lp then
@@ -243,9 +244,12 @@ function SilentAim:_pickTarget(cfg, camera, myRoot, myTeam)
     end
     local fov = tonumber(cfg.silentFov) or tonumber(cfg.aimFov) or 120
     local partName = cfg.silentPart or "Head"
-    local needVis = cfg.silentVisibleOnly
-    if needVis == nil then
-        needVis = cfg.aimVisibleOnly == true
+    local needVis = false
+    if forViz ~= true then
+        needVis = cfg.silentVisibleOnly
+        if needVis == nil then
+            needVis = cfg.aimVisibleOnly == true
+        end
     end
 
     local best, bestScore = nil, fov + 1
@@ -324,8 +328,12 @@ function SilentAim:_targetAimPoint(cfg)
     if not cfgCombat then
         return nil, nil
     end
-    local model = self:_resolveTarget(cfgCombat, camera, myRoot, self:_myTeamId())
-    if not model then
+    self._inTargetPick = true
+    local okPick, model = pcall(function()
+        return self:_resolveTarget(cfgCombat, camera, myRoot, self:_myTeamId())
+    end)
+    self._inTargetPick = false
+    if not okPick or not model then
         return nil, nil
     end
     local partName = cfgCombat.silentPart or "Head"
@@ -356,21 +364,23 @@ function SilentAim:_aimPointAt(origin, cfg)
 end
 
 function SilentAim:_firing()
+    if self._inVizTick then
+        return false
+    end
     local cfg = self:_cfg()
     if cfg and cfg.silentWhileFiring == false then
         return true
     end
-    local uis = self:_userInput()
     local ok, pressed = pcall(function()
-        return uis:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+        return game:GetService("UserInputService"):IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
     end)
-    if not ok then
-        return false
-    end
-    return pressed == true
+    return ok and pressed == true
 end
 
 function SilentAim:_shouldPatch()
+    if self._inVizTick or self._inTargetPick then
+        return false
+    end
     if not self._active or not self:_alive() then
         return false
     end
@@ -599,7 +609,7 @@ function SilentAim:_patchRaycastArgs(args)
 end
 
 function SilentAim:_shouldPatchRay()
-    if self._skipRayHook then
+    if self._skipRayHook or self._inVizTick or self._inTargetPick or self._hookBusy then
         return false
     end
     local cfg = self:_cfg()
@@ -699,18 +709,25 @@ function SilentAim:_installHook()
     local workspace = self.app.services.Workspace
     local old
     old = hookmetamethod(game, "__namecall", function(obj, ...)
+        if selfRef._hookBusy then
+            return old(obj, ...)
+        end
         local method = getnamecallmethod()
         if selfRef._active and selfRef:_alive() then
             if selfRef:_namecallIsFire(method) and selfRef:_isWeaponFireRemote(obj) and selfRef:_shouldPatch() then
+                selfRef._hookBusy = true
                 local args = { ... }
                 selfRef:_patchFireArgs(args)
+                selfRef._hookBusy = false
                 return old(obj, table.unpack(args))
             end
             if selfRef:_shouldPatchRay() and obj == workspace then
                 local m = string.lower(tostring(method or ""))
                 if m == "raycast" or m == "blockcast" or m == "spherecast" then
+                    selfRef._hookBusy = true
                     local args = { ... }
                     selfRef:_patchCastArgs(args)
+                    selfRef._hookBusy = false
                     return old(obj, table.unpack(args))
                 end
             end
@@ -739,7 +756,8 @@ function SilentAim:start()
         local ok, err = pcall(function()
             self:_vizTick()
         end)
-        if not ok then
+        if not ok and not self._vizWarned then
+            self._vizWarned = true
             warn("[HiveLine/Dropzone] SilentAim viz", err)
         end
     end)
