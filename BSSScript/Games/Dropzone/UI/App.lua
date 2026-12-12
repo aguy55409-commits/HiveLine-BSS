@@ -166,6 +166,9 @@ function UI.build(ctx)
         if state.combatAssist and state.combatAssist.sync then
             state.combatAssist:sync()
         end
+        if state.bulletTracers and state.bulletTracers.sync then
+            state.bulletTracers:sync()
+        end
     end
     local function syncViewmodel()
         if state.viewmodel and state.viewmodel.sync then
@@ -176,6 +179,10 @@ function UI.build(ctx)
     local pe = state.config.playerEsp
     local le = state.config.lootEsp
     local cb = state.config.combat
+    if not cb.bulletTracers then
+        cb.bulletTracers = { enabled = true, color = "Cyan" }
+    end
+    local bt = cb.bulletTracers
     local vm = state.config.viewmodel or {}
     state.config.viewmodel = vm
     if not le.categories then
@@ -458,6 +465,27 @@ function UI.build(ctx)
     aimMore:Dropdown("Aim part", { "Head", "HumanoidRootPart", "Torso" }, cb.aimPart or "Head", function(v)
         cb.aimPart = tostring(v)
     end)
+
+    local tr = Combat:Fold("Bullet tracers", true)
+    tr:Toggle("Enabled", bt.enabled ~= false, function(v)
+        bt.enabled = v == true
+        syncCombat()
+    end)
+    tr:Toggle("Only my shots", bt.onlyLocal == true, function(v)
+        bt.onlyLocal = v == true
+    end)
+    tr:Toggle("Arc (drop)", bt.ballistic ~= false, function(v)
+        bt.ballistic = v == true
+    end)
+    tr:Dropdown("Color", { "Cyan", "Green", "Yellow", "Orange", "Red", "White" }, bt.color or "Cyan", function(v)
+        bt.color = tostring(v)
+    end)
+    tr:Slider("Duration", 10, 120, math.floor((bt.duration or 0.45) * 100 + 0.5), function(v)
+        bt.duration = (tonumber(v) or 45) / 100
+    end, 0)
+    tr:Slider("Beam width", 2, 20, math.floor((bt.beamWidth or 0.07) * 100 + 0.5), function(v)
+        bt.beamWidth = (tonumber(v) or 7) / 100
+    end, 0)
 
     local feed = Combat:Fold("Feed HUD", false)
     feed:Toggle("Kill feed", cb.killFeed ~= false, function(v)

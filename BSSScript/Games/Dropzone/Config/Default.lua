@@ -74,6 +74,17 @@ return {
         aimTeamCheck = true,
         aimVisibleOnly = true,
         aimBallistics = true, -- lead + bullet drop (WeaponStats / Ballistics)
+        bulletTracers = {
+            enabled = true,
+            duration = 0.45,
+            beamWidth = 0.07,
+            drawThickness = 1.8,
+            maxDistance = 1200,
+            maxActive = 24,
+            color = "Cyan",
+            onlyLocal = false,
+            ballistic = true,
+        },
     },
     viewmodel = {
         enabled = true,

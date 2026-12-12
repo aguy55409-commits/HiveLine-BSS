@@ -14,6 +14,7 @@ return function(ctx)
     local PlayerEsp = import("Games/Dropzone/Features/PlayerEsp.lua")
     local CombatFeed = import("Games/Dropzone/Features/CombatFeed.lua")
     local CombatAssist = import("Games/Dropzone/Features/CombatAssist.lua")
+    local BulletTracers = import("Games/Dropzone/Features/BulletTracers.lua")
     local ViewmodelChanger = import("Games/Dropzone/Features/ViewmodelChanger.lua")
     local UI = import("Games/Dropzone/UI/App.lua")
 
@@ -37,6 +38,7 @@ return function(ctx)
         playerEsp = nil,
         combatFeed = nil,
         combatAssist = nil,
+        bulletTracers = nil,
         viewmodel = nil,
         ui = nil,
         alive = true,
@@ -80,6 +82,7 @@ return function(ctx)
     state.playerEsp = PlayerEsp.new(state)
     state.combatFeed = CombatFeed.new(state)
     state.combatAssist = CombatAssist.new(state)
+    state.bulletTracers = BulletTracers.new(state)
     state.viewmodel = ViewmodelChanger.new(state)
 
     local function shutdownFeatures(force)
@@ -108,7 +111,7 @@ return function(ctx)
             end
         end
 
-        for _, key in ipairs({ "lootEsp", "playerEsp", "combatFeed", "combatAssist", "viewmodel", "antiAfk" }) do
+        for _, key in ipairs({ "lootEsp", "playerEsp", "combatFeed", "combatAssist", "bulletTracers", "viewmodel", "antiAfk" }) do
             local feat = state[key]
             if feat and feat.stop then
                 pcall(function()
@@ -180,6 +183,9 @@ return function(ctx)
     end
     if state.config.combat.aimlock then
         state.combatAssist:start()
+    end
+    if state.config.combat.bulletTracers and state.config.combat.bulletTracers.enabled then
+        state.bulletTracers:start()
     end
     if state.config.viewmodel and state.config.viewmodel.enabled then
         state.viewmodel:start()
