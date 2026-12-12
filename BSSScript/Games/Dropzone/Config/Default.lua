@@ -73,6 +73,7 @@ return {
         aimShowFov = true,
         aimTeamCheck = true,
         aimVisibleOnly = true,
+        aimBallistics = true, -- lead + bullet drop (WeaponStats / Ballistics)
     },
     viewmodel = {
         enabled = true,

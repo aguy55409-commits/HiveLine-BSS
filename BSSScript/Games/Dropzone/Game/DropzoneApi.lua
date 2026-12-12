@@ -29,11 +29,23 @@ function DropzoneApi.new(services)
         _lootConn = nil,
         _worldConns = {},
         _remotes = nil,
+        _weaponResolved = false,
+        _weaponStats = nil,
+        _weaponConfig = nil,
+        _ballisticsMod = nil,
+        _ballisticCache = {},
+        _gcWeapon = nil,
+        _gcWeaponAt = 0,
+        _ballisticsUtil = nil,
     }, DropzoneApi)
     self:_resolve()
     self:_hookLootSync()
     self:_hookWorldLoot()
     return self
+end
+
+function DropzoneApi:setBallisticsUtil(mod)
+    self._ballisticsUtil = mod
 end
 
 function DropzoneApi:_resolve()
@@ -386,6 +398,166 @@ end
 
 function DropzoneApi:liveFolder()
     return self.services.Workspace:FindFirstChild("Live")
+end
+
+function DropzoneApi:_ballistics()
+    return self._ballisticsUtil
+end
+
+function DropzoneApi:_resolveWeaponModules()
+    if self._weaponResolved then
+        return
+    end
+    self._weaponResolved = true
+    local rs = self.services.ReplicatedStorage
+    local base = { "RELOCATED_MODULES", "Systems", "Gameplay", "WeaponSystem", "SystemPackage" }
+    self._weaponStats = requirePath(rs, { base[1], base[2], base[3], base[4], base[5], "WeaponStats" })
+    self._weaponConfig = requirePath(rs, { base[1], base[2], base[3], base[4], base[5], "WeaponConfig" })
+    self._ballisticsMod = requirePath(rs, { base[1], base[2], base[3], base[4], base[5], "Ballistics" })
+end
+
+function DropzoneApi:getEquippedWeaponId()
+    local lp = self.services.Players.LocalPlayer
+    local live = self:liveFolder()
+    if live and lp then
+        local me = live:FindFirstChild(lp.Name)
+        local eq = me and me:GetAttribute("Equipped")
+        if type(eq) == "string" and eq ~= "" then
+            return eq
+        end
+    end
+    local cam = self.services.Workspace.CurrentCamera
+    local vm = cam and cam:FindFirstChild("Viewmodel")
+    if vm then
+        for _, c in ipairs(vm:GetChildren()) do
+            if c:IsA("Model") and c.Name ~= "FPHands" then
+                return c.Name
+            end
+        end
+    end
+    return nil
+end
+
+function DropzoneApi:_gcWeaponProfile()
+    if type(getgc) ~= "function" then
+        return nil
+    end
+    local now = tick()
+    if self._gcWeapon and now - (self._gcWeaponAt or 0) < 1.5 then
+        return self._gcWeapon
+    end
+    local best
+    pcall(function()
+        for _, obj in ipairs(getgc(true)) do
+            if type(obj) == "table" then
+                local wid = rawget(obj, "weaponId") or rawget(obj, "itemId") or rawget(obj, "WeaponId")
+                local spd = rawget(obj, "muzzleVelocity")
+                    or rawget(obj, "bulletVelocity")
+                    or rawget(obj, "bulletSpeed")
+                    or rawget(obj, "velocity")
+                local grav = rawget(obj, "bulletGravity") or rawget(obj, "gravity") or rawget(obj, "bulletDrop")
+                if type(spd) == "number" and (type(wid) == "string" or grav) then
+                    best = { weaponId = wid, speed = spd, gravity = grav }
+                    break
+                end
+            end
+        end
+    end)
+    self._gcWeapon = best
+    self._gcWeaponAt = now
+    return best
+end
+
+function DropzoneApi:getWeaponProfile(weaponId)
+    weaponId = weaponId or self:getEquippedWeaponId()
+    if weaponId and self._ballisticCache[weaponId] then
+        return self._ballisticCache[weaponId]
+    end
+    self:_resolveWeaponModules()
+    local util = self:_ballistics()
+    local wsGrav = self.services.Workspace.Gravity
+    local profile
+
+    if util and util.profileFromStats then
+        profile = util.profileFromStats(self._weaponStats, weaponId, wsGrav)
+    else
+        profile = { weaponId = weaponId, speed = 1200, gravity = wsGrav }
+    end
+
+    if self._weaponConfig and weaponId and type(self._weaponConfig[weaponId]) == "table" then
+        local raw = self._weaponConfig[weaponId]
+        if util then
+            local extra = util.profileFromStats({ get = function()
+                return raw
+            end }, weaponId, wsGrav)
+            if extra.speed then
+                profile.speed = extra.speed
+            end
+            if extra.gravity then
+                profile.gravity = extra.gravity
+            end
+        end
+    end
+
+    local gc = self:_gcWeaponProfile()
+    if gc then
+        if (not weaponId or gc.weaponId == nil or gc.weaponId == weaponId) and type(gc.speed) == "number" then
+            profile.speed = gc.speed
+        end
+        if type(gc.gravity) == "number" and util then
+            profile.gravity = util.normalizeGravity(gc.gravity, wsGrav)
+        end
+        if not weaponId and type(gc.weaponId) == "string" then
+            profile.weaponId = gc.weaponId
+        end
+    end
+
+    local key = profile.weaponId or weaponId or "_default"
+    self._ballisticCache[key] = profile
+    return profile
+end
+
+function DropzoneApi:muzzleOrigin(camera)
+    if not camera then
+        return nil
+    end
+    local vm = camera:FindFirstChild("Viewmodel")
+    if vm then
+        for _, d in ipairs(vm:GetDescendants()) do
+            if d.Name == "Muzzle" and d:IsA("Attachment") then
+                return d.WorldPosition
+            end
+        end
+    end
+    return camera.CFrame.Position
+end
+
+function DropzoneApi:predictAimPoint(origin, targetPos, targetVel, weaponId)
+    if typeof(origin) ~= "Vector3" or typeof(targetPos) ~= "Vector3" then
+        return targetPos
+    end
+    targetVel = typeof(targetVel) == "Vector3" and targetVel or Vector3.zero
+    local profile = self:getWeaponProfile(weaponId)
+    local util = self:_ballistics()
+    if not util then
+        return targetPos
+    end
+
+    self:_resolveWeaponModules()
+    local fromGame = util.tryGameSolver(
+        self._ballisticsMod,
+        origin,
+        targetPos,
+        targetVel,
+        profile.weaponId or weaponId,
+        profile.speed,
+        profile.gravity
+    )
+    if typeof(fromGame) == "Vector3" then
+        return fromGame
+    end
+
+    return util.solveAim(origin, targetPos, targetVel, profile.speed, profile.gravity, 16)
 end
 
 function DropzoneApi:disconnect()

@@ -1,5 +1,5 @@
 {
-  "version": "v104",
+  "version": "v105",
   "files": [
     "init.lua",
     "Shared/KillPrevious.lua",
@@ -9,6 +9,7 @@
     "Games/Dropzone/Config/Default.lua",
     "Games/Dropzone/Core/DrawingUtil.lua",
     "Games/Dropzone/Game/DropzoneApi.lua",
+    "Games/Dropzone/Game/Ballistics.lua",
     "Games/Dropzone/Features/LootEsp.lua",
     "Games/Dropzone/Features/PlayerEsp.lua",
     "Games/Dropzone/Features/CombatFeed.lua",

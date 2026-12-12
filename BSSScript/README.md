@@ -1,4 +1,4 @@
-# HiveLine (v102)
+# HiveLine (v105)
 
 Multi-game loader for **Bee Swarm Simulator** and **DROPZONE**.
 
@@ -12,7 +12,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/aguy55409-commits/Hiv
 
 | Game | Notes |
 |------|--------|
-| **DROPZONE** | Chams, loot ESP, aimlock (smooth 0 = hard lock), viewmodel (skin/outfit/mats/see-through); config auto-saves |
+| **DROPZONE** | Chams, loot ESP, aimlock w/ lead + bullet drop, viewmodel; config auto-saves |
 | **BSS** | Route farming, auto convert, home return |
 
 Menu toggle: **Delete**
