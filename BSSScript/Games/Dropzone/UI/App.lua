@@ -166,10 +166,18 @@ function UI.build(ctx)
         if state.combatAssist and state.combatAssist.sync then
             state.combatAssist:sync()
         end
+        if state.silentAim and state.silentAim.sync then
+            state.silentAim:sync()
+        end
     end
     local function syncViewmodel()
         if state.viewmodel and state.viewmodel.sync then
             state.viewmodel:sync()
+        end
+    end
+    local function syncLunge()
+        if state.lunge and state.lunge.sync then
+            state.lunge:sync()
         end
     end
 
@@ -178,6 +186,8 @@ function UI.build(ctx)
     local cb = state.config.combat
     local vm = state.config.viewmodel or {}
     state.config.viewmodel = vm
+    local lg = state.config.lunge or {}
+    state.config.lunge = lg
     if not le.categories then
         le.categories = LOOT_PRESETS.All()
     end
@@ -435,6 +445,10 @@ function UI.build(ctx)
     Combat:Toggle("Sticky aim", cb.aimSticky == true, function(v)
         cb.aimSticky = v == true
     end)
+    Combat:Toggle("Silent aim", cb.silentAim == true, function(v)
+        cb.silentAim = v == true
+        syncCombat()
+    end)
     Combat:Slider("FOV", 40, 400, cb.aimFov or 120, function(v)
         cb.aimFov = tonumber(v) or 120
     end, 0)
@@ -452,6 +466,18 @@ function UI.build(ctx)
     aimMore:Toggle("Visible check", cb.aimVisibleOnly ~= false, function(v)
         cb.aimVisibleOnly = v == true
     end)
+    aimMore:Slider("Silent FOV", 40, 400, cb.silentFov or 120, function(v)
+        cb.silentFov = tonumber(v) or 120
+    end, 0)
+    aimMore:Toggle("Silent sticky", cb.silentSticky == true, function(v)
+        cb.silentSticky = v == true
+    end)
+    aimMore:Toggle("Silent only while firing", cb.silentWhileFiring ~= false, function(v)
+        cb.silentWhileFiring = v == true
+    end)
+    aimMore:Toggle("Silent visible check", cb.silentVisibleOnly == true, function(v)
+        cb.silentVisibleOnly = v == true
+    end)
     aimMore:Dropdown("Aim part", { "Head", "HumanoidRootPart", "Torso" }, cb.aimPart or "Head", function(v)
         cb.aimPart = tostring(v)
     end)
@@ -464,6 +490,24 @@ function UI.build(ctx)
     feed:Toggle("Damage log", cb.damageLog ~= false, function(v)
         cb.damageLog = v == true
         syncCombat()
+    end)
+
+    local Move = kontra:addTab("Movement")
+    Move:Toggle("Lunge", lg.enabled ~= false, function(v)
+        lg.enabled = v == true
+        syncLunge()
+    end)
+    Move:Keybind("Lunge key", lg.key or "V", function(v)
+        lg.key = tostring(v or "None")
+    end)
+    Move:Slider("Lunge speed", 40, 250, lg.speed or 100, function(v)
+        lg.speed = tonumber(v) or 100
+    end, 0)
+    Move:Slider("Cooldown (s)", 1, 15, lg.cooldownSec or 5, function(v)
+        lg.cooldownSec = tonumber(v) or 5
+    end, 0)
+    Move:Toggle("Show cooldown HUD", lg.showCooldown ~= false, function(v)
+        lg.showCooldown = v == true
     end)
 
     return {

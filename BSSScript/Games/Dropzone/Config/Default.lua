@@ -74,6 +74,11 @@ return {
         aimTeamCheck = true,
         aimVisibleOnly = true,
         aimSticky = false,
+        silentAim = false,
+        silentFov = 120,
+        silentSticky = false,
+        silentWhileFiring = true,
+        silentVisibleOnly = false,
     },
     viewmodel = {
         enabled = true,
@@ -92,5 +97,12 @@ return {
     },
     visual = {
         honeyTheme = false,
+    },
+    lunge = {
+        enabled = true,
+        key = "V",
+        speed = 100,
+        cooldownSec = 5,
+        showCooldown = true,
     },
 }

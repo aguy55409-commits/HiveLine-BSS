@@ -1,5 +1,5 @@
 {
-  "version": "v114",
+  "version": "v116",
   "files": [
     "init.lua",
     "Shared/KillPrevious.lua",
@@ -14,7 +14,9 @@
     "Games/Dropzone/Features/PlayerEsp.lua",
     "Games/Dropzone/Features/CombatFeed.lua",
     "Games/Dropzone/Features/CombatAssist.lua",
+    "Games/Dropzone/Features/SilentAim.lua",
     "Games/Dropzone/Features/ViewmodelChanger.lua",
+    "Games/Dropzone/Features/Lunge.lua",
     "Games/Dropzone/UI/App.lua",
     "Core/Services.lua",
     "Core/Player.lua",
