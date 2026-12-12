@@ -1,6 +1,6 @@
 -- HiveLine deploy + load (generated)
-getgenv().HIVELINE_VERSION = "v110"
-print("[HiveLine] deploying v110 bundle to HiveLine/")
+getgenv().HIVELINE_VERSION = "v111"
+print("[HiveLine] deploying v111 bundle to HiveLine/")
 local ROOT = "HiveLine"
 local files = {
 	["init.lua"] = [=[
@@ -2609,8 +2609,7 @@ function PlayerEsp:_tick()
                 or teammate
             if hum and hum.Health <= 0 then
                 skip = true
-            end
-            if chamsOnly and hrp and not hum then
+            elseif chamsOnly and hrp and not hum and not teammate and not (isBot and cfg.showBots == false) then
                 skip = false
             end
             if not skip then
@@ -11244,7 +11243,7 @@ for path, src in pairs(files) do
 	writefile(full, src)
 	print("[HiveLine] wrote", full)
 end
-writefile(ROOT .. "/VERSION.txt", "v110")
+writefile(ROOT .. "/VERSION.txt", "v111")
 getgenv().BSS_ROOT = ROOT
 local chunk = loadstring(files["init.lua"], ROOT .. "/init.lua")
 if chunk then

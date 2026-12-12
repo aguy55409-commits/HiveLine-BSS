@@ -664,8 +664,7 @@ function PlayerEsp:_tick()
                 or teammate
             if hum and hum.Health <= 0 then
                 skip = true
-            end
-            if chamsOnly and hrp and not hum then
+            elseif chamsOnly and hrp and not hum and not teammate and not (isBot and cfg.showBots == false) then
                 skip = false
             end
             if not skip then
