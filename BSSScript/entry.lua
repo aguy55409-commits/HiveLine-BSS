@@ -86,7 +86,7 @@ local function ensureTree()
     if not isfolder(LOCAL_ROOT) then
         makefolder(LOCAL_ROOT)
     end
-    for _, sub in ipairs({ "Core", "Config", "Game", "Features", "UI" }) do
+    for _, sub in ipairs({ "Core", "Config", "Game", "Features", "UI", "Shared", "Games" }) do
         local p = LOCAL_ROOT .. "/" .. sub
         if not isfolder(p) then
             makefolder(p)
@@ -94,9 +94,29 @@ local function ensureTree()
     end
 end
 
+local function ensureParentDirs(relPath)
+    if type(relPath) ~= "string" or relPath == "" then
+        return
+    end
+    local dir = relPath:match("^(.*)/[^/]+$")
+    if not dir or dir == "" then
+        return
+    end
+    local acc = LOCAL_ROOT
+    for part in string.gmatch(dir, "[^/]+") do
+        acc = acc .. "/" .. part
+        if not isfolder(acc) then
+            makefolder(acc)
+        end
+    end
+end
+
 local function writeLocal(rel, body)
     if type(body) ~= "string" or body == "" then
         return false
+    end
+    if makefolder and isfolder then
+        ensureParentDirs(rel)
     end
     writefile(LOCAL_ROOT .. "/" .. rel, body)
     return true
