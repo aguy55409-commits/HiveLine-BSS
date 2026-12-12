@@ -66,15 +66,6 @@ function CombatAssist:_ensureFov()
     if self._fov then
         return self._fov
     end
-    self._fovGlow = du.circle({
-        Radius = 80,
-        Thickness = 1,
-        Color = ACCENT,
-        Transparency = 0.78,
-    })
-    if self._fovGlow then
-        self._fovGlow.Filled = true
-    end
     self._fov = du.circle({
         Radius = 80,
         Thickness = 3.2,
@@ -86,12 +77,6 @@ end
 
 function CombatAssist:_destroyVisuals()
     local du = self:_du()
-    if self._fovGlow then
-        if du then
-            du.destroy(self._fovGlow)
-        end
-        self._fovGlow = nil
-    end
     if self._fov then
         if du then
             du.destroy(self._fov)
@@ -362,9 +347,6 @@ function CombatAssist:_drawFov(cfg, camera, active)
         if self._fov then
             self._fov.Visible = false
         end
-        if self._fovGlow then
-            self._fovGlow.Visible = false
-        end
         return
     end
     local circle = self:_ensureFov()
@@ -389,13 +371,8 @@ function CombatAssist:_drawFov(cfg, camera, active)
     end
     circle.Color = color
     circle.Visible = true
-
-    if self._fovGlow then
-        self._fovGlow.Position = center
-        self._fovGlow.Radius = radius
-        self._fovGlow.Color = color
-        self._fovGlow.Transparency = 0.72
-        self._fovGlow.Visible = true
+    if circle.Filled ~= nil then
+        circle.Filled = false
     end
 end
 

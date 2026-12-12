@@ -1,6 +1,6 @@
 -- HiveLine deploy + load (generated)
-getgenv().HIVELINE_VERSION = "v118"
-print("[HiveLine] deploying v118 bundle to HiveLine/")
+getgenv().HIVELINE_VERSION = "v119"
+print("[HiveLine] deploying v119 bundle to HiveLine/")
 local ROOT = "HiveLine"
 local files = {
 	["init.lua"] = [=[
@@ -3229,15 +3229,6 @@ function CombatAssist:_ensureFov()
     if self._fov then
         return self._fov
     end
-    self._fovGlow = du.circle({
-        Radius = 80,
-        Thickness = 1,
-        Color = ACCENT,
-        Transparency = 0.78,
-    })
-    if self._fovGlow then
-        self._fovGlow.Filled = true
-    end
     self._fov = du.circle({
         Radius = 80,
         Thickness = 3.2,
@@ -3249,12 +3240,6 @@ end
 
 function CombatAssist:_destroyVisuals()
     local du = self:_du()
-    if self._fovGlow then
-        if du then
-            du.destroy(self._fovGlow)
-        end
-        self._fovGlow = nil
-    end
     if self._fov then
         if du then
             du.destroy(self._fov)
@@ -3525,9 +3510,6 @@ function CombatAssist:_drawFov(cfg, camera, active)
         if self._fov then
             self._fov.Visible = false
         end
-        if self._fovGlow then
-            self._fovGlow.Visible = false
-        end
         return
     end
     local circle = self:_ensureFov()
@@ -3552,13 +3534,8 @@ function CombatAssist:_drawFov(cfg, camera, active)
     end
     circle.Color = color
     circle.Visible = true
-
-    if self._fovGlow then
-        self._fovGlow.Position = center
-        self._fovGlow.Radius = radius
-        self._fovGlow.Color = color
-        self._fovGlow.Transparency = 0.72
-        self._fovGlow.Visible = true
+    if circle.Filled ~= nil then
+        circle.Filled = false
     end
 end
 
@@ -3744,7 +3721,6 @@ function SilentAim.new(app)
         _active = false,
         DrawingUtil = nil,
         _fov = nil,
-        _fovGlow = nil,
         _vizConn = nil,
         _vizHasTarget = false,
     }, SilentAim)
@@ -3770,12 +3746,6 @@ end
 
 function SilentAim:_destroyVisuals()
     local du = self:_du()
-    if self._fovGlow then
-        if du then
-            du.destroy(self._fovGlow)
-        end
-        self._fovGlow = nil
-    end
     if self._fov then
         if du then
             du.destroy(self._fov)
@@ -3792,15 +3762,6 @@ function SilentAim:_ensureFov()
     if self._fov then
         return self._fov
     end
-    self._fovGlow = du.circle({
-        Radius = 80,
-        Thickness = 1,
-        Color = SILENT_ACCENT,
-        Transparency = 0.78,
-    })
-    if self._fovGlow then
-        self._fovGlow.Filled = true
-    end
     self._fov = du.circle({
         Radius = 80,
         Thickness = 3.2,
@@ -3815,9 +3776,6 @@ function SilentAim:_drawFovRing()
     if not cfg or cfg.silentAim ~= true or cfg.silentShowFov == false then
         if self._fov then
             self._fov.Visible = false
-        end
-        if self._fovGlow then
-            self._fovGlow.Visible = false
         end
         return
     end
@@ -3844,13 +3802,8 @@ function SilentAim:_drawFovRing()
     end
     circle.Color = color
     circle.Visible = true
-
-    if self._fovGlow then
-        self._fovGlow.Position = center
-        self._fovGlow.Radius = radius
-        self._fovGlow.Color = color
-        self._fovGlow.Transparency = 0.72
-        self._fovGlow.Visible = true
+    if circle.Filled ~= nil then
+        circle.Filled = false
     end
 end
 
@@ -12575,7 +12528,7 @@ for path, src in pairs(files) do
 	writefile(full, src)
 	print("[HiveLine] wrote", full)
 end
-writefile(ROOT .. "/VERSION.txt", "v118")
+writefile(ROOT .. "/VERSION.txt", "v119")
 getgenv().BSS_ROOT = ROOT
 local chunk = loadstring(files["init.lua"], ROOT .. "/init.lua")
 if chunk then
