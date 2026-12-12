@@ -12,6 +12,7 @@ local SCRIPT_ROOT = "BSSScript"
 local LOCAL_ROOT = "HiveLine"
 
 local Http = game:GetService("HttpService")
+local _restorePrint
 
 local function bust(url)
     local sep = string.find(url, "?", 1, true) and "&" or "?"
@@ -168,6 +169,9 @@ local function deployFromLoader(gitRef)
     if not chunk then
         return false
     end
+    if _restorePrint then
+        _restorePrint()
+    end
     chunk()
     return true
 end
@@ -189,34 +193,44 @@ local function runInit()
     chunk()
 end
 
-local gitRef = latestCommitRef()
-getgenv().HIVELINE_GIT_REF = gitRef
+local function bootstrap()
+    local gitRef = latestCommitRef()
+    getgenv().HIVELINE_GIT_REF = gitRef
 
-print("[HiveLine] auto-update from", REPO, "@" .. tostring(gitRef))
-
-local ok, detail = deployFromManifest(gitRef)
-if not ok and gitRef ~= BRANCH then
-    ok, detail = deployFromManifest(BRANCH)
-    if ok then
-        gitRef = BRANCH
-        getgenv().HIVELINE_GIT_REF = gitRef
+    local ok, detail = deployFromManifest(gitRef)
+    if not ok and gitRef ~= BRANCH then
+        ok, detail = deployFromManifest(BRANCH)
+        if ok then
+            gitRef = BRANCH
+            getgenv().HIVELINE_GIT_REF = gitRef
+        end
     end
+
+    if ok then
+        return true, "manifest"
+    end
+
+    local loaderOk = deployFromLoader(gitRef)
+    if not loaderOk and gitRef ~= BRANCH then
+        loaderOk = deployFromLoader(BRANCH)
+    end
+    if loaderOk then
+        return true, "loader"
+    end
+
+    error("[HiveLine] Could not download HiveLine (manifest + loader). Need HttpGet and writefile.")
 end
 
-if ok then
-    print("[HiveLine] deployed", tostring(detail), "from manifest")
+local _print = print
+_restorePrint = function()
+    print = _print
+end
+print = function() end
+local bootstrapOk, bootstrapMode = pcall(bootstrap)
+print = _print
+if not bootstrapOk then
+    error(bootstrapMode)
+end
+if bootstrapMode == "manifest" then
     runInit()
-    return
 end
-
-print("[HiveLine] manifest deploy failed (" .. tostring(detail) .. "), trying loader.lua…")
-
-local loaderOk = deployFromLoader(gitRef)
-if not loaderOk and gitRef ~= BRANCH then
-    loaderOk = deployFromLoader(BRANCH)
-end
-if loaderOk then
-    return
-end
-
-error("[HiveLine] Could not download HiveLine (manifest + loader). Need HttpGet and writefile.")
