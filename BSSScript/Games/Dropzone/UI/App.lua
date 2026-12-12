@@ -207,8 +207,12 @@ function UI.build(ctx)
         le.enabled = v == true
         syncLoot()
     end)
-    Home:Toggle("Aimlock", cb.aimlock == true, function(v)
+    Home:Toggle("Aimbot", cb.aimlock == true, function(v)
         cb.aimlock = v == true
+        syncCombat()
+    end)
+    Home:Toggle("Silent aim", cb.silentAim == true, function(v)
+        cb.silentAim = v == true
         syncCombat()
     end)
     Home:Toggle("Anti-AFK", state.config.qol.antiAfk ~= false, function(v)
@@ -432,54 +436,63 @@ function UI.build(ctx)
 
     -- ── Combat ────────────────────────────────────────────
     local Combat = kontra:addTab("Combat")
-    Combat:Toggle("Aimlock", cb.aimlock == true, function(v)
+
+    local aimbotFold = Combat:Fold("Aimbot (camera lock)", true)
+    aimbotFold:Toggle("Enabled", cb.aimlock == true, function(v)
         cb.aimlock = v == true
         syncCombat()
     end)
-    Combat:Keybind("Aim key", cb.aimKey or "E", function(v)
+    aimbotFold:Keybind("Aim key", cb.aimKey or "E", function(v)
         cb.aimKey = tostring(v or "None")
     end)
-    Combat:Dropdown("Key mode", { "Hold", "Toggle" }, cb.aimKeyMode or "Hold", function(v)
+    aimbotFold:Dropdown("Key mode", { "Hold", "Toggle" }, cb.aimKeyMode or "Hold", function(v)
         cb.aimKeyMode = tostring(v)
     end)
-    Combat:Toggle("Sticky aim", cb.aimSticky == true, function(v)
+    aimbotFold:Toggle("Sticky target", cb.aimSticky == true, function(v)
         cb.aimSticky = v == true
     end)
-    Combat:Toggle("Silent aim", cb.silentAim == true, function(v)
+    aimbotFold:Slider("Aimbot FOV", 40, 400, cb.aimFov or 120, function(v)
+        cb.aimFov = tonumber(v) or 120
+    end, 0)
+    aimbotFold:Toggle("Show aimbot FOV", cb.aimShowFov ~= false, function(v)
+        cb.aimShowFov = v == true
+    end)
+    aimbotFold:Slider("Smooth (0=lock)", 0, 100, math.floor((cb.aimSmooth or 0.65) * 100 + 0.5), function(v)
+        cb.aimSmooth = (tonumber(v) or 0) / 100
+    end, 0)
+    aimbotFold:Dropdown("Aim part", { "Head", "HumanoidRootPart", "Torso" }, cb.aimPart or "Head", function(v)
+        cb.aimPart = tostring(v)
+    end)
+    aimbotFold:Toggle("Visible check", cb.aimVisibleOnly ~= false, function(v)
+        cb.aimVisibleOnly = v == true
+    end)
+
+    local silentFold = Combat:Fold("Silent aim (WeaponFire)", false)
+    silentFold:Toggle("Enabled", cb.silentAim == true, function(v)
         cb.silentAim = v == true
         syncCombat()
     end)
-    Combat:Slider("FOV", 40, 400, cb.aimFov or 120, function(v)
-        cb.aimFov = tonumber(v) or 120
-    end, 0)
-    Combat:Slider("Smooth (0=lock)", 0, 100, math.floor((cb.aimSmooth or 0.65) * 100 + 0.5), function(v)
-        cb.aimSmooth = (tonumber(v) or 0) / 100
-    end, 0)
-
-    local aimMore = Combat:Fold("Aim options", false)
-    aimMore:Toggle("Show FOV ring", cb.aimShowFov ~= false, function(v)
-        cb.aimShowFov = v == true
-    end)
-    aimMore:Toggle("Team check", cb.aimTeamCheck ~= false, function(v)
-        cb.aimTeamCheck = v == true
-    end)
-    aimMore:Toggle("Visible check", cb.aimVisibleOnly ~= false, function(v)
-        cb.aimVisibleOnly = v == true
-    end)
-    aimMore:Slider("Silent FOV", 40, 400, cb.silentFov or 120, function(v)
+    silentFold:Slider("Silent FOV", 40, 400, cb.silentFov or 120, function(v)
         cb.silentFov = tonumber(v) or 120
     end, 0)
-    aimMore:Toggle("Silent sticky", cb.silentSticky == true, function(v)
+    silentFold:Toggle("Show silent FOV", cb.silentShowFov ~= false, function(v)
+        cb.silentShowFov = v == true
+    end)
+    silentFold:Toggle("Sticky target", cb.silentSticky == true, function(v)
         cb.silentSticky = v == true
     end)
-    aimMore:Toggle("Silent only while firing", cb.silentWhileFiring ~= false, function(v)
+    silentFold:Toggle("Only while firing", cb.silentWhileFiring ~= false, function(v)
         cb.silentWhileFiring = v == true
     end)
-    aimMore:Toggle("Silent visible check", cb.silentVisibleOnly == true, function(v)
+    silentFold:Dropdown("Silent part", { "Head", "HumanoidRootPart", "Torso" }, cb.silentPart or "Head", function(v)
+        cb.silentPart = tostring(v)
+    end)
+    silentFold:Toggle("Visible check", cb.silentVisibleOnly == true, function(v)
         cb.silentVisibleOnly = v == true
     end)
-    aimMore:Dropdown("Aim part", { "Head", "HumanoidRootPart", "Torso" }, cb.aimPart or "Head", function(v)
-        cb.aimPart = tostring(v)
+
+    Combat:Toggle("Team check (both)", cb.aimTeamCheck ~= false, function(v)
+        cb.aimTeamCheck = v == true
     end)
 
     local feed = Combat:Fold("Feed HUD", false)

@@ -79,6 +79,8 @@ return {
         silentSticky = false,
         silentWhileFiring = true,
         silentVisibleOnly = false,
+        silentShowFov = true,
+        silentPart = "Head",
     },
     viewmodel = {
         enabled = true,

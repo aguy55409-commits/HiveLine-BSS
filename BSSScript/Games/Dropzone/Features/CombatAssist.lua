@@ -66,17 +66,32 @@ function CombatAssist:_ensureFov()
     if self._fov then
         return self._fov
     end
+    self._fovGlow = du.circle({
+        Radius = 80,
+        Thickness = 1,
+        Color = ACCENT,
+        Transparency = 0.78,
+    })
+    if self._fovGlow then
+        self._fovGlow.Filled = true
+    end
     self._fov = du.circle({
         Radius = 80,
-        Thickness = 1.6,
+        Thickness = 3.2,
         Color = ACCENT,
-        Transparency = 0.15,
+        Transparency = 0,
     })
     return self._fov
 end
 
 function CombatAssist:_destroyVisuals()
     local du = self:_du()
+    if self._fovGlow then
+        if du then
+            du.destroy(self._fovGlow)
+        end
+        self._fovGlow = nil
+    end
     if self._fov then
         if du then
             du.destroy(self._fov)
@@ -347,6 +362,9 @@ function CombatAssist:_drawFov(cfg, camera, active)
         if self._fov then
             self._fov.Visible = false
         end
+        if self._fovGlow then
+            self._fovGlow.Visible = false
+        end
         return
     end
     local circle = self:_ensureFov()
@@ -354,16 +372,31 @@ function CombatAssist:_drawFov(cfg, camera, active)
         return
     end
     local vs = camera.ViewportSize
-    circle.Position = Vector2.new(vs.X * 0.5, vs.Y * 0.5)
-    circle.Radius = cfg.aimFov or 120
+    local center = Vector2.new(vs.X * 0.5, vs.Y * 0.5)
+    local radius = cfg.aimFov or 120
+    circle.Position = center
+    circle.Radius = radius
+    circle.Thickness = 3.2
+    circle.Transparency = 0
+
+    local color
     if not active then
-        circle.Color = Color3.fromRGB(120, 120, 120)
+        color = Color3.fromRGB(170, 175, 195)
     elseif self._targetModel then
-        circle.Color = Color3.fromRGB(255, 90, 90)
+        color = Color3.fromRGB(255, 65, 65)
     else
-        circle.Color = ACCENT
+        color = Color3.fromRGB(90, 225, 115)
     end
+    circle.Color = color
     circle.Visible = true
+
+    if self._fovGlow then
+        self._fovGlow.Position = center
+        self._fovGlow.Radius = radius
+        self._fovGlow.Color = color
+        self._fovGlow.Transparency = 0.72
+        self._fovGlow.Visible = true
+    end
 end
 
 function CombatAssist:_tick(dt)

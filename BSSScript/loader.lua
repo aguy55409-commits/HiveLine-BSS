@@ -1,6 +1,6 @@
 -- HiveLine deploy + load (generated)
-getgenv().HIVELINE_VERSION = "v116"
-print("[HiveLine] deploying v116 bundle to HiveLine/")
+getgenv().HIVELINE_VERSION = "v117"
+print("[HiveLine] deploying v117 bundle to HiveLine/")
 local ROOT = "HiveLine"
 local files = {
 	["init.lua"] = [=[
@@ -777,6 +777,8 @@ return {
         silentSticky = false,
         silentWhileFiring = true,
         silentVisibleOnly = false,
+        silentShowFov = true,
+        silentPart = "Head",
     },
     viewmodel = {
         enabled = true,
@@ -3225,17 +3227,32 @@ function CombatAssist:_ensureFov()
     if self._fov then
         return self._fov
     end
+    self._fovGlow = du.circle({
+        Radius = 80,
+        Thickness = 1,
+        Color = ACCENT,
+        Transparency = 0.78,
+    })
+    if self._fovGlow then
+        self._fovGlow.Filled = true
+    end
     self._fov = du.circle({
         Radius = 80,
-        Thickness = 1.6,
+        Thickness = 3.2,
         Color = ACCENT,
-        Transparency = 0.15,
+        Transparency = 0,
     })
     return self._fov
 end
 
 function CombatAssist:_destroyVisuals()
     local du = self:_du()
+    if self._fovGlow then
+        if du then
+            du.destroy(self._fovGlow)
+        end
+        self._fovGlow = nil
+    end
     if self._fov then
         if du then
             du.destroy(self._fov)
@@ -3506,6 +3523,9 @@ function CombatAssist:_drawFov(cfg, camera, active)
         if self._fov then
             self._fov.Visible = false
         end
+        if self._fovGlow then
+            self._fovGlow.Visible = false
+        end
         return
     end
     local circle = self:_ensureFov()
@@ -3513,16 +3533,31 @@ function CombatAssist:_drawFov(cfg, camera, active)
         return
     end
     local vs = camera.ViewportSize
-    circle.Position = Vector2.new(vs.X * 0.5, vs.Y * 0.5)
-    circle.Radius = cfg.aimFov or 120
+    local center = Vector2.new(vs.X * 0.5, vs.Y * 0.5)
+    local radius = cfg.aimFov or 120
+    circle.Position = center
+    circle.Radius = radius
+    circle.Thickness = 3.2
+    circle.Transparency = 0
+
+    local color
     if not active then
-        circle.Color = Color3.fromRGB(120, 120, 120)
+        color = Color3.fromRGB(170, 175, 195)
     elseif self._targetModel then
-        circle.Color = Color3.fromRGB(255, 90, 90)
+        color = Color3.fromRGB(255, 65, 65)
     else
-        circle.Color = ACCENT
+        color = Color3.fromRGB(90, 225, 115)
     end
+    circle.Color = color
     circle.Visible = true
+
+    if self._fovGlow then
+        self._fovGlow.Position = center
+        self._fovGlow.Radius = radius
+        self._fovGlow.Color = color
+        self._fovGlow.Transparency = 0.72
+        self._fovGlow.Visible = true
+    end
 end
 
 function CombatAssist:_tick(dt)
@@ -3665,6 +3700,7 @@ local SilentAim = {}
 SilentAim.__index = SilentAim
 
 local MAX_DEPTH = 6
+local SILENT_ACCENT = Color3.fromRGB(70, 175, 255)
 
 local function keyIsDirection(kn)
     return kn:find("dir", 1, true)
@@ -3696,6 +3732,11 @@ function SilentAim.new(app)
         _stickyTarget = nil,
         _stickyNeedRelease = false,
         _active = false,
+        DrawingUtil = nil,
+        _fov = nil,
+        _fovGlow = nil,
+        _vizConn = nil,
+        _vizHasTarget = false,
     }, SilentAim)
 end
 
@@ -3705,6 +3746,123 @@ end
 
 function SilentAim:_cfg()
     return self.app.config and self.app.config.combat
+end
+
+function SilentAim:_du()
+    if self.DrawingUtil then
+        return self.DrawingUtil
+    end
+    if self.app.import then
+        self.DrawingUtil = self.app.import("Games/Dropzone/Core/DrawingUtil.lua")
+    end
+    return self.DrawingUtil
+end
+
+function SilentAim:_destroyVisuals()
+    local du = self:_du()
+    if self._fovGlow then
+        if du then
+            du.destroy(self._fovGlow)
+        end
+        self._fovGlow = nil
+    end
+    if self._fov then
+        if du then
+            du.destroy(self._fov)
+        end
+        self._fov = nil
+    end
+end
+
+function SilentAim:_ensureFov()
+    local du = self:_du()
+    if not du or not du.available() then
+        return nil
+    end
+    if self._fov then
+        return self._fov
+    end
+    self._fovGlow = du.circle({
+        Radius = 80,
+        Thickness = 1,
+        Color = SILENT_ACCENT,
+        Transparency = 0.78,
+    })
+    if self._fovGlow then
+        self._fovGlow.Filled = true
+    end
+    self._fov = du.circle({
+        Radius = 80,
+        Thickness = 3.2,
+        Color = SILENT_ACCENT,
+        Transparency = 0,
+    })
+    return self._fov
+end
+
+function SilentAim:_drawFovRing()
+    local cfg = self:_cfg()
+    if not cfg or cfg.silentAim ~= true or cfg.silentShowFov == false then
+        if self._fov then
+            self._fov.Visible = false
+        end
+        if self._fovGlow then
+            self._fovGlow.Visible = false
+        end
+        return
+    end
+
+    local camera = self.app.services.Workspace.CurrentCamera
+    local circle = self:_ensureFov()
+    if not circle or not camera then
+        return
+    end
+
+    local vs = camera.ViewportSize
+    local center = Vector2.new(vs.X * 0.5, vs.Y * 0.5)
+    local radius = tonumber(cfg.silentFov) or 120
+    circle.Position = center
+    circle.Radius = radius
+    circle.Thickness = 3.2
+    circle.Transparency = 0
+
+    local color
+    if self._vizHasTarget then
+        color = Color3.fromRGB(255, 210, 60)
+    else
+        color = SILENT_ACCENT
+    end
+    circle.Color = color
+    circle.Visible = true
+
+    if self._fovGlow then
+        self._fovGlow.Position = center
+        self._fovGlow.Radius = radius
+        self._fovGlow.Color = color
+        self._fovGlow.Transparency = 0.72
+        self._fovGlow.Visible = true
+    end
+end
+
+function SilentAim:_vizTick()
+    if not self:_alive() or not self._active then
+        return
+    end
+    local cfg = self:_cfg()
+    if not cfg or cfg.silentAim ~= true then
+        self:_destroyVisuals()
+        return
+    end
+
+    local camera = self.app.services.Workspace.CurrentCamera
+    local myRoot = self.app.player:root()
+    if camera and myRoot then
+        local model = self:_pickTarget(cfg, camera, myRoot, self:_myTeamId())
+        self._vizHasTarget = model ~= nil
+    else
+        self._vizHasTarget = false
+    end
+    self:_drawFovRing()
 end
 
 function SilentAim:_myTeamId()
@@ -3811,7 +3969,7 @@ function SilentAim:_pickTarget(cfg, camera, myRoot, myTeam)
         return nil
     end
     local fov = tonumber(cfg.silentFov) or tonumber(cfg.aimFov) or 120
-    local partName = cfg.silentPart or cfg.aimPart or "Head"
+    local partName = cfg.silentPart or "Head"
     local needVis = cfg.silentVisibleOnly
     if needVis == nil then
         needVis = cfg.aimVisibleOnly == true
@@ -3897,7 +4055,7 @@ function SilentAim:_targetAimPoint(cfg)
     if not model then
         return nil, nil
     end
-    local partName = cfgCombat.silentPart or cfgCombat.aimPart or "Head"
+    local partName = cfgCombat.silentPart or "Head"
     local part = self:_aimPart(model, partName)
     if not part then
         return nil, nil
@@ -4084,12 +4242,30 @@ function SilentAim:start()
     if not self._hooked then
         self:_installHook()
     end
+    if self._vizConn then
+        return
+    end
+    local rs = self.app.services.RunService
+    self._vizConn = rs.RenderStepped:Connect(function()
+        local ok, err = pcall(function()
+            self:_vizTick()
+        end)
+        if not ok then
+            warn("[HiveLine/Dropzone] SilentAim viz", err)
+        end
+    end)
 end
 
 function SilentAim:stop()
     self._active = false
     self._stickyTarget = nil
     self._stickyNeedRelease = false
+    if self._vizConn then
+        self._vizConn:Disconnect()
+        self._vizConn = nil
+    end
+    self._vizHasTarget = false
+    self:_destroyVisuals()
 end
 
 function SilentAim:sync()
@@ -5291,8 +5467,12 @@ function UI.build(ctx)
         le.enabled = v == true
         syncLoot()
     end)
-    Home:Toggle("Aimlock", cb.aimlock == true, function(v)
+    Home:Toggle("Aimbot", cb.aimlock == true, function(v)
         cb.aimlock = v == true
+        syncCombat()
+    end)
+    Home:Toggle("Silent aim", cb.silentAim == true, function(v)
+        cb.silentAim = v == true
         syncCombat()
     end)
     Home:Toggle("Anti-AFK", state.config.qol.antiAfk ~= false, function(v)
@@ -5516,54 +5696,63 @@ function UI.build(ctx)
 
     -- ── Combat ────────────────────────────────────────────
     local Combat = kontra:addTab("Combat")
-    Combat:Toggle("Aimlock", cb.aimlock == true, function(v)
+
+    local aimbotFold = Combat:Fold("Aimbot (camera lock)", true)
+    aimbotFold:Toggle("Enabled", cb.aimlock == true, function(v)
         cb.aimlock = v == true
         syncCombat()
     end)
-    Combat:Keybind("Aim key", cb.aimKey or "E", function(v)
+    aimbotFold:Keybind("Aim key", cb.aimKey or "E", function(v)
         cb.aimKey = tostring(v or "None")
     end)
-    Combat:Dropdown("Key mode", { "Hold", "Toggle" }, cb.aimKeyMode or "Hold", function(v)
+    aimbotFold:Dropdown("Key mode", { "Hold", "Toggle" }, cb.aimKeyMode or "Hold", function(v)
         cb.aimKeyMode = tostring(v)
     end)
-    Combat:Toggle("Sticky aim", cb.aimSticky == true, function(v)
+    aimbotFold:Toggle("Sticky target", cb.aimSticky == true, function(v)
         cb.aimSticky = v == true
     end)
-    Combat:Toggle("Silent aim", cb.silentAim == true, function(v)
+    aimbotFold:Slider("Aimbot FOV", 40, 400, cb.aimFov or 120, function(v)
+        cb.aimFov = tonumber(v) or 120
+    end, 0)
+    aimbotFold:Toggle("Show aimbot FOV", cb.aimShowFov ~= false, function(v)
+        cb.aimShowFov = v == true
+    end)
+    aimbotFold:Slider("Smooth (0=lock)", 0, 100, math.floor((cb.aimSmooth or 0.65) * 100 + 0.5), function(v)
+        cb.aimSmooth = (tonumber(v) or 0) / 100
+    end, 0)
+    aimbotFold:Dropdown("Aim part", { "Head", "HumanoidRootPart", "Torso" }, cb.aimPart or "Head", function(v)
+        cb.aimPart = tostring(v)
+    end)
+    aimbotFold:Toggle("Visible check", cb.aimVisibleOnly ~= false, function(v)
+        cb.aimVisibleOnly = v == true
+    end)
+
+    local silentFold = Combat:Fold("Silent aim (WeaponFire)", false)
+    silentFold:Toggle("Enabled", cb.silentAim == true, function(v)
         cb.silentAim = v == true
         syncCombat()
     end)
-    Combat:Slider("FOV", 40, 400, cb.aimFov or 120, function(v)
-        cb.aimFov = tonumber(v) or 120
-    end, 0)
-    Combat:Slider("Smooth (0=lock)", 0, 100, math.floor((cb.aimSmooth or 0.65) * 100 + 0.5), function(v)
-        cb.aimSmooth = (tonumber(v) or 0) / 100
-    end, 0)
-
-    local aimMore = Combat:Fold("Aim options", false)
-    aimMore:Toggle("Show FOV ring", cb.aimShowFov ~= false, function(v)
-        cb.aimShowFov = v == true
-    end)
-    aimMore:Toggle("Team check", cb.aimTeamCheck ~= false, function(v)
-        cb.aimTeamCheck = v == true
-    end)
-    aimMore:Toggle("Visible check", cb.aimVisibleOnly ~= false, function(v)
-        cb.aimVisibleOnly = v == true
-    end)
-    aimMore:Slider("Silent FOV", 40, 400, cb.silentFov or 120, function(v)
+    silentFold:Slider("Silent FOV", 40, 400, cb.silentFov or 120, function(v)
         cb.silentFov = tonumber(v) or 120
     end, 0)
-    aimMore:Toggle("Silent sticky", cb.silentSticky == true, function(v)
+    silentFold:Toggle("Show silent FOV", cb.silentShowFov ~= false, function(v)
+        cb.silentShowFov = v == true
+    end)
+    silentFold:Toggle("Sticky target", cb.silentSticky == true, function(v)
         cb.silentSticky = v == true
     end)
-    aimMore:Toggle("Silent only while firing", cb.silentWhileFiring ~= false, function(v)
+    silentFold:Toggle("Only while firing", cb.silentWhileFiring ~= false, function(v)
         cb.silentWhileFiring = v == true
     end)
-    aimMore:Toggle("Silent visible check", cb.silentVisibleOnly == true, function(v)
+    silentFold:Dropdown("Silent part", { "Head", "HumanoidRootPart", "Torso" }, cb.silentPart or "Head", function(v)
+        cb.silentPart = tostring(v)
+    end)
+    silentFold:Toggle("Visible check", cb.silentVisibleOnly == true, function(v)
         cb.silentVisibleOnly = v == true
     end)
-    aimMore:Dropdown("Aim part", { "Head", "HumanoidRootPart", "Torso" }, cb.aimPart or "Head", function(v)
-        cb.aimPart = tostring(v)
+
+    Combat:Toggle("Team check (both)", cb.aimTeamCheck ~= false, function(v)
+        cb.aimTeamCheck = v == true
     end)
 
     local feed = Combat:Fold("Feed HUD", false)
@@ -12254,7 +12443,7 @@ for path, src in pairs(files) do
 	writefile(full, src)
 	print("[HiveLine] wrote", full)
 end
-writefile(ROOT .. "/VERSION.txt", "v116")
+writefile(ROOT .. "/VERSION.txt", "v117")
 getgenv().BSS_ROOT = ROOT
 local chunk = loadstring(files["init.lua"], ROOT .. "/init.lua")
 if chunk then
