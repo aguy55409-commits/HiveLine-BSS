@@ -432,6 +432,9 @@ function UI.build(ctx)
     Combat:Dropdown("Key mode", { "Hold", "Toggle" }, cb.aimKeyMode or "Hold", function(v)
         cb.aimKeyMode = tostring(v)
     end)
+    Combat:Toggle("Sticky aim", cb.aimSticky == true, function(v)
+        cb.aimSticky = v == true
+    end)
     Combat:Slider("FOV", 40, 400, cb.aimFov or 120, function(v)
         cb.aimFov = tonumber(v) or 120
     end, 0)

@@ -73,6 +73,7 @@ return {
         aimShowFov = true,
         aimTeamCheck = true,
         aimVisibleOnly = true,
+        aimSticky = false,
     },
     viewmodel = {
         enabled = true,

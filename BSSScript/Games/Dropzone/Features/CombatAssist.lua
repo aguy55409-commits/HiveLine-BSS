@@ -38,6 +38,8 @@ function CombatAssist.new(app)
         _inputConns = {},
         _fov = nil,
         _targetModel = nil,
+        _stickyTarget = nil,
+        _stickyNeedRelease = false,
         _aimToggleOn = false,
     }, CombatAssist)
 end
@@ -194,6 +196,63 @@ function CombatAssist:_pickTarget(cfg, camera, myRoot, myTeam)
     return best
 end
 
+function CombatAssist:_targetAlive(model)
+    if not model or not model.Parent then
+        return false
+    end
+    local hum = model:FindFirstChildOfClass("Humanoid")
+    if hum and hum.Health <= 0 then
+        return false
+    end
+    local hrp = model:FindFirstChild("HumanoidRootPart")
+    return hrp ~= nil
+end
+
+function CombatAssist:_stickyAllowed(model, cfg, myTeam)
+    if not self:_targetAlive(model) then
+        return false
+    end
+    local lp = self.app.services.Players.LocalPlayer
+    if lp and model.Name == lp.Name then
+        return false
+    end
+    if cfg.aimTeamCheck ~= false and myTeam ~= nil then
+        local tid = model:GetAttribute("TeamId")
+        if tid ~= nil and tid == myTeam then
+            return false
+        end
+    end
+    local live = self.app.gameApi and self.app.gameApi:liveFolder()
+    if live and model.Parent ~= live then
+        return false
+    end
+    return true
+end
+
+function CombatAssist:_resolveTarget(cfg, camera, myRoot, myTeam)
+    if cfg.aimSticky == true then
+        if self._stickyNeedRelease then
+            return nil
+        end
+        if self._stickyTarget and self:_stickyAllowed(self._stickyTarget, cfg, myTeam) then
+            return self._stickyTarget
+        end
+        if self._stickyTarget then
+            self._stickyTarget = nil
+            self._stickyNeedRelease = true
+            return nil
+        end
+        local picked = self:_pickTarget(cfg, camera, myRoot, myTeam)
+        if picked then
+            self._stickyTarget = picked
+        end
+        return picked
+    end
+    self._stickyTarget = nil
+    self._stickyNeedRelease = false
+    return self:_pickTarget(cfg, camera, myRoot, myTeam)
+end
+
 function CombatAssist:_keyIsDown(cfg)
     local name = cfg.aimKey
     if not name or name == "None" then
@@ -314,6 +373,8 @@ function CombatAssist:_tick(dt)
     local cfg = self.app.config.combat
     if not cfg or cfg.aimlock ~= true then
         self._targetModel = nil
+        self._stickyTarget = nil
+        self._stickyNeedRelease = false
         if self._fov then
             self._fov.Visible = false
         end
@@ -326,13 +387,15 @@ function CombatAssist:_tick(dt)
 
     if aimActive then
         local myTeam = self:_myTeamId()
-        self._targetModel = self:_pickTarget(cfg, camera, myRoot, myTeam)
+        self._targetModel = self:_resolveTarget(cfg, camera, myRoot, myTeam)
         if self._targetModel then
             self:_applyAim(cfg, dt, camera, self._targetModel)
         end
         self:_drawFov(cfg, camera, true)
     else
         self._targetModel = nil
+        self._stickyTarget = nil
+        self._stickyNeedRelease = false
         self:_drawFov(cfg, camera, false)
     end
 end
@@ -417,6 +480,8 @@ function CombatAssist:stop()
     end
     self._inputConns = {}
     self._targetModel = nil
+    self._stickyTarget = nil
+    self._stickyNeedRelease = false
     self._aimToggleOn = false
     self:_destroyVisuals()
 end
