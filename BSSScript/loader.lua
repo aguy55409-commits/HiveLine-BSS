@@ -1,6 +1,6 @@
 -- HiveLine deploy + load (generated)
-getgenv().HIVELINE_VERSION = "v106"
-print("[HiveLine] deploying v106 bundle to HiveLine/")
+getgenv().HIVELINE_VERSION = "v107"
+print("[HiveLine] deploying v107 bundle to HiveLine/")
 local ROOT = "HiveLine"
 local files = {
 	["init.lua"] = [=[
@@ -761,7 +761,6 @@ return {
         aimShowFov = true,
         aimTeamCheck = true,
         aimVisibleOnly = true,
-        aimBallistics = true, -- lead + bullet drop (WeaponStats / Ballistics)
         bulletTracers = {
             enabled = true,
             duration = 0.45,
@@ -3042,27 +3041,6 @@ function CombatAssist:_myTeamId()
     return nil
 end
 
-function CombatAssist:_targetVelocity(model, part)
-    local hrp = model and model:FindFirstChild("HumanoidRootPart")
-    if hrp and hrp:IsA("BasePart") then
-        return hrp.AssemblyLinearVelocity
-    end
-    if part and part:IsA("BasePart") then
-        return part.AssemblyLinearVelocity
-    end
-    return Vector3.zero
-end
-
-function CombatAssist:_resolveAimPoint(cfg, camera, target, part)
-    local base = part.Position
-    if cfg.aimBallistics == false or not self.app.gameApi then
-        return base
-    end
-    local origin = self.app.gameApi:muzzleOrigin(camera) or camera.CFrame.Position
-    local vel = self:_targetVelocity(target, part)
-    return self.app.gameApi:predictAimPoint(origin, base, vel, nil) or base
-end
-
 function CombatAssist:_aimPart(model, partName)
     partName = partName or "Head"
     local part = model:FindFirstChild(partName)
@@ -3213,12 +3191,10 @@ function CombatAssist:_applyAim(cfg, dt, camera, target)
         return
     end
 
-    local aimPos = self:_resolveAimPoint(cfg, camera, target, part)
-
     -- aimSmooth: 0 = hard 1-lock, 1 = max smoothing
     local smoothAmt = math.clamp(tonumber(cfg.aimSmooth) or 0.65, 0, 1)
-    local screen, onScreen = camera:WorldToViewportPoint(aimPos)
-    local goal = CFrame.lookAt(camera.CFrame.Position, aimPos)
+    local screen, onScreen = camera:WorldToViewportPoint(part.Position)
+    local goal = CFrame.lookAt(camera.CFrame.Position, part.Position)
 
     if smoothAmt <= 0 then
         if onScreen and screen.Z > 0 then
@@ -5083,9 +5059,6 @@ function UI.build(ctx)
     end)
     aimMore:Toggle("Visible check", cb.aimVisibleOnly ~= false, function(v)
         cb.aimVisibleOnly = v == true
-    end)
-    aimMore:Toggle("Lead + bullet drop", cb.aimBallistics ~= false, function(v)
-        cb.aimBallistics = v == true
     end)
     aimMore:Dropdown("Aim part", { "Head", "HumanoidRootPart", "Torso" }, cb.aimPart or "Head", function(v)
         cb.aimPart = tostring(v)
@@ -11782,7 +11755,7 @@ for path, src in pairs(files) do
 	writefile(full, src)
 	print("[HiveLine] wrote", full)
 end
-writefile(ROOT .. "/VERSION.txt", "v106")
+writefile(ROOT .. "/VERSION.txt", "v107")
 getgenv().BSS_ROOT = ROOT
 local chunk = loadstring(files["init.lua"], ROOT .. "/init.lua")
 if chunk then

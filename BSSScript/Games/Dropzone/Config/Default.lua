@@ -73,7 +73,6 @@ return {
         aimShowFov = true,
         aimTeamCheck = true,
         aimVisibleOnly = true,
-        aimBallistics = true, -- lead + bullet drop (WeaponStats / Ballistics)
         bulletTracers = {
             enabled = true,
             duration = 0.45,

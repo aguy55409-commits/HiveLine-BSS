@@ -459,9 +459,6 @@ function UI.build(ctx)
     aimMore:Toggle("Visible check", cb.aimVisibleOnly ~= false, function(v)
         cb.aimVisibleOnly = v == true
     end)
-    aimMore:Toggle("Lead + bullet drop", cb.aimBallistics ~= false, function(v)
-        cb.aimBallistics = v == true
-    end)
     aimMore:Dropdown("Aim part", { "Head", "HumanoidRootPart", "Torso" }, cb.aimPart or "Head", function(v)
         cb.aimPart = tostring(v)
     end)
