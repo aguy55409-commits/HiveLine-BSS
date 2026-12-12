@@ -68,7 +68,7 @@ return {
         aimKey = "E",
         aimKeyMode = "Hold", -- Hold | Toggle
         aimFov = 120,
-        aimSmooth = 0.65, -- 0 = hard 1-lock, 1 = max smooth
+        aimSmooth = 0, -- 0 = hard lock, 1 = max smooth
         aimPart = "Head",
         aimShowFov = true,
         aimTeamCheck = true,

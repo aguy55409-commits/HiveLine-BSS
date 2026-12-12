@@ -1,6 +1,6 @@
 -- HiveLine deploy + load (generated)
-getgenv().HIVELINE_VERSION = "v111"
-print("[HiveLine] deploying v111 bundle to HiveLine/")
+getgenv().HIVELINE_VERSION = "v112"
+print("[HiveLine] deploying v112 bundle to HiveLine/")
 local ROOT = "HiveLine"
 local files = {
 	["init.lua"] = [=[
@@ -750,7 +750,7 @@ return {
         aimKey = "E",
         aimKeyMode = "Hold", -- Hold | Toggle
         aimFov = 120,
-        aimSmooth = 0.65, -- 0 = hard 1-lock, 1 = max smooth
+        aimSmooth = 0, -- 0 = hard lock, 1 = max smooth
         aimPart = "Head",
         aimShowFov = true,
         aimTeamCheck = true,
@@ -3032,6 +3032,7 @@ local CombatAssist = {}
 CombatAssist.__index = CombatAssist
 
 local ACCENT = Color3.fromRGB(80, 180, 90)
+local BIND_NAME = "HiveLineDzAim"
 
 local function mouseMoveRel(dx, dy)
     if typeof(mousemoverel) == "function" then
@@ -3063,6 +3064,7 @@ function CombatAssist.new(app)
         app = app,
         DrawingUtil = nil,
         _conn = nil,
+        _bound = false,
         _inputConns = {},
         _fov = nil,
         _targetModel = nil,
@@ -3406,7 +3408,7 @@ function CombatAssist:start()
     self:stop()
     self:_bindInputs()
     local rs = self.app.services.RunService
-    self._conn = rs.Heartbeat:Connect(function(dt)
+    local function step(dt)
         if not self:_alive() then
             return
         end
@@ -3416,10 +3418,24 @@ function CombatAssist:start()
         if not ok then
             warn("[HiveLine/Dropzone] CombatAssist", err)
         end
+    end
+    local priority = (Enum.RenderPriority.Camera.Value or 200) + 25
+    pcall(function()
+        rs:BindToRenderStep(BIND_NAME, priority, step)
+        self._bound = true
     end)
+    if not self._bound then
+        self._conn = rs.RenderStepped:Connect(step)
+    end
 end
 
 function CombatAssist:stop()
+    if self._bound then
+        pcall(function()
+            self.app.services.RunService:UnbindFromRenderStep(BIND_NAME)
+        end)
+        self._bound = false
+    end
     if self._conn then
         self._conn:Disconnect()
         self._conn = nil
@@ -3438,7 +3454,7 @@ end
 function CombatAssist:sync()
     local cfg = self.app.config.combat
     if cfg and cfg.aimlock then
-        if not self._conn then
+        if not self._bound and not self._conn then
             self:start()
         else
             self:_bindInputs()
@@ -11243,7 +11259,7 @@ for path, src in pairs(files) do
 	writefile(full, src)
 	print("[HiveLine] wrote", full)
 end
-writefile(ROOT .. "/VERSION.txt", "v111")
+writefile(ROOT .. "/VERSION.txt", "v112")
 getgenv().BSS_ROOT = ROOT
 local chunk = loadstring(files["init.lua"], ROOT .. "/init.lua")
 if chunk then
