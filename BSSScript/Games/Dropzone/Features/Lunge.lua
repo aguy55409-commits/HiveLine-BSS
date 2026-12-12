@@ -43,6 +43,7 @@ function Lunge.new(app)
         _conns = {},
         _tickConn = nil,
         _cooldownUntil = 0,
+        _burstConn = nil,
         _gui = nil,
         _label = nil,
         _barFill = nil,
@@ -196,6 +197,13 @@ function Lunge:_updateHud()
     end
 end
 
+function Lunge:_cancelBurst()
+    if self._burstConn then
+        self._burstConn:Disconnect()
+        self._burstConn = nil
+    end
+end
+
 function Lunge:_stopBurst(root)
     if not root or not root.Parent then
         return
@@ -205,9 +213,31 @@ function Lunge:_stopBurst(root)
     end)
 end
 
+function Lunge:_runBurst(dir, speed, durationMs)
+    self:_cancelBurst()
+    local rs = self.app.services.RunService
+    local vel = dir * speed
+    local endAt = tick() + math.max(0.05, (tonumber(durationMs) or 100) / 1000)
+
+    self._burstConn = rs.Heartbeat:Connect(function()
+        if not self:_alive() or tick() >= endAt then
+            self:_cancelBurst()
+            local r = self:_myRoot()
+            self:_stopBurst(r)
+            return
+        end
+        local root = self:_myRoot()
+        if root then
+            pcall(function()
+                root.AssemblyLinearVelocity = vel
+            end)
+        end
+    end)
+end
+
 function Lunge:_tryLunge()
     local cfg = self:_cfg()
-    if not cfg or cfg.enabled ~= true or not self:_ready() then
+    if not cfg or cfg.enabled == false or not self:_ready() then
         return
     end
     if not self.app.player:alive() then
@@ -227,19 +257,7 @@ function Lunge:_tryLunge()
     dir = dir.Unit
 
     local speed = tonumber(cfg.speed) or 100
-    pcall(function()
-        root.AssemblyLinearVelocity = dir * speed
-    end)
-
-    task.defer(function()
-        self:_stopBurst(root)
-    end)
-    task.delay(0.05, function()
-        if self:_alive() then
-            local r = self:_myRoot()
-            self:_stopBurst(r)
-        end
-    end)
+    self:_runBurst(dir, speed, cfg.durationMs or 100)
 
     self._cooldownUntil = tick() + self:_cooldownSec()
     self:_updateHud()
@@ -291,6 +309,7 @@ function Lunge:start()
 end
 
 function Lunge:stop()
+    self:_cancelBurst()
     if self._tickConn then
         self._tickConn:Disconnect()
         self._tickConn = nil

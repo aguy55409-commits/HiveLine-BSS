@@ -106,6 +106,7 @@ return {
         enabled = true,
         key = "V",
         speed = 100,
+        durationMs = 100,
         cooldownSec = 5,
         showCooldown = true,
     },

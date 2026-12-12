@@ -522,6 +522,9 @@ function UI.build(ctx)
     Move:Slider("Lunge speed", 40, 250, lg.speed or 100, function(v)
         lg.speed = tonumber(v) or 100
     end, 0)
+    Move:Slider("Burst (ms)", 50, 300, lg.durationMs or 100, function(v)
+        lg.durationMs = tonumber(v) or 100
+    end, 0)
     Move:Slider("Cooldown (s)", 1, 15, lg.cooldownSec or 5, function(v)
         lg.cooldownSec = tonumber(v) or 5
     end, 0)

@@ -46,6 +46,9 @@ function SilentAim.new(app)
         _fovRing = nil,
         _vizConn = nil,
         _vizHasTarget = false,
+        _patchPart = nil,
+        _patchModel = nil,
+        _directHooked = false,
     }, SilentAim)
 end
 
@@ -316,11 +319,13 @@ function SilentAim:_targetAimPoint(cfg)
     if not part then
         return nil, nil
     end
-    return part.Position, model
+    self._patchModel = model
+    self._patchPart = part
+    return part.Position, model, part
 end
 
 function SilentAim:_aimPointAt(origin, cfg)
-    local targetPos, model = self:_targetAimPoint(cfg)
+    local targetPos, model, part = self:_targetAimPoint(cfg)
     if not targetPos or not model then
         return nil
     end
@@ -405,7 +410,15 @@ function SilentAim:_directionTo(origin, targetPos, priorDir)
     return unit
 end
 
-function SilentAim:_patchValue(val, origin, targetPos, depth)
+local function keyIsHitPart(kn)
+    return kn:find("part", 1, true)
+        or kn == "target"
+        or kn:find("character", 1, true)
+        or kn:find("victim", 1, true)
+        or kn:find("player", 1, true)
+end
+
+function SilentAim:_patchValue(val, origin, targetPos, targetPart, targetModel, depth)
     if depth > MAX_DEPTH then
         return
     end
@@ -434,18 +447,18 @@ function SilentAim:_patchValue(val, origin, targetPos, depth)
     local n = #val
     if n > 0 then
         for i = 1, n do
-            self:_patchNode(val[i], base, targetPos, unitDir, depth + 1)
+            self:_patchNode(val[i], base, targetPos, unitDir, targetPart, targetModel, depth + 1)
         end
     end
 
     for k, v in pairs(val) do
         if type(k) ~= "number" or k < 1 or k > n then
-            self:_patchNode(v, base, targetPos, unitDir, depth + 1, k, val)
+            self:_patchNode(v, base, targetPos, unitDir, targetPart, targetModel, depth + 1, k, val)
         end
     end
 end
 
-function SilentAim:_patchNode(v, base, targetPos, unitDir, depth, key, parent)
+function SilentAim:_patchNode(v, base, targetPos, unitDir, targetPart, targetModel, depth, key, parent)
     if depth > MAX_DEPTH then
         return
     end
@@ -469,8 +482,19 @@ function SilentAim:_patchNode(v, base, targetPos, unitDir, depth, key, parent)
         end
         return
     end
+    if typeof(v) == "Instance" and type(key) == "string" and parent then
+        local kn = string.lower(key)
+        if keyIsHitPart(kn) then
+            if targetPart and targetPart:IsA("BasePart") then
+                parent[key] = targetPart
+            elseif targetModel and targetModel:IsA("Model") then
+                parent[key] = targetModel
+            end
+        end
+        return
+    end
     if type(v) == "table" then
-        self:_patchValue(v, base, targetPos, depth)
+        self:_patchValue(v, base, targetPos, targetPart, targetModel, depth)
     end
 end
 
@@ -501,8 +525,10 @@ function SilentAim:_patchFireArgs(args)
             origin = fallbackOrigin
         end
         if targetPos and origin then
+            local part = self._patchPart
+            local model = self._patchModel
             if type(a) == "table" then
-                self:_patchValue(a, origin, targetPos, 0)
+                self:_patchValue(a, origin, targetPos, part, model, 0)
             elseif typeof(a) == "Vector3" and i >= 2 then
                 args[i] = self:_directionTo(origin, targetPos, a)
             end
@@ -519,16 +545,17 @@ function SilentAim:_rayFromWeapon(origin)
     if not camera then
         return false
     end
-    local api = self.app.gameApi
-    local muzzle = api and api:muzzleOrigin(camera)
-    if muzzle and (origin - muzzle).Magnitude <= 40 then
+    local camPos = camera.CFrame.Position
+    if (origin - camPos).Magnitude <= 150 then
         return true
     end
-    if (origin - camera.CFrame.Position).Magnitude <= 40 then
+    local api = self.app.gameApi
+    local muzzle = api and api:muzzleOrigin(camera)
+    if muzzle and (origin - muzzle).Magnitude <= 60 then
         return true
     end
     local root = self.app.player:root()
-    if root and (origin - root.Position).Magnitude <= 45 then
+    if root and (origin - root.Position).Magnitude <= 60 then
         return true
     end
     return false
@@ -568,7 +595,70 @@ function SilentAim:_ensureRemote()
     end
     local api = self.app.gameApi
     self._weaponFire = api and api:remote("WeaponFire")
+    if not self._weaponFire then
+        local rs = self.app.services.ReplicatedStorage
+        local rem = rs:FindFirstChild("WeaponFire", true)
+        if rem and (rem:IsA("RemoteEvent") or rem:IsA("UnreliableRemoteEvent")) then
+            self._weaponFire = rem
+        end
+    end
     return self._weaponFire
+end
+
+function SilentAim:_isWeaponFireRemote(obj)
+    if not obj or typeof(obj) ~= "Instance" then
+        return false
+    end
+    if not (obj:IsA("RemoteEvent") or obj:IsA("UnreliableRemoteEvent")) then
+        return false
+    end
+    if obj.Name == "WeaponFire" then
+        return true
+    end
+    local remote = self:_ensureRemote()
+    if remote and obj == remote then
+        return true
+    end
+    local ok, full = pcall(function()
+        return obj:GetFullName()
+    end)
+    return ok and type(full) == "string" and full:find("WeaponFire", 1, true) ~= nil
+end
+
+function SilentAim:_namecallIsFire(method)
+    local m = string.lower(tostring(method or ""))
+    return m == "fireserver"
+end
+
+function SilentAim:_patchCastArgs(args)
+    return self:_patchRaycastArgs(args)
+end
+
+function SilentAim:_hookRemoteDirect()
+    if self._directHooked then
+        return
+    end
+    local remote = self:_ensureRemote()
+    if not remote or type(hookfunction) ~= "function" then
+        return
+    end
+    local selfRef = self
+    local ok, ref = pcall(function()
+        return remote.FireServer
+    end)
+    if not ok or type(ref) ~= "function" then
+        return
+    end
+    local old = hookfunction(ref, function(...)
+        local args = { ... }
+        if selfRef:_shouldPatch() then
+            selfRef:_patchFireArgs(args)
+        end
+        return old(table.unpack(args))
+    end)
+    if old then
+        self._directHooked = true
+    end
 end
 
 function SilentAim:_installHook()
@@ -591,21 +681,25 @@ function SilentAim:_installHook()
     old = hookmetamethod(game, "__namecall", function(obj, ...)
         local method = getnamecallmethod()
         if selfRef._active and selfRef:_alive() then
-            if method == "FireServer" and obj == remote and selfRef:_shouldPatch() then
+            if selfRef:_namecallIsFire(method) and selfRef:_isWeaponFireRemote(obj) and selfRef:_shouldPatch() then
                 local args = { ... }
                 selfRef:_patchFireArgs(args)
                 return old(obj, table.unpack(args))
             end
-            if method == "Raycast" and obj == workspace and selfRef:_shouldPatchRay() then
-                local args = { ... }
-                selfRef:_patchRaycastArgs(args)
-                return old(obj, table.unpack(args))
+            if selfRef:_shouldPatchRay() and obj == workspace then
+                local m = string.lower(tostring(method or ""))
+                if m == "raycast" or m == "blockcast" or m == "spherecast" then
+                    local args = { ... }
+                    selfRef:_patchCastArgs(args)
+                    return old(obj, table.unpack(args))
+                end
             end
         end
         return old(obj, ...)
     end)
     self._oldNamecall = old
     self._hooked = true
+    self:_hookRemoteDirect()
     return true
 end
 
@@ -613,7 +707,10 @@ function SilentAim:start()
     self._active = true
     if not self._hooked then
         self:_installHook()
+    else
+        self:_hookRemoteDirect()
     end
+    self:_ensureRemote()
     if self._vizConn then
         return
     end
