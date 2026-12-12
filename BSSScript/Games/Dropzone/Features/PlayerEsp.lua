@@ -45,6 +45,7 @@ function PlayerEsp.new(app)
         _folder = nil,
         _labels = {},
         _chams = {},
+        _chamsByKey = {},
         _draw = {},
         _myTeam = nil,
         _extraConns = {},
@@ -237,26 +238,61 @@ function PlayerEsp:_collectModels(localPlayer)
         out[#out + 1] = m
     end
 
+    local byUserId = {}
     if live then
         for _, c in ipairs(live:GetChildren()) do
             if c:IsA("Model") then
                 add(c)
+                local uid = c:GetAttribute("UserId")
+                if type(uid) == "number" then
+                    byUserId[uid] = c
+                end
             end
         end
     end
 
     for _, plr in ipairs(Players:GetPlayers()) do
         if plr ~= localPlayer then
-            local fromLive = live and live:FindFirstChild(plr.Name)
+            local fromLive = byUserId[plr.UserId]
+            if not fromLive and live then
+                fromLive = live:FindFirstChild(plr.Name)
+            end
             if fromLive and fromLive:IsA("Model") then
                 add(fromLive)
-            elseif plr.Character then
+            end
+            if plr.Character then
                 add(plr.Character)
             end
         end
     end
 
     return out
+end
+
+function PlayerEsp:_chamEligible(model, cfg, localPlayer, myTeam)
+    if not model or not model:IsA("Model") then
+        return nil, true
+    end
+    if localPlayer and (model.Name == localPlayer.Name or model:GetAttribute("UserId") == localPlayer.UserId) then
+        return nil, true
+    end
+    local hrp = self:_modelRoot(model)
+    if not hrp then
+        return nil, true
+    end
+    local isBot = model:GetAttribute("IsBot") == true
+    if isBot and cfg.showBots == false then
+        return nil, true
+    end
+    local teamId = model:GetAttribute("TeamId")
+    if cfg.hideTeammates == true and myTeam ~= nil and teamId ~= nil and teamId == myTeam then
+        return nil, true
+    end
+    local hum = model:FindFirstChildOfClass("Humanoid")
+    if hum and hum.Health <= 0 then
+        return nil, true
+    end
+    return hrp, false
 end
 
 function PlayerEsp:_sortModelsByDistance(models, origin)
@@ -573,31 +609,84 @@ end
 
 function PlayerEsp:_updateChams(model, color, cfg)
     if not cfg.chams then
-        local h = self._chams[model]
-        if h then
-            pcall(function()
-                h:Destroy()
-            end)
-            self._chams[model] = nil
-        end
         return
     end
-    local h = self._chams[model]
-    if not h or not h.Parent then
-        h = Instance.new("Highlight")
-        h.Name = "HiveLineChams"
-        h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-        h.FillColor = color
-        h.OutlineColor = color
-        h.Parent = model
+    local key = self:_modelKey(model) or tostring(model)
+    local rec = self._chamsByKey[key]
+    if rec and rec.model ~= model then
+        pcall(function()
+            if rec.highlight then
+                rec.highlight:Destroy()
+            end
+        end)
+        rec = nil
+        self._chamsByKey[key] = nil
+    end
+
+    local h = rec and rec.highlight
+    if not h or not h.Parent or h.Parent ~= model then
+        local existing = model:FindFirstChild("HiveLineChams")
+        if existing and existing:IsA("Highlight") then
+            h = existing
+        else
+            h = Instance.new("Highlight")
+            h.Name = "HiveLineChams"
+            h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+            h.Parent = model
+        end
+        self._chamsByKey[key] = { highlight = h, model = model }
         self._chams[model] = h
     end
+
     local t = (tonumber(cfg.chamsTransparency) or 55) / 100
     h.FillColor = color
     h.OutlineColor = color
     h.FillTransparency = math.clamp(t, 0.1, 0.95)
     h.OutlineTransparency = math.clamp(t * 0.4, 0, 0.8)
     h.Enabled = true
+end
+
+function PlayerEsp:_applyChamsRoster(cfg, localPlayer, origin, myTeam)
+    local usedKeys = {}
+    local maxDistSq = (cfg.maxDistance or 600) ^ 2
+    local models = self:_sortModelsByDistance(self:_collectModels(localPlayer), origin)
+    for _, model in ipairs(models) do
+        local hrp, skip = self:_chamEligible(model, cfg, localPlayer, myTeam)
+        if not skip and hrp then
+            local d = hrp.Position - origin
+            if d.X * d.X + d.Y * d.Y + d.Z * d.Z <= maxDistSq then
+                local key = self:_modelKey(model) or tostring(model)
+                usedKeys[key] = true
+                local teamId = model:GetAttribute("TeamId")
+                self:_updateChams(model, self:_resolveColor(cfg, teamId), cfg)
+            end
+        end
+    end
+    return usedKeys
+end
+
+function PlayerEsp:_cleanupChams(usedKeys)
+    for key, rec in pairs(self._chamsByKey) do
+        if not usedKeys[key] then
+            pcall(function()
+                if rec.highlight then
+                    rec.highlight:Destroy()
+                end
+            end)
+            if rec.model then
+                self._chams[rec.model] = nil
+            end
+            self._chamsByKey[key] = nil
+        end
+    end
+    for model, h in pairs(self._chams) do
+        if not model or not model.Parent then
+            pcall(function()
+                h:Destroy()
+            end)
+            self._chams[model] = nil
+        end
+    end
 end
 
 function PlayerEsp:_clear()
@@ -613,6 +702,7 @@ function PlayerEsp:_clear()
         end)
     end
     self._chams = {}
+    self._chamsByKey = {}
     for model in pairs(self._draw) do
         self:_destroyDraw(model)
     end
@@ -643,30 +733,29 @@ function PlayerEsp:_tick()
     local alpha = self:_drawAlpha(cfg)
     local tagAlpha = math.clamp((tonumber(cfg.tagTransparency) or 20) / 100, 0, 0.95)
     local textSize = tonumber(cfg.textSize) or 12
+    local chamsOnly = self:_chamsOnlyMode(cfg)
+    local usedKeys = self:_applyChamsRoster(cfg, localPlayer, origin, myTeam)
+
+    if chamsOnly then
+        self:_cleanupChams(usedKeys)
+        return
+    end
+
     local used = {}
     local count = 0
+    local labelCap = maxLabels
 
     local models = self:_sortModelsByDistance(self:_collectModels(localPlayer), origin)
     for _, model in ipairs(models) do
-        if count >= maxLabels then
+        if count >= labelCap then
             break
         end
         if model:IsA("Model") then
             local hum = model:FindFirstChildOfClass("Humanoid")
-            local hrp = self:_modelRoot(model)
+            local hrp, skip = self:_chamEligible(model, cfg, localPlayer, myTeam)
             local head = model:FindFirstChild("Head")
             local isBot = model:GetAttribute("IsBot") == true
             local teamId = model:GetAttribute("TeamId")
-            local teammate = cfg.hideTeammates == true and myTeam ~= nil and teamId ~= nil and teamId == myTeam
-            local chamsOnly = self:_chamsOnlyMode(cfg)
-            local skip = not hrp
-                or (isBot and cfg.showBots == false)
-                or teammate
-            if hum and hum.Health <= 0 then
-                skip = true
-            elseif chamsOnly and hrp and not hum and not teammate and not (isBot and cfg.showBots == false) then
-                skip = false
-            end
             if not skip then
                 local delta = hrp.Position - origin
                 local distSq = delta.X * delta.X + delta.Y * delta.Y + delta.Z * delta.Z
@@ -800,11 +889,22 @@ function PlayerEsp:_tick()
                         end
                     end
 
-                    self:_updateChams(model, color, cfg)
+                    if not cfg.chams then
+                        local key = self:_modelKey(model)
+                        if key and self._chamsByKey[key] then
+                            pcall(function()
+                                self._chamsByKey[key].highlight:Destroy()
+                            end)
+                            self._chamsByKey[key] = nil
+                            self._chams[model] = nil
+                        end
+                    end
                 end
             end
         end
     end
+
+    self:_cleanupChams(usedKeys)
 
     for model, bb in pairs(self._labels) do
         if not used[model] then

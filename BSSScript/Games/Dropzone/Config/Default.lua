@@ -27,7 +27,7 @@ return {
     },
     playerEsp = {
         enabled = true,
-        maxDistance = 600,
+        maxDistance = 2500,
         -- tags (off — chams only)
         showTags = false,
         showName = false,
