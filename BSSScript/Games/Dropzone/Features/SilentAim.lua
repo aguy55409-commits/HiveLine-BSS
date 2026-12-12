@@ -33,6 +33,24 @@ local function keyIsCFrame(kn)
     return kn == "cframe" or kn:find("cf", 1, true) or kn:find("rot", 1, true)
 end
 
+local function keyIsAimAngle(kn)
+    return kn == "yaw" or kn == "pitch" or kn == "y" or kn == "p" or kn == "ry" or kn == "rx"
+end
+
+local function yawPitchFromOrigin(origin, targetPos)
+    if typeof(origin) ~= "Vector3" or typeof(targetPos) ~= "Vector3" then
+        return 0, 0
+    end
+    local delta = targetPos - origin
+    if delta.Magnitude < 0.01 then
+        return 0, 0
+    end
+    local d = delta.Unit
+    local pitch = math.asin(math.clamp(d.Y, -1, 1))
+    local yaw = math.atan2(-d.X, -d.Z)
+    return yaw, pitch
+end
+
 function SilentAim.new(app)
     return setmetatable({
         app = app,
@@ -53,6 +71,20 @@ function SilentAim.new(app)
         _inVizTick = false,
         _inTargetPick = false,
         _hookBusy = false,
+        _rayHooks = false,
+        _rayOld = {},
+        _hookGen = 0,
+        _remoteHooked = false,
+        _fireOld = nil,
+        _lastWeaponFireAt = nil,
+        _hookRemote = nil,
+        _fireWinConn = nil,
+        _gameNcHooked = false,
+        _oldGameNamecall = nil,
+        _lookRemote = nil,
+        _cachePos = nil,
+        _cacheModel = nil,
+        _cachePart = nil,
     }, SilentAim)
 end
 
@@ -114,6 +146,10 @@ function SilentAim:_vizTick()
     local cfg = self:_cfg()
     if not cfg or cfg.silentAim ~= true then
         self:_destroyVisuals()
+        return
+    end
+    if cfg.silentShowFov == false then
+        self._vizHasTarget = false
         return
     end
 
@@ -363,22 +399,78 @@ function SilentAim:_aimPointAt(origin, cfg)
     return targetPos
 end
 
+function SilentAim:_mouseHeld()
+    local services = self.app and self.app.services
+    return services and services.mousePressed and services.mousePressed(Enum.UserInputType.MouseButton1) or false
+end
+
 function SilentAim:_firing()
     if self._inVizTick then
         return false
     end
-    local cfg = self:_cfg()
-    if cfg and cfg.silentWhileFiring == false then
-        return true
-    end
-    local ok, pressed = pcall(function()
-        return game:GetService("UserInputService"):IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
-    end)
-    return ok and pressed == true
+    return self:_mouseHeld()
 end
 
-function SilentAim:_shouldPatch()
-    if self._inVizTick or self._inTargetPick then
+function SilentAim:_markWeaponFire()
+    self._lastWeaponFireAt = os.clock()
+end
+
+function SilentAim:_inWeaponFireWindow()
+    local t = self._lastWeaponFireAt
+    if t and (os.clock() - t) < 0.22 then
+        return true
+    end
+    if self:_mouseHeld() and t and (os.clock() - t) < 0.45 then
+        return true
+    end
+    return false
+end
+
+function SilentAim:_hasSilentTarget()
+    if self:_aimCacheReady() then
+        return true
+    end
+    local cfg = self:_cfg()
+    if not cfg or cfg.silentAim ~= true then
+        return false
+    end
+    return select(1, self:_targetAimPoint(cfg)) ~= nil
+end
+
+function SilentAim:_aimCacheReady()
+    return typeof(self._cachePos) == "Vector3" and self._cachePart ~= nil
+end
+
+function SilentAim:_refreshAimCache()
+    self._cachePos = nil
+    self._cacheModel = nil
+    self._cachePart = nil
+    if not self._active or not self:_alive() then
+        return
+    end
+    local cfg = self:_cfg()
+    if not cfg or cfg.silentAim ~= true then
+        return
+    end
+    local wantCache = cfg.silentWhileFiring == false or self:_mouseHeld()
+    if not wantCache then
+        return
+    end
+    self._inTargetPick = true
+    local ok, pos, model, part = pcall(function()
+        return self:_targetAimPoint(cfg)
+    end)
+    self._inTargetPick = false
+    if ok and typeof(pos) == "Vector3" and part then
+        self._cachePos = pos
+        self._cacheModel = model
+        self._cachePart = part
+    end
+end
+
+-- WeaponFire remote only (never hijack interact / UI raycasts).
+function SilentAim:_shouldPatchFireServer()
+    if self._inVizTick or self._inTargetPick or self._hookBusy then
         return false
     end
     if not self._active or not self:_alive() then
@@ -388,11 +480,14 @@ function SilentAim:_shouldPatch()
     if not cfg or cfg.silentAim ~= true then
         return false
     end
-    if not self:_firing() then
+    if cfg.silentWhileFiring ~= false and not self:_mouseHeld() then
         return false
     end
-    local pos = select(1, self:_targetAimPoint(cfg))
-    return pos ~= nil
+    return self:_aimCacheReady()
+end
+
+function SilentAim:_shouldPatch()
+    return self:_shouldPatchFireServer()
 end
 
 function SilentAim:_findOriginInValue(val, depth)
@@ -502,6 +597,22 @@ function SilentAim:_patchNode(v, base, targetPos, unitDir, targetPart, targetMod
         end
         return
     end
+    if type(v) == "number" and type(key) == "string" and parent and typeof(targetPos) == "Vector3" and typeof(base) == "Vector3" then
+        local kn = string.lower(key)
+        if keyIsAimAngle(kn) then
+            local yaw, pitch = yawPitchFromOrigin(base, targetPos)
+            local useDeg = math.abs(v) > 6.5
+            if useDeg then
+                yaw, pitch = math.deg(yaw), math.deg(pitch)
+            end
+            if kn == "yaw" or kn == "y" or kn == "ry" then
+                parent[key] = yaw
+            elseif kn == "pitch" or kn == "p" or kn == "rx" then
+                parent[key] = pitch
+            end
+        end
+        return
+    end
     if typeof(v) == "CFrame" and type(key) == "string" and parent then
         local kn = string.lower(key)
         if keyIsCFrame(kn) or keyIsDirection(kn) then
@@ -531,13 +642,19 @@ function SilentAim:_patchFireArgs(args)
         return args
     end
 
+    if self:_aimCacheReady() then
+        self._patchModel = self._cacheModel
+        self._patchPart = self._cachePart
+    end
+
     local camera = self.app.services.Workspace.CurrentCamera
     local api = self.app.gameApi
     local fallbackOrigin = (api and api:muzzleOrigin(camera)) or (camera and camera.CFrame.Position)
+    local cachedAim = self._cachePos
 
     if #args >= 2 and typeof(args[1]) == "Vector3" and typeof(args[2]) == "Vector3" then
         local origin = args[1]
-        local aim = self:_aimPointAt(origin, cfg) or self:_aimPointAt(fallbackOrigin, cfg)
+        local aim = cachedAim or self:_aimPointAt(origin, cfg) or self:_aimPointAt(fallbackOrigin, cfg)
         if aim then
             args[2] = self:_directionTo(origin, aim, args[2])
         end
@@ -546,7 +663,7 @@ function SilentAim:_patchFireArgs(args)
     for i = 1, #args do
         local a = args[i]
         local origin = self:_findOriginInValue(a, 0) or fallbackOrigin
-        local targetPos = self:_aimPointAt(origin, cfg)
+        local targetPos = cachedAim or self:_aimPointAt(origin, cfg)
         if not targetPos then
             targetPos = self:_aimPointAt(fallbackOrigin, cfg)
             origin = fallbackOrigin
@@ -569,20 +686,12 @@ function SilentAim:_rayFromWeapon(origin)
         return false
     end
     local camera = self.app.services.Workspace.CurrentCamera
-    if not camera then
-        return false
-    end
-    local camPos = camera.CFrame.Position
-    if (origin - camPos).Magnitude <= 150 then
-        return true
-    end
     local api = self.app.gameApi
     local muzzle = api and api:muzzleOrigin(camera)
-    if muzzle and (origin - muzzle).Magnitude <= 60 then
+    if muzzle and (origin - muzzle).Magnitude <= 14 then
         return true
     end
-    local root = self.app.player:root()
-    if root and (origin - root.Position).Magnitude <= 60 then
+    if camera and (origin - camera.CFrame.Position).Magnitude <= 1.5 and self:_mouseHeld() then
         return true
     end
     return false
@@ -600,7 +709,7 @@ function SilentAim:_patchRaycastArgs(args)
     if not cfg then
         return args
     end
-    local aim = self:_aimPointAt(origin, cfg)
+    local aim = self._cachePos or self:_aimPointAt(origin, cfg)
     if not aim then
         return args
     end
@@ -613,10 +722,19 @@ function SilentAim:_shouldPatchRay()
         return false
     end
     local cfg = self:_cfg()
-    if not cfg or cfg.silentRaycast == false then
+    if not cfg or cfg.silentRaycast == false or cfg.silentAim ~= true then
         return false
     end
-    return self:_shouldPatch()
+    if not self._active or not self:_alive() then
+        return false
+    end
+    if not self:_mouseHeld() then
+        return false
+    end
+    if not self:_inWeaponFireWindow() then
+        return false
+    end
+    return self:_aimCacheReady()
 end
 
 function SilentAim:_ensureRemote()
@@ -633,6 +751,36 @@ function SilentAim:_ensureRemote()
         end
     end
     return self._weaponFire
+end
+
+function SilentAim:_ensureLookRemote()
+    if self._lookRemote and self._lookRemote.Parent then
+        return self._lookRemote
+    end
+    local api = self.app.gameApi
+    self._lookRemote = api and api:remote("LookUpdate")
+    return self._lookRemote
+end
+
+function SilentAim:_patchLookArgs(args)
+    if not self:_aimCacheReady() then
+        return args
+    end
+    local camera = self.app.services.Workspace.CurrentCamera
+    local origin = camera and camera.CFrame.Position
+    if not origin then
+        return args
+    end
+    local targetPos = self._cachePos
+    local part = self._cachePart
+    local model = self._cacheModel
+    for i = 1, #args do
+        local a = args[i]
+        if type(a) == "table" then
+            self:_patchValue(a, origin, targetPos, part, model, 0)
+        end
+    end
+    return args
 end
 
 function SilentAim:_isWeaponFireRemote(obj)
@@ -664,6 +812,14 @@ function SilentAim:_patchCastArgs(args)
     return self:_patchRaycastArgs(args)
 end
 
+function SilentAim:_unhookRemoteDirect()
+    if self._fireOld and type(restorefunction) == "function" then
+        pcall(restorefunction, self._fireOld)
+    end
+    self._fireOld = nil
+    self._directHooked = false
+end
+
 function SilentAim:_hookRemoteDirect()
     if self._directHooked then
         return
@@ -679,25 +835,188 @@ function SilentAim:_hookRemoteDirect()
     if not ok or type(ref) ~= "function" then
         return
     end
-    local old = hookfunction(ref, function(...)
-        local args = { ... }
-        if selfRef:_shouldPatch() then
-            selfRef:_patchFireArgs(args)
-        end
-        return old(table.unpack(args))
+    local oldFn
+    local hookOk = pcall(function()
+        oldFn = hookfunction(ref, function(...)
+            if selfRef:_shouldPatchFireServer() then
+                selfRef:_markWeaponFire()
+                local args = { ... }
+                selfRef:_patchFireArgs(args)
+                return oldFn(table.unpack(args))
+            end
+            return oldFn(...)
+        end)
     end)
-    if old then
+    if hookOk and oldFn then
+        self._fireOld = oldFn
         self._directHooked = true
     end
 end
 
+function SilentAim:_installGameNamecallHook()
+    if self._gameNcHooked or type(hookmetamethod) ~= "function" or type(getnamecallmethod) ~= "function" then
+        return
+    end
+    local fireRem = self:_ensureRemote()
+    if not fireRem then
+        return
+    end
+    local lookRem = self:_ensureLookRemote()
+    local selfRef = self
+    local gen = self._hookGen
+    local oldFn
+    oldFn = hookmetamethod(game, "__namecall", function(obj, ...)
+        if gen ~= selfRef._hookGen then
+            return oldFn(obj, ...)
+        end
+        if getnamecallmethod() ~= "FireServer" then
+            return oldFn(obj, ...)
+        end
+        if obj == fireRem then
+            if not selfRef._active or not selfRef:_alive() then
+                return oldFn(obj, ...)
+            end
+            if not selfRef:_shouldPatchFireServer() then
+                return oldFn(obj, ...)
+            end
+            selfRef._markWeaponFire()
+            local args = { ... }
+            selfRef:_patchFireArgs(args)
+            return oldFn(obj, table.unpack(args))
+        end
+        if lookRem and obj == lookRem and selfRef._active and selfRef:_mouseHeld() and selfRef:_aimCacheReady() then
+            local args = { ... }
+            selfRef:_patchLookArgs(args)
+            return oldFn(obj, table.unpack(args))
+        end
+        return oldFn(obj, ...)
+    end)
+    self._oldGameNamecall = oldFn
+    self._gameNcHooked = true
+end
+
+function SilentAim:_installRemoteNamecallHook()
+    if self._remoteHooked or type(hookmetamethod) ~= "function" or type(getnamecallmethod) ~= "function" then
+        return
+    end
+    local remote = self:_ensureRemote()
+    if not remote then
+        return
+    end
+    self._hookRemote = remote
+    local selfRef = self
+    local gen = self._hookGen
+    local oldFn
+    oldFn = hookmetamethod(remote, "__namecall", function(obj, ...)
+        if gen ~= selfRef._hookGen or not selfRef._active or not selfRef:_alive() then
+            return oldFn(obj, ...)
+        end
+        if not selfRef:_namecallIsFire(getnamecallmethod()) then
+            return oldFn(obj, ...)
+        end
+        if not selfRef:_shouldPatchFireServer() then
+            return oldFn(obj, ...)
+        end
+        selfRef:_markWeaponFire()
+        local args = { ... }
+        selfRef:_patchFireArgs(args)
+        return oldFn(obj, table.unpack(args))
+    end)
+    self._oldNamecall = oldFn
+    self._remoteHooked = true
+end
+
+function SilentAim:_syncRayHooks()
+    local cfg = self:_cfg()
+    if self._active and cfg and cfg.silentRaycast ~= false then
+        self:_installRayHooks()
+    else
+        self:_removeRayHooks()
+    end
+end
+
+function SilentAim:_bindFireWindowInput()
+    if self._fireWinConn then
+        return
+    end
+    local uis = self.app.services and self.app.services.inputService and self.app.services.inputService()
+    if not uis then
+        return
+    end
+    self._fireWinConn = uis.InputBegan:Connect(function(input, gameProcessed)
+        if gameProcessed or not self:_alive() or not self._active then
+            return
+        end
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            self:_markWeaponFire()
+        end
+    end)
+end
+
+function SilentAim:_unbindFireWindowInput()
+    if self._fireWinConn then
+        self._fireWinConn:Disconnect()
+        self._fireWinConn = nil
+    end
+end
+
+function SilentAim:_installRayHooks()
+    if self._rayHooks or type(hookfunction) ~= "function" then
+        return
+    end
+    local ws = self.app.services.Workspace
+    local selfRef = self
+    local gen = self._hookGen
+    for _, methodName in ipairs({ "Raycast", "Blockcast", "Spherecast" }) do
+        local ref = ws[methodName]
+        if type(ref) == "function" and not self._rayOld[methodName] then
+            local oldFn
+            local ok = pcall(function()
+                oldFn = hookfunction(ref, function(...)
+                    if checkcaller and checkcaller() then
+                        return oldFn(...)
+                    end
+                    if gen ~= selfRef._hookGen or not selfRef._active then
+                        return oldFn(...)
+                    end
+                    if selfRef._skipRayHook or selfRef._inVizTick or selfRef._inTargetPick or selfRef._hookBusy then
+                        return oldFn(...)
+                    end
+                    if not selfRef:_shouldPatchRay() then
+                        return oldFn(...)
+                    end
+                    selfRef._hookBusy = true
+                    local args = { ... }
+                    args = selfRef:_patchCastArgs(args)
+                    selfRef._hookBusy = false
+                    return oldFn(table.unpack(args))
+                end)
+            end)
+            if ok and oldFn then
+                self._rayOld[methodName] = oldFn
+            end
+        end
+    end
+    self._rayHooks = next(self._rayOld) ~= nil
+end
+
+function SilentAim:_removeRayHooks()
+    if type(restorefunction) ~= "function" then
+        self._rayOld = {}
+        self._rayHooks = false
+        return
+    end
+    for _, old in pairs(self._rayOld) do
+        pcall(restorefunction, old)
+    end
+    self._rayOld = {}
+    self._rayHooks = false
+end
+
 function SilentAim:_installHook()
     if self._hooked then
+        self:_syncRayHooks()
         return true
-    end
-    if type(hookmetamethod) ~= "function" or type(getnamecallmethod) ~= "function" then
-        warn("[HiveLine/Dropzone] SilentAim needs hookmetamethod (executor support)")
-        return false
     end
     local remote = self:_ensureRemote()
     if not remote then
@@ -705,39 +1024,41 @@ function SilentAim:_installHook()
         return false
     end
 
-    local selfRef = self
-    local workspace = self.app.services.Workspace
-    local old
-    old = hookmetamethod(game, "__namecall", function(obj, ...)
-        if selfRef._hookBusy then
-            return old(obj, ...)
-        end
-        local method = getnamecallmethod()
-        if selfRef._active and selfRef:_alive() then
-            if selfRef:_namecallIsFire(method) and selfRef:_isWeaponFireRemote(obj) and selfRef:_shouldPatch() then
-                selfRef._hookBusy = true
-                local args = { ... }
-                selfRef:_patchFireArgs(args)
-                selfRef._hookBusy = false
-                return old(obj, table.unpack(args))
-            end
-            if selfRef:_shouldPatchRay() and obj == workspace then
-                local m = string.lower(tostring(method or ""))
-                if m == "raycast" or m == "blockcast" or m == "spherecast" then
-                    selfRef._hookBusy = true
-                    local args = { ... }
-                    selfRef:_patchCastArgs(args)
-                    selfRef._hookBusy = false
-                    return old(obj, table.unpack(args))
-                end
-            end
-        end
-        return old(obj, ...)
-    end)
-    self._oldNamecall = old
-    self._hooked = true
+    self._hookGen += 1
     self:_hookRemoteDirect()
+    self:_installGameNamecallHook()
+    if not self._directHooked then
+        self:_installRemoteNamecallHook()
+    end
+    if not self._directHooked and not self._remoteHooked and not self._gameNcHooked then
+        warn("[HiveLine/Dropzone] SilentAim needs hookfunction or hookmetamethod (executor support)")
+        return false
+    end
+    self._hooked = true
+    self:_syncRayHooks()
     return true
+end
+
+function SilentAim:_removeHook()
+    self._hookGen += 1
+    if self._gameNcHooked and self._oldGameNamecall and type(hookmetamethod) == "function" then
+        pcall(function()
+            hookmetamethod(game, "__namecall", self._oldGameNamecall)
+        end)
+    end
+    self._gameNcHooked = false
+    self._oldGameNamecall = nil
+    if self._remoteHooked and self._oldNamecall and self._hookRemote and type(hookmetamethod) == "function" then
+        pcall(function()
+            hookmetamethod(self._hookRemote, "__namecall", self._oldNamecall)
+        end)
+    end
+    self._remoteHooked = false
+    self._oldNamecall = nil
+    self._hookRemote = nil
+    self:_unhookRemoteDirect()
+    self._hooked = false
+    self:_removeRayHooks()
 end
 
 function SilentAim:start()
@@ -748,12 +1069,14 @@ function SilentAim:start()
         self:_hookRemoteDirect()
     end
     self:_ensureRemote()
+    self:_bindFireWindowInput()
     if self._vizConn then
         return
     end
     local rs = self.app.services.RunService
     self._vizConn = rs.RenderStepped:Connect(function()
         local ok, err = pcall(function()
+            self:_refreshAimCache()
             self:_vizTick()
         end)
         if not ok and not self._vizWarned then
@@ -773,12 +1096,15 @@ function SilentAim:stop()
     end
     self._vizHasTarget = false
     self:_destroyVisuals()
+    self:_unbindFireWindowInput()
+    self:_removeHook()
 end
 
 function SilentAim:sync()
     local cfg = self:_cfg()
     if cfg and cfg.silentAim == true then
         self:start()
+        self:_syncRayHooks()
     else
         self:stop()
     end

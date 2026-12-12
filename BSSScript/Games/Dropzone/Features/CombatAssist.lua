@@ -250,22 +250,22 @@ function CombatAssist:_keyIsDown(cfg)
     if not name or name == "None" then
         return true
     end
-    local uis = self.app.services.UserInputService
-    if not uis then
+    local services = self.app.services
+    if not services then
         return true
     end
     if name == "MouseButton2" then
-        return uis:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
+        return services.mousePressed(Enum.UserInputType.MouseButton2)
     end
     if name == "MouseButton1" then
-        return uis:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+        return services.mousePressed(Enum.UserInputType.MouseButton1)
     end
     if name == "MouseButton3" then
-        return uis:IsMouseButtonPressed(Enum.UserInputType.MouseButton3)
+        return services.mousePressed(Enum.UserInputType.MouseButton3)
     end
     local key = resolveKeyCode(name)
     if key then
-        return uis:IsKeyDown(key)
+        return services.keyDown(key)
     end
     return true
 end
@@ -398,7 +398,7 @@ function CombatAssist:_bindInputs()
         end)
     end
     self._inputConns = {}
-    local uis = self.app.services.UserInputService
+    local uis = self.app.services and self.app.services.inputService and self.app.services.inputService()
     if not uis then
         return
     end

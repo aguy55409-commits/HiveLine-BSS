@@ -271,7 +271,7 @@ function Lunge:_bindInput()
     end
     self._conns = {}
 
-    local uis = self.app.services.UserInputService
+    local uis = self.app.services.inputService and self.app.services.inputService()
     if not uis then
         return
     end
