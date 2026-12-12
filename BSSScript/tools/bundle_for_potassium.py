@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 ROOT_NAME = "HiveLine"
-HIVELINE_VERSION = "v107"
+HIVELINE_VERSION = "v108"
 BSS = Path(__file__).resolve().parents[1]
 REL_FILES = [
     "init.lua",
@@ -22,7 +22,6 @@ REL_FILES = [
     "Games/Dropzone/Features/PlayerEsp.lua",
     "Games/Dropzone/Features/CombatFeed.lua",
     "Games/Dropzone/Features/CombatAssist.lua",
-    "Games/Dropzone/Features/BulletTracers.lua",
     "Games/Dropzone/Features/ViewmodelChanger.lua",
     "Games/Dropzone/UI/App.lua",
     "Core/Services.lua",

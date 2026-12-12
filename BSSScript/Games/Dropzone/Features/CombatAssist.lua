@@ -2,7 +2,7 @@ local CombatAssist = {}
 CombatAssist.__index = CombatAssist
 
 local ACCENT = Color3.fromRGB(80, 180, 90)
-local BIND_NAME = "HiveLineDzAim"
+local AIM_HZ = 240
 
 local function mouseMoveRel(dx, dy)
     if typeof(mousemoverel) == "function" then
@@ -34,7 +34,7 @@ function CombatAssist.new(app)
         app = app,
         DrawingUtil = nil,
         _conn = nil,
-        _bound = false,
+        _acc = 0,
         _inputConns = {},
         _fov = nil,
         _targetModel = nil,
@@ -378,10 +378,9 @@ function CombatAssist:start()
     self:stop()
     self:_bindInputs()
     local rs = self.app.services.RunService
+    local interval = 1 / AIM_HZ
+    self._acc = 0
     local function step(dt)
-        if not self:_alive() then
-            return
-        end
         local ok, err = pcall(function()
             self:_tick(dt)
         end)
@@ -389,27 +388,24 @@ function CombatAssist:start()
             warn("[HiveLine/Dropzone] CombatAssist", err)
         end
     end
-    local priority = (Enum.RenderPriority.Camera.Value or 200) + 25
-    pcall(function()
-        rs:BindToRenderStep(BIND_NAME, priority, step)
-        self._bound = true
+    self._conn = rs.Heartbeat:Connect(function(dt)
+        if not self:_alive() then
+            return
+        end
+        self._acc += dt
+        while self._acc >= interval do
+            self._acc -= interval
+            step(interval)
+        end
     end)
-    if not self._bound then
-        self._conn = rs.RenderStepped:Connect(step)
-    end
 end
 
 function CombatAssist:stop()
-    if self._bound then
-        pcall(function()
-            self.app.services.RunService:UnbindFromRenderStep(BIND_NAME)
-        end)
-        self._bound = false
-    end
     if self._conn then
         self._conn:Disconnect()
         self._conn = nil
     end
+    self._acc = 0
     for _, c in ipairs(self._inputConns) do
         pcall(function()
             c:Disconnect()
@@ -424,7 +420,7 @@ end
 function CombatAssist:sync()
     local cfg = self.app.config.combat
     if cfg and cfg.aimlock then
-        if not self._bound and not self._conn then
+        if not self._conn then
             self:start()
         else
             self:_bindInputs()
