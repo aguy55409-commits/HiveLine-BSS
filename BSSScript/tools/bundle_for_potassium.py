@@ -6,13 +6,39 @@ import json
 from pathlib import Path
 
 ROOT_NAME = "HiveLine"
-HIVELINE_VERSION = "v127"
+HIVELINE_VERSION = "v139"
 BSS = Path(__file__).resolve().parents[1]
 REL_FILES = [
     "init.lua",
     "Shared/KillPrevious.lua",
     "Games/Registry.lua",
     "Games/BSS/init.lua",
+    "Games/BloxStrike/init.lua",
+    "Games/BloxStrike/Config/Default.lua",
+    "Games/BloxStrike/Core/TeamCheck.lua",
+    "Games/BloxStrike/Core/CharacterUtil.lua",
+    "Games/BloxStrike/Core/AimSolve.lua",
+    "Games/BloxStrike/Core/Visibility.lua",
+    "Games/BloxStrike/Core/TargetSelect.lua",
+    "Games/BloxStrike/Core/AimUtil.lua",
+    "Games/BloxStrike/Core/RageCamera.lua",
+    "Games/BloxStrike/Core/CombatInput.lua",
+    "Games/BloxStrike/Core/InputAssist.lua",
+    "Games/BloxStrike/Game/BloxStrikeApi.lua",
+    "Games/BloxStrike/Features/CombatHooks.lua",
+    "Games/BloxStrike/Features/Chams.lua",
+    "Games/BloxStrike/Features/Ragebot.lua",
+    "Games/BloxStrike/Features/AntiAim.lua",
+    "Games/BloxStrike/UI/App.lua",
+    "Games/Fisch/init.lua",
+    "Games/Fisch/Config/Default.lua",
+    "Games/Fisch/Game/FischApi.lua",
+    "Games/Fisch/Data/Teleports.lua",
+    "Games/Fisch/Features/AutoFish.lua",
+    "Games/Fisch/Features/AutoSell.lua",
+    "Games/Fisch/Features/Travel.lua",
+    "Games/Fisch/Features/QuestAssist.lua",
+    "Games/Fisch/UI/App.lua",
     "Games/Dropzone/init.lua",
     "Games/Dropzone/Config/Default.lua",
     "Games/Dropzone/Core/DrawingUtil.lua",
@@ -23,7 +49,6 @@ REL_FILES = [
     "Games/Dropzone/Features/PlayerEsp.lua",
     "Games/Dropzone/Features/CombatFeed.lua",
     "Games/Dropzone/Features/CombatAssist.lua",
-    "Games/Dropzone/Features/SilentAim.lua",
     "Games/Dropzone/Features/ViewmodelChanger.lua",
     "Games/Dropzone/Features/Lunge.lua",
     "Games/Dropzone/UI/App.lua",

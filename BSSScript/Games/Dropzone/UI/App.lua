@@ -166,9 +166,6 @@ function UI.build(ctx)
         if state.combatAssist and state.combatAssist.sync then
             state.combatAssist:sync()
         end
-        if state.silentAim and state.silentAim.sync then
-            state.silentAim:sync()
-        end
     end
     local function syncViewmodel()
         if state.viewmodel and state.viewmodel.sync then
@@ -209,10 +206,6 @@ function UI.build(ctx)
     end)
     Home:Toggle("Aimbot", cb.aimlock == true, function(v)
         cb.aimlock = v == true
-        syncCombat()
-    end)
-    Home:Toggle("Silent aim", cb.silentAim == true, function(v)
-        cb.silentAim = v == true
         syncCombat()
     end)
     Home:Toggle("Anti-AFK", state.config.qol.antiAfk ~= false, function(v)
@@ -467,37 +460,7 @@ function UI.build(ctx)
         cb.aimVisibleOnly = v == true
     end)
 
-    local silentFold = Combat:Fold("Silent aim (WeaponFire)", false)
-    silentFold:Toggle("Enabled", cb.silentAim == true, function(v)
-        cb.silentAim = v == true
-        syncCombat()
-    end)
-    silentFold:Slider("Silent FOV", 40, 400, cb.silentFov or 120, function(v)
-        cb.silentFov = tonumber(v) or 120
-    end, 0)
-    silentFold:Toggle("Show silent FOV", cb.silentShowFov ~= false, function(v)
-        cb.silentShowFov = v == true
-    end)
-    silentFold:Toggle("Sticky target", cb.silentSticky == true, function(v)
-        cb.silentSticky = v == true
-    end)
-    silentFold:Toggle("Only while firing", cb.silentWhileFiring ~= false, function(v)
-        cb.silentWhileFiring = v == true
-    end)
-    silentFold:Dropdown("Silent part", { "Head", "HumanoidRootPart", "Torso" }, cb.silentPart or "Head", function(v)
-        cb.silentPart = tostring(v)
-    end)
-    silentFold:Toggle("Visible check", cb.silentVisibleOnly == true, function(v)
-        cb.silentVisibleOnly = v == true
-    end)
-    silentFold:Toggle("Ballistic correction", cb.silentBallistics ~= false, function(v)
-        cb.silentBallistics = v == true
-    end)
-    silentFold:Toggle("Redirect gun raycasts", cb.silentRaycast ~= false, function(v)
-        cb.silentRaycast = v == true
-    end)
-
-    Combat:Toggle("Team check (both)", cb.aimTeamCheck ~= false, function(v)
+    Combat:Toggle("Team check", cb.aimTeamCheck ~= false, function(v)
         cb.aimTeamCheck = v == true
     end)
 

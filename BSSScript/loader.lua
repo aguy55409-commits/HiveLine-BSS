@@ -1,6 +1,6 @@
 -- HiveLine deploy + load (generated)
-getgenv().HIVELINE_VERSION = "v127"
-print("[HiveLine] deploying v127 bundle to HiveLine/")
+getgenv().HIVELINE_VERSION = "v139"
+print("[HiveLine] deploying v139 bundle to HiveLine/")
 local ROOT = "HiveLine"
 local files = {
 	["init.lua"] = [=[
@@ -139,6 +139,16 @@ local PACKS = {
         name = "DROPZONE",
         entry = "Games/Dropzone/init.lua",
     },
+    BloxStrike = {
+        id = "BloxStrike",
+        name = "BloxStrike",
+        entry = "Games/BloxStrike/init.lua",
+    },
+    Fisch = {
+        id = "Fisch",
+        name = "Fisch",
+        entry = "Games/Fisch/init.lua",
+    },
 }
 
 -- Direct PlaceId map (hub + known match places)
@@ -146,11 +156,15 @@ local BY_PLACE = {
     [1537690962] = PACKS.BSS,
     [97410220632721] = PACKS.Dropzone, -- DROPZONE hub / experience page
     [116409709288055] = PACKS.Dropzone, -- live match place (probed)
+    [114234929420007] = PACKS.BloxStrike,
+    [16732694052] = PACKS.Fisch,
 }
 
 -- Universe / GameId fallback (DROPZONE matches share this)
 local BY_GAME = {
     [10769850944] = PACKS.Dropzone,
+    [7633926880] = PACKS.BloxStrike,
+    [5750914919] = PACKS.Fisch,
 }
 
 local Registry = {}
@@ -448,6 +462,2640 @@ return function(ctx)
     return state
 end
 ]=],
+	["Games/BloxStrike/init.lua"] = [=[
+-- BloxStrike (place 114234929420007 · GameId 7633926880)
+return function(ctx)
+    local import = ctx.import
+    local pack = ctx.pack
+
+    local Services = import("Core/Services.lua")
+    local AntiAfk = import("Features/AntiAfk.lua")
+    local ConfigStore = import("Core/ConfigStore.lua")
+    local DefaultConfig = import("Games/BloxStrike/Config/Default.lua")
+    local TeamCheck = import("Games/BloxStrike/Core/TeamCheck.lua")
+    local Visibility = import("Games/BloxStrike/Core/Visibility.lua")
+    local TargetSelect = import("Games/BloxStrike/Core/TargetSelect.lua")
+    local AimUtil = import("Games/BloxStrike/Core/AimUtil.lua")
+    local CombatInput = import("Games/BloxStrike/Core/CombatInput.lua")
+    local BloxStrikeApi = import("Games/BloxStrike/Game/BloxStrikeApi.lua")
+    local Chams = import("Games/BloxStrike/Features/Chams.lua")
+    local Ragebot = import("Games/BloxStrike/Features/Ragebot.lua")
+    local AntiAim = import("Games/BloxStrike/Features/AntiAim.lua")
+    local CombatHooks = import("Games/BloxStrike/Features/CombatHooks.lua")
+    local UI = import("Games/BloxStrike/UI/App.lua")
+
+    TargetSelect.setVisibility(Visibility)
+
+    local SESSION_ID = (tonumber(rawget(getgenv(), "HiveLineSessionId")) or 0) + 1
+    getgenv().HiveLineSessionId = SESSION_ID
+    getgenv().HiveLineAlive = true
+
+    local state = {
+        packId = pack.id,
+        packName = pack.name,
+        placeId = game.PlaceId,
+        gameId = game.GameId,
+        config = nil,
+        configStore = nil,
+        services = Services,
+        import = import,
+        localPlayer = Services.Players.LocalPlayer,
+        teamCheck = TeamCheck,
+        targetSelect = TargetSelect,
+        aimUtil = AimUtil,
+        combatInput = CombatInput,
+        gameApi = nil,
+        antiAfk = nil,
+        chams = nil,
+        ragebot = nil,
+        antiAim = nil,
+        combatHooks = nil,
+        ui = nil,
+        alive = true,
+        sessionId = SESSION_ID,
+        _connections = {},
+    }
+
+    function state:isAlive()
+        return self.alive == true
+            and getgenv().HiveLineAlive == true
+            and getgenv().HiveLine == self
+            and getgenv().HiveLineSessionId == self.sessionId
+    end
+
+    function state:track(conn)
+        if conn then
+            self._connections[#self._connections + 1] = conn
+        end
+        return conn
+    end
+
+    function state:syncFeatures()
+        if self.chams then
+            self.chams:sync()
+        end
+        if self.ragebot then
+            self.ragebot:sync()
+        end
+        if self.antiAim then
+            self.antiAim:sync()
+        end
+        if self.combatHooks then
+            self.combatHooks:sync()
+        end
+    end
+
+    state.gameApi = BloxStrikeApi.new(Services)
+
+    state.configStore = ConfigStore.new("HiveLine/settings")
+    local loadedConfig, loadErr = state.configStore:loadPackInto("BloxStrike", DefaultConfig)
+    state.config = loadedConfig
+    if loadErr then
+        warn("[HiveLine/BloxStrike] config load: " .. tostring(loadErr))
+    end
+    local BLOX_STRIKE_REV = 6
+    if (state.config._bloxStrikeRev or 0) < BLOX_STRIKE_REV then
+        state.config.chams = state.config.chams or {}
+        state.config.chams.enabled = true
+        state.config.chams.teamCheck = true
+        state.config.chams.maxDistance = 2500
+        state.config.chams.fillTransparency = state.config.chams.fillTransparency or 0.5
+        state.config.chams.updateHz = state.config.chams.updateHz or 20
+
+        state.config.rage = state.config.rage or {}
+        state.config.rage.enabled = true
+        state.config.rage.teamCheck = state.config.rage.teamCheck ~= false
+        state.config.rage.visibleOnly = state.config.rage.visibleOnly == true
+        state.config.rage.drawFov = state.config.rage.drawFov ~= false
+        state.config.rage.fov = state.config.rage.fov or 110
+        state.config.rage.maxDistance = state.config.rage.maxDistance or 500
+        state.config.rage.aimPart = state.config.rage.aimPart or "Head"
+        state.config.rage.holdRmb = false
+        state.config.rage.autoFire = state.config.rage.autoFire ~= false
+        state.config.rage.thirdPerson = true
+        state.config.rage.thirdPersonDistance = state.config.rage.thirdPersonDistance or 5.75
+        state.config.rage.thirdPersonHeight = state.config.rage.thirdPersonHeight or 1.55
+        state.config.rage.thirdPersonShoulder = state.config.rage.thirdPersonShoulder or 1.35
+        state.config.rage.thirdPersonFov = state.config.rage.thirdPersonFov or 90
+        state.config.rage.fireRate = state.config.rage.fireRate or 12
+
+        state.config._bloxStrikeRev = BLOX_STRIKE_REV
+    end
+
+    local function saveConfigNow()
+        if state.configStore and state.config then
+            pcall(function()
+                state.configStore:savePackConfig("BloxStrike", state.config)
+            end)
+        end
+    end
+
+    state.antiAfk = AntiAfk.new(state)
+    state.chams = Chams.new(state)
+    state.ragebot = Ragebot.new(state)
+    state.antiAim = AntiAim.new(state)
+    state.combatHooks = CombatHooks.new(state)
+
+    local function shutdownFeatures(force)
+        if state._shutDownDone and not force then
+            return
+        end
+        state._shutDownDone = true
+        state.alive = false
+        getgenv().HiveLineAlive = false
+
+        if state.config then
+            if state.config.qol then
+                state.config.qol.antiAfk = false
+            end
+            if state.config.chams then
+                state.config.chams.enabled = false
+            end
+            if state.config.rage then
+                state.config.rage.enabled = false
+            end
+            if state.config.antiAim then
+                state.config.antiAim.enabled = false
+            end
+            if state.config.desync then
+                state.config.desync.enabled = false
+            end
+        end
+
+        for _, key in ipairs({ "chams", "ragebot", "antiAim", "combatHooks", "antiAfk" }) do
+            local feat = state[key]
+            if feat and feat.stop then
+                pcall(function()
+                    feat:stop()
+                end)
+            end
+        end
+
+        for _, conn in ipairs(state._connections) do
+            pcall(function()
+                conn:Disconnect()
+            end)
+        end
+        state._connections = {}
+
+        pcall(function()
+            if state.ui and state.ui.library and state.ui.library.Unload then
+                state.ui.library:Unload()
+            end
+        end)
+
+        local lp = state.services.Players.LocalPlayer
+        if lp then
+            local pg = lp:FindFirstChild("PlayerGui")
+            if pg then
+                for _, child in ipairs(pg:GetChildren()) do
+                    local n = tostring(child.Name)
+                    if n == "HiveLineKontra" or n:find("HiveLine", 1, true) then
+                        pcall(function()
+                            child:Destroy()
+                        end)
+                    end
+                end
+            end
+        end
+
+        getgenv().Toggles = nil
+        getgenv().Options = nil
+        getgenv().HiveLine = nil
+        getgenv().HiveLineUnload = nil
+        saveConfigNow()
+        print("[HiveLine/BloxStrike] unloaded · session " .. tostring(SESSION_ID) .. " killed")
+    end
+
+    function state:shutdown()
+        shutdownFeatures(true)
+    end
+
+    getgenv().HiveLineUnload = function()
+        shutdownFeatures(true)
+    end
+
+    getgenv().HiveLine = state
+    getgenv().HiveLineAlive = true
+
+    if state.config.qol.antiAfk ~= false then
+        state.antiAfk:start()
+    end
+    state:syncFeatures()
+
+    state.ui = UI.build({
+        state = state,
+        onUnload = function()
+            shutdownFeatures(true)
+        end,
+    })
+
+    local cfgAcc = 0
+    state:track(Services.RunService.Heartbeat:Connect(function(dt)
+        if not state:isAlive() then
+            return
+        end
+        cfgAcc += dt
+        if cfgAcc >= 2.5 then
+            cfgAcc = 0
+            saveConfigNow()
+        end
+    end))
+
+    getgenv().HiveLineUnload = function()
+        shutdownFeatures(true)
+    end
+
+    print(
+        "[HiveLine/BloxStrike] chams · rage · aa · desync · "
+            .. tostring(getgenv().HIVELINE_VERSION)
+            .. " · place "
+            .. tostring(game.PlaceId)
+    )
+
+    pcall(function()
+        game:GetService("StarterGui"):SetCore("SendNotification", {
+            Title = "HiveLine BloxStrike " .. tostring(getgenv().HIVELINE_VERSION),
+            Text = "Chams / ragebot / anti-aim / desync · Delete = menu",
+            Duration = 5,
+        })
+    end)
+
+    state:syncFeatures()
+
+    return state
+end]=],
+	["Games/BloxStrike/Config/Default.lua"] = [=[
+return {
+    qol = {
+        antiAfk = true,
+    },
+    chams = {
+        enabled = true,
+        teamCheck = true,
+        maxDistance = 2500,
+        fillTransparency = 0.5,
+        updateHz = 20,
+    },
+    rage = {
+        enabled = true,
+        teamCheck = true,
+        visibleOnly = false,
+        drawFov = true,
+        fov = 110,
+        maxDistance = 500,
+        aimPart = "Head",
+        holdRmb = false,
+        autoFire = true,
+        thirdPerson = true,
+        thirdPersonDistance = 5.75,
+        thirdPersonHeight = 1.55,
+        thirdPersonShoulder = 1.35,
+        thirdPersonFov = 90,
+        fireRate = 12,
+    },
+    antiAim = {
+        enabled = false,
+        mode = "Spin",
+        speed = 10,
+    },
+    desync = {
+        enabled = false,
+        mode = "Strafe",
+        strength = 2.5,
+    },
+}]=],
+	["Games/BloxStrike/Core/TeamCheck.lua"] = [=[
+local TeamCheck = {}
+
+local COMBAT_TEAMS = {
+    Terrorists = true,
+    ["Counter-Terrorists"] = true,
+}
+
+local NON_COMBAT = {
+    Spectator = true,
+    spec = true,
+    None = true,
+    Neutral = true,
+    Lobby = true,
+}
+
+function TeamCheck.getTeam(player)
+    if not player then
+        return nil
+    end
+    local t = player:GetAttribute("Team")
+    if t ~= nil then
+        return tostring(t)
+    end
+    return player.Team and player.Team.Name or nil
+end
+
+function TeamCheck.hasCombatTeam(player)
+    local t = TeamCheck.getTeam(player)
+    if not t or t == "" then
+        return false
+    end
+    if COMBAT_TEAMS[t] then
+        return true
+    end
+    return not NON_COMBAT[t] and not NON_COMBAT[string.lower(t)]
+end
+
+function TeamCheck.isEnemy(app, other, teamCheckOn)
+    if not other or other == app.localPlayer then
+        return false
+    end
+    if teamCheckOn == false then
+        return true
+    end
+    local lp = app.localPlayer
+    local mine = TeamCheck.getTeam(lp)
+    local theirs = TeamCheck.getTeam(other)
+    if not TeamCheck.hasCombatTeam(lp) or not TeamCheck.hasCombatTeam(other) then
+        return false
+    end
+    local gamemode = workspace:GetAttribute("Gamemode")
+    if gamemode == "Deathmatch" then
+        return true
+    end
+    if mine and theirs then
+        return mine ~= theirs
+    end
+    if lp.Team and other.Team then
+        return lp.Team ~= other.Team
+    end
+    return false
+end
+
+return TeamCheck]=],
+	["Games/BloxStrike/Core/CharacterUtil.lua"] = [=[
+-- BloxStrike uses MovementV2 shells (often no Humanoid on the model).
+local CharacterUtil = {}
+
+local _resolver = nil
+local _presentation = nil
+
+local function resolver()
+    if _resolver ~= nil then
+        return _resolver or nil
+    end
+    local ok, mod = pcall(function()
+        return require(game:GetService("ReplicatedStorage").Components.Common.CharacterResolver)
+    end)
+    _resolver = ok and mod or false
+    return _resolver ~= false and _resolver or nil
+end
+
+local function presentation()
+    if _presentation ~= nil then
+        return _presentation or nil
+    end
+    local ok, mod = pcall(function()
+        return require(game:GetService("ReplicatedStorage").Components.Common.CharacterPresentationDescriptor)
+    end)
+    _presentation = ok and mod or false
+    return _presentation ~= false and _presentation or nil
+end
+
+function CharacterUtil.localCharacter(player)
+    local r = resolver()
+    if r and r.getLocalCharacter and player == game:GetService("Players").LocalPlayer then
+        local ok, char = pcall(r.getLocalCharacter)
+        if ok and char then
+            return char
+        end
+    end
+    return player and player.Character or nil
+end
+
+function CharacterUtil.playerCharacter(player)
+    return player and player.Character or nil
+end
+
+function CharacterUtil.isAlive(model)
+    if not model then
+        return false
+    end
+    local r = resolver()
+    if r and r.isAliveCharacter then
+        local ok, alive = pcall(r.isAliveCharacter, model)
+        if ok then
+            return alive == true
+        end
+    end
+    local root = model:FindFirstChild("HumanoidRootPart")
+    if not root then
+        return false
+    end
+    local hum = model:FindFirstChildOfClass("Humanoid")
+    if hum then
+        return hum.Health > 0
+    end
+    local vis = presentation()
+    if vis and vis.VisibleAttribute then
+        local v = model:GetAttribute(vis.VisibleAttribute)
+        if v == false then
+            return false
+        end
+    end
+    return true
+end
+
+-- Chams / ESP: show everyone with a valid body, not only PVS-visible shells.
+function CharacterUtil.isEspTarget(model)
+    if not model or not model.Parent then
+        return false
+    end
+    if not model:FindFirstChild("HumanoidRootPart") then
+        return false
+    end
+    if model:GetAttribute("Dead") == true then
+        return false
+    end
+    if CharacterUtil.isAlive(model) then
+        return true
+    end
+    local parent = model.Parent.Name
+    if parent == "Characters" or parent == "_PVS_CulledCharacters" then
+        return true
+    end
+    return false
+end
+
+return CharacterUtil]=],
+	["Games/BloxStrike/Core/AimSolve.lua"] = [=[
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local AimSolve = {}
+
+local _cc = nil
+
+function AimSolve.clearCache()
+    _cc = nil
+end
+
+local function cameraController()
+    if _cc ~= nil then
+        return _cc or nil
+    end
+    local ok, mod = pcall(function()
+        return require(ReplicatedStorage.Controllers.CameraController)
+    end)
+    _cc = ok and mod or false
+    return _cc ~= false and _cc or nil
+end
+
+function AimSolve.partWorldPos(part)
+    if not part or not part:IsA("BasePart") then
+        return nil
+    end
+    return part.Position
+end
+
+function AimSolve.fireOrigin(fallback)
+    local CC = cameraController()
+    if CC and CC.toWeaponFirePosition then
+        local ok, pos = pcall(CC.toWeaponFirePosition)
+        if ok and typeof(pos) == "Vector3" then
+            return pos
+        end
+    end
+    return fallback
+end
+
+function AimSolve.eyeFromCharacter(hrp)
+    if not hrp then
+        return nil
+    end
+    return hrp.Position + Vector3.new(0, 1.45, 0)
+end
+
+function AimSolve.lookCFrameAt(origin, worldPos)
+    if not origin or not worldPos then
+        return nil
+    end
+    return CFrame.lookAt(origin, worldPos)
+end
+
+function AimSolve.aimWorldPoint(worldPos, fallbackOrigin)
+    if not worldPos then
+        return false
+    end
+    local CC = cameraController()
+    if not CC then
+        return false
+    end
+
+    local origin = AimSolve.fireOrigin(fallbackOrigin) or fallbackOrigin
+    if not origin then
+        return false
+    end
+
+    local cf = AimSolve.lookCFrameAt(origin, worldPos)
+    if not cf then
+        return false
+    end
+
+    if CC.setForceLockOverride then
+        pcall(CC.setForceLockOverride, cf)
+    end
+    pcall(function()
+        CC.setBaseCameraCFrame(cf)
+    end)
+    pcall(function()
+        CC.updateCamera(1 / 60)
+    end)
+    return true
+end
+
+function AimSolve.releaseLock()
+    local CC = cameraController()
+    if CC and CC.resetForceLockOverride then
+        pcall(CC.resetForceLockOverride)
+    end
+end
+
+return AimSolve]=],
+	["Games/BloxStrike/Core/Visibility.lua"] = [=[
+local Visibility = {}
+
+function Visibility.rayVisible(origin, targetPos, ignoreList)
+    local delta = targetPos - origin
+    local dist = delta.Magnitude
+    if dist < 0.05 then
+        return true
+    end
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = ignoreList or {}
+    params.IgnoreWater = true
+    local hit = workspace:Raycast(origin, delta, params)
+    if not hit then
+        return true
+    end
+    return (hit.Position - origin).Magnitude >= dist - 1.25
+end
+
+function Visibility.canSeePartFromCamera(localChar, targetChar, targetPart)
+    local cam = workspace.CurrentCamera
+    if not cam or not targetChar or not targetPart then
+        return false
+    end
+    local ignore = { targetChar, cam }
+    for _, child in ipairs(cam:GetChildren()) do
+        ignore[#ignore + 1] = child
+    end
+    if localChar then
+        ignore[#ignore + 1] = localChar
+    end
+    return Visibility.rayVisible(cam.CFrame.Position, targetPart.Position, ignore)
+end
+
+return Visibility]=],
+	["Games/BloxStrike/Core/TargetSelect.lua"] = [=[
+local TargetSelect = {}
+local Visibility = nil
+
+function TargetSelect.setVisibility(mod)
+    Visibility = mod
+end
+
+function TargetSelect.partForName(character, name)
+    if not character then
+        return nil
+    end
+    if name == "Head" then
+        return character:FindFirstChild("Head")
+    end
+    if name == "Torso" or name == "UpperTorso" then
+        return character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
+    end
+    return character:FindFirstChild("HumanoidRootPart")
+end
+
+function TargetSelect.pickBest(app, opts)
+    opts = opts or {}
+    local cfg = opts.cfg or {}
+    local fovDeg = opts.fovDeg or cfg.fov or 110
+    local visibleOnly = opts.visibleOnly
+    if visibleOnly == nil then
+        visibleOnly = cfg.visibleOnly == true
+    end
+    local aimPartName = opts.aimPart or cfg.aimPart or "Head"
+    local maxDistance = opts.maxDistance or cfg.maxDistance or 500
+    local teamCheck = opts.teamCheck
+    if teamCheck == nil then
+        teamCheck = cfg.teamCheck ~= false
+    end
+
+    local CharacterUtil = app.import("Games/BloxStrike/Core/CharacterUtil.lua")
+    local lp = app.localPlayer
+    local cam = workspace.CurrentCamera
+    local lpChar = lp and CharacterUtil.localCharacter(lp)
+    if not cam or not lp or not lpChar then
+        return nil, nil, nil
+    end
+    local AimSolve = app.import("Games/BloxStrike/Core/AimSolve.lua")
+    local hrp = lpChar:FindFirstChild("HumanoidRootPart")
+    local eye = AimSolve.eyeFromCharacter(hrp)
+    local origin = AimSolve.fireOrigin(eye) or cam.CFrame.Position
+    local look = cam.CFrame.LookVector
+    local fovRad = math.rad(math.clamp(fovDeg, 1, 360))
+    local bestPlr, bestPos, bestPart, bestAng = nil, nil, nil, math.huge
+    local TeamCheck = app.teamCheck
+
+    for _, plr in ipairs(app.services.Players:GetPlayers()) do
+        local char = CharacterUtil.playerCharacter(plr)
+        if plr ~= lp and TeamCheck.isEnemy(app, plr, teamCheck) and char and CharacterUtil.isEspTarget(char) then
+                local part = TargetSelect.partForName(char, aimPartName)
+                if part then
+                    local pos = AimSolve.partWorldPos(part)
+                    if (pos - origin).Magnitude > maxDistance then
+                        continue
+                    end
+                    local dir = (pos - origin).Unit
+                    local ang = math.acos(math.clamp(look:Dot(dir), -1, 1))
+                    if ang <= fovRad * 0.5 then
+                        if visibleOnly and Visibility then
+                            if not Visibility.canSeePartFromCamera(lpChar, char, part) then
+                                continue
+                            end
+                        end
+                        if ang < bestAng then
+                            bestAng = ang
+                            bestPlr = plr
+                            bestPos = pos
+                            bestPart = part
+                        end
+                    end
+                end
+        end
+    end
+    return bestPlr, bestPos, bestPart
+end
+
+return TargetSelect]=],
+	["Games/BloxStrike/Core/AimUtil.lua"] = [=[
+local AimUtil = {}
+
+function AimUtil.fovRadiusPx(fovDeg)
+    local cam = workspace.CurrentCamera
+    if not cam then
+        return 0
+    end
+    local vf = math.rad(cam.FieldOfView)
+    local af = math.rad(math.clamp(fovDeg or 90, 1, 360))
+    if vf <= 0.001 then
+        return 0
+    end
+    return (cam.ViewportSize.Y * 0.5) * math.tan(af * 0.5) / math.tan(vf * 0.5)
+end
+
+return AimUtil]=],
+	["Games/BloxStrike/Core/RageCamera.lua"] = [=[
+local AimSolve = nil
+local CharacterUtil = nil
+
+local RageCamera = {}
+RageCamera.__index = RageCamera
+
+function RageCamera.new(app)
+    return setmetatable({
+        app = app,
+        _active = false,
+        _aimPos = nil,
+        _cfg = nil,
+        _origUpdate = nil,
+        _cc = nil,
+        _renderName = "HiveLineBloxStrikeCam",
+    }, RageCamera)
+end
+
+local function charUtil(app)
+    if not CharacterUtil then
+        CharacterUtil = app.import("Games/BloxStrike/Core/CharacterUtil.lua")
+    end
+    return CharacterUtil
+end
+
+local function aimSolve(app)
+    if not AimSolve then
+        AimSolve = app.import("Games/BloxStrike/Core/AimSolve.lua")
+    end
+    return AimSolve
+end
+
+function RageCamera:_cameraController()
+    if self._cc ~= nil then
+        return self._cc or nil
+    end
+    local ok, mod = pcall(function()
+        return require(self.app.services.ReplicatedStorage.Controllers.CameraController)
+    end)
+    self._cc = ok and mod or false
+    return self._cc ~= false and self._cc or nil
+end
+
+function RageCamera:_applyAim()
+    local aim = self._aimPos
+    local lp = self.app.localPlayer
+    local char = lp and charUtil(self.app).localCharacter(lp)
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if not aim or not hrp then
+        return
+    end
+    local AS = aimSolve(self.app)
+    local eye = AS.eyeFromCharacter(hrp)
+    AS.aimWorldPoint(aim, eye)
+end
+
+function RageCamera:setAim(cfg, aimWorldPos)
+    self._cfg = cfg
+    self._aimPos = aimWorldPos
+end
+
+function RageCamera:start(cfg)
+    self:stop()
+    self._cfg = cfg
+    self._active = true
+
+    local CC = self:_cameraController()
+    local rs = self.app.services.RunService
+    if CC then
+        pcall(function()
+            CC.setPerspective("ThirdPerson")
+        end)
+        if CC.updateCamera and not self._origUpdate then
+            local inst = self
+            self._origUpdate = CC.updateCamera
+            CC.updateCamera = function(dt)
+                if inst._active then
+                    inst:_applyAim()
+                end
+                return inst._origUpdate(dt)
+            end
+        end
+    end
+
+    rs:BindToRenderStep(self._renderName, Enum.RenderPriority.Last.Value, function(dt)
+        if not self._active then
+            return
+        end
+        local CC2 = self:_cameraController()
+        if CC2 and self._origUpdate then
+            return
+        end
+        self:_applyScriptable(self._cfg or cfg, dt)
+    end)
+end
+
+function RageCamera:_applyScriptable(cfg, _dt)
+    local aim = self._aimPos
+    local cam = workspace.CurrentCamera
+    local lp = self.app.localPlayer
+    local char = lp and charUtil(self.app).localCharacter(lp)
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if not cam or not hrp or not aim then
+        return
+    end
+    local AS = aimSolve(self.app)
+    local eye = AS.fireOrigin(AS.eyeFromCharacter(hrp)) or AS.eyeFromCharacter(hrp)
+    local dist = tonumber(cfg.thirdPersonDistance) or 5.75
+    local shoulder = tonumber(cfg.thirdPersonShoulder) or 1.35
+    local lookDir = (aim - eye)
+    if lookDir.Magnitude < 0.05 then
+        return
+    end
+    lookDir = lookDir.Unit
+    local right = lookDir:Cross(Vector3.yAxis).Unit
+    local camPos = eye - lookDir * dist + right * shoulder
+    cam.CameraType = Enum.CameraType.Scriptable
+    cam.CFrame = CFrame.lookAt(camPos, aim)
+    cam.FieldOfView = tonumber(cfg.thirdPersonFov) or 90
+    AS.aimWorldPoint(aim, eye)
+end
+
+function RageCamera:stop()
+    self._active = false
+    self._aimPos = nil
+    self._cfg = nil
+
+    local rs = self.app.services.RunService
+    pcall(function()
+        rs:UnbindFromRenderStep(self._renderName)
+    end)
+
+    aimSolve(self.app).releaseLock()
+
+    local CC = self:_cameraController()
+    if CC and self._origUpdate then
+        CC.updateCamera = self._origUpdate
+        self._origUpdate = nil
+    end
+    if CC then
+        pcall(function()
+            CC.SetEnabled(true)
+            CC.setPerspective("FirstPerson")
+            CC.restoreGameplayAim()
+            CC.resetForceLockOverride()
+        end)
+    end
+end
+
+function RageCamera:apply(cfg, aimWorldPos)
+    if not self._active then
+        self:start(cfg)
+    end
+    self:setAim(cfg, aimWorldPos)
+    self:_applyAim()
+end
+
+function RageCamera:restore()
+    self:stop()
+end
+
+return RageCamera]=],
+	["Games/BloxStrike/Core/CombatInput.lua"] = [=[
+local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local CombatInput = {}
+
+local _gameState = nil
+
+local function gameState()
+    if _gameState ~= nil then
+        return _gameState or nil
+    end
+    local ok, mod = pcall(function()
+        return require(ReplicatedStorage.Components.Common.GameState)
+    end)
+    _gameState = ok and mod or false
+    return _gameState ~= false and _gameState or nil
+end
+
+function CombatInput.canFireInRound()
+    local gs = gameState()
+    if not gs or not gs.GetState then
+        return true
+    end
+    local ok, st = pcall(gs.GetState)
+    if not ok or not st then
+        return true
+    end
+    return st ~= "Buy Period"
+end
+
+local FAKE_MOUSE = {
+    UserInputType = Enum.UserInputType.MouseButton1,
+    KeyCode = Enum.KeyCode.Unknown,
+}
+
+function CombatInput.holdingFire()
+    return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+end
+
+function CombatInput.shouldRageFire(cfg)
+    if not cfg or cfg.autoFire == false then
+        return false
+    end
+    if cfg.holdRmb ~= false then
+        return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
+    end
+    return true
+end
+
+function CombatInput.requestFire(api, _aimWorldPos)
+    if not api then
+        return false
+    end
+    local eq = api:equippedWeapon()
+    if eq and type(eq.shoot) == "function" then
+        local ok = pcall(function()
+            eq:shoot()
+        end)
+        if ok then
+            return true
+        end
+    end
+    local fire = api:fireAction()
+    if fire and type(fire.Callback) == "function" then
+        local ok = pcall(function()
+            fire.Callback(Enum.UserInputState.Begin, FAKE_MOUSE)
+        end)
+        if ok then
+            task.delay(0.04, function()
+                pcall(function()
+                    fire.Callback(Enum.UserInputState.End, FAKE_MOUSE)
+                end)
+            end)
+            return true
+        end
+    end
+    return false
+end
+
+function CombatInput.requestReload(api)
+    if not api then
+        return false
+    end
+    local reload = api:reloadAction()
+    if reload and type(reload.Callback) == "function" then
+        return pcall(function()
+            reload.Callback(Enum.UserInputState.Begin, FAKE_MOUSE)
+            task.defer(function()
+                reload.Callback(Enum.UserInputState.End, FAKE_MOUSE)
+            end)
+        end)
+    end
+    local eq = api:equippedWeapon()
+    if eq and type(eq.reload) == "function" then
+        return pcall(function()
+            eq:reload()
+        end)
+    end
+    return false
+end
+
+return CombatInput]=],
+	["Games/BloxStrike/Core/InputAssist.lua"] = [=[
+return require(script.Parent.CombatInput)]=],
+	["Games/BloxStrike/Game/BloxStrikeApi.lua"] = [=[
+local BloxStrikeApi = {}
+BloxStrikeApi.__index = BloxStrikeApi
+
+function BloxStrikeApi.new(services)
+    return setmetatable({
+        services = services,
+        _rs = services.ReplicatedStorage,
+        _fireAction = nil,
+        _reloadAction = nil,
+        _inventory = nil,
+        _controlRemote = nil,
+        _controlCodec = nil,
+        _runtime = nil,
+        _runtimeScanAt = 0,
+    }, BloxStrikeApi)
+end
+
+function BloxStrikeApi:remotes()
+    local nr = self._rs:FindFirstChild("NetworkRemotes")
+    if not nr then
+        return nil
+    end
+    return {
+        shootWeapon = nr:FindFirstChild("Inventory") and nr.Inventory:FindFirstChild("ShootWeapon"),
+        reloadWeapon = nr:FindFirstChild("Inventory") and nr.Inventory:FindFirstChild("ReloadWeapon"),
+        clientBatch = nr:FindFirstChild("Behavior") and nr.Behavior:FindFirstChild("ClientBatch"),
+    }
+end
+
+function BloxStrikeApi:movementRemotes()
+    local mv = self._rs:FindFirstChild("MovementV2Remotes")
+    if not mv then
+        return nil
+    end
+    return {
+        control = mv:FindFirstChild("Control"),
+        trace = mv:FindFirstChild("Trace"),
+        diagnostics = mv:FindFirstChild("Diagnostics"),
+    }
+end
+
+function BloxStrikeApi:inventoryController()
+    if self._inventory then
+        return self._inventory
+    end
+    local ok, mod = pcall(function()
+        return require(self._rs.Controllers.InventoryController)
+    end)
+    if ok then
+        self._inventory = mod
+    end
+    return self._inventory
+end
+
+function BloxStrikeApi:fireAction()
+    if self._fireAction then
+        return self._fireAction
+    end
+    local ok, mod = pcall(function()
+        return require(self._rs.Controllers.InputController.Actions.Fire)
+    end)
+    if ok then
+        self._fireAction = mod
+    end
+    return self._fireAction
+end
+
+function BloxStrikeApi:reloadAction()
+    if self._reloadAction then
+        return self._reloadAction
+    end
+    local ok, mod = pcall(function()
+        return require(self._rs.Controllers.InputController.Actions.Reload)
+    end)
+    if ok then
+        self._reloadAction = mod
+    end
+    return self._reloadAction
+end
+
+function BloxStrikeApi:controlCodec()
+    if self._controlCodec then
+        return self._controlCodec
+    end
+    local mv = self._rs:FindFirstChild("MovementV2")
+    if not mv then
+        return nil
+    end
+    local ok, mod = pcall(function()
+        return require(mv.ControlCodec)
+    end)
+    if ok then
+        self._controlCodec = mod
+    end
+    return self._controlCodec
+end
+
+function BloxStrikeApi:findMovementRuntime()
+    local now = os.clock()
+    if self._runtime and now - self._runtimeScanAt < 2 then
+        return self._runtime
+    end
+    self._runtimeScanAt = now
+    if type(getgc) ~= "function" then
+        return self._runtime
+    end
+    local ok, found = pcall(function()
+        for _, t in ipairs(getgc(true)) do
+            if type(t) == "table" then
+                local ch = rawget(t, "_channels")
+                local map = rawget(t, "_mapping")
+                if type(ch) == "table" and type(map) == "table" and rawget(ch, "Control") then
+                    return t
+                end
+            end
+        end
+        return nil
+    end)
+    if ok and type(found) == "table" then
+        self._runtime = found
+        local ch = found._channels
+        self._controlRemote = ch and ch.Control
+    end
+    return self._runtime
+end
+
+function BloxStrikeApi:equippedWeapon()
+    local ic = self:inventoryController()
+    if not ic or not ic.getCurrentEquipped then
+        return nil
+    end
+    local eq = ic.getCurrentEquipped()
+    if eq and eq.Properties and eq.Properties.Class == "Weapon" then
+        return eq
+    end
+    return nil
+end
+
+return BloxStrikeApi]=],
+	["Games/BloxStrike/Features/CombatHooks.lua"] = [=[
+local CombatHooks = {}
+CombatHooks.__index = CombatHooks
+
+function CombatHooks.new(app)
+    return setmetatable({
+        app = app,
+        _conn = nil,
+        _restore = nil,
+        _desyncAcc = 0,
+        _memFault = false,
+    }, CombatHooks)
+end
+
+function CombatHooks:_cfg()
+    return self.app.config
+end
+
+function CombatHooks:_desyncOn()
+    return self:_cfg().desync and self:_cfg().desync.enabled
+end
+
+function CombatHooks:_antiAimOn()
+    return self:_cfg().antiAim and self:_cfg().antiAim.enabled
+end
+
+function CombatHooks:stop()
+    if self._conn then
+        self._conn:Disconnect()
+        self._conn = nil
+    end
+    if self._restore then
+        pcall(self._restore)
+        self._restore = nil
+    end
+end
+
+function CombatHooks:sync()
+    if self:_desyncOn() or self:_antiAimOn() then
+        self:start()
+    else
+        self:stop()
+    end
+end
+
+function CombatHooks:_tickDesync(dt)
+    if self._memFault or not self:_desyncOn() then
+        return
+    end
+    local cfg = self:_cfg().desync
+    local api = self.app.gameApi
+    if not api then
+        return
+    end
+    self._desyncAcc += dt
+    local interval = cfg.mode == "Freeze" and 0.35 or 0.12
+    if self._desyncAcc < interval then
+        return
+    end
+    self._desyncAcc = 0
+
+    local rt = api:findMovementRuntime()
+    if not rt or not rt._channels or not rt._channels.Control then
+        return
+    end
+    local codec = api:controlCodec()
+    local mapping = rt._mapping
+    if not codec or not mapping or not mapping.Generation then
+        return
+    end
+
+    if cfg.mode == "Freeze" then
+        local hrp = self.app.localPlayer.Character and self.app.localPlayer.Character:FindFirstChild("HumanoidRootPart")
+        if hrp and sethiddenproperty then
+            pcall(sethiddenproperty, hrp, "NetworkIsSleeping", true)
+        end
+        return
+    end
+
+    pcall(function()
+        local cam = workspace.CurrentCamera
+        if not cam then
+            return
+        end
+        local strength = tonumber(cfg.strength) or 2.5
+        local right = cam.CFrame.RightVector
+        local offset = right * math.sin(os.clock() * 6) * strength
+        if cfg.mode == "Random" then
+            offset = right * (math.random() * 2 - 1) * strength
+        end
+        local snap = rt._state
+        if type(snap) ~= "table" then
+            return
+        end
+        local clone = table.clone(snap)
+        if typeof(clone.Position) == "Vector3" then
+            clone.Position = clone.Position + Vector3.new(offset.X, 0, offset.Z)
+        end
+        local buf = codec.encodeDiscontinuity(clone)
+        if buf then
+            rt._channels.Control:FireServer(buf)
+            return
+        end
+        local hrp = self.app.localPlayer.Character and self.app.localPlayer.Character:FindFirstChild("HumanoidRootPart")
+        if hrp then
+            local pos = hrp.Position
+            hrp.CFrame = CFrame.new(pos + Vector3.new(offset.X, 0, offset.Z), pos + cam.CFrame.LookVector)
+        end
+    end)
+end
+
+function CombatHooks:start()
+    self:stop()
+    local rs = self.app.services.RunService
+    self._conn = rs.Heartbeat:Connect(function(dt)
+        local ok, err = pcall(function()
+            self:_tickDesync(dt)
+        end)
+        if not ok then
+            local msg = tostring(err)
+            if msg:find("memory", 1, true) then
+                self._memFault = true
+                self:stop()
+            end
+        end
+    end)
+end
+
+return CombatHooks]=],
+	["Games/BloxStrike/Features/Chams.lua"] = [=[
+local Chams = {}
+Chams.__index = Chams
+
+function Chams.new(app)
+    return setmetatable({ app = app, _conn = nil, _highlights = {} }, Chams)
+end
+
+function Chams:_alive()
+    return self.app and self.app.isAlive and self.app:isAlive()
+end
+
+function Chams:_clear()
+    for plr, h in pairs(self._highlights) do
+        pcall(function()
+            h:Destroy()
+        end)
+        self._highlights[plr] = nil
+    end
+end
+
+function Chams:stop()
+    if self._conn then
+        self._conn:Disconnect()
+        self._conn = nil
+    end
+    self:_clear()
+end
+
+function Chams:sync()
+    local cfg = self.app.config.chams
+    if cfg and cfg.enabled then
+        self:start()
+    else
+        self:stop()
+    end
+end
+
+function Chams:start()
+    self:stop()
+    local cfg = self.app.config.chams or {}
+    local Players = self.app.services.Players
+    local lp = self.app.localPlayer
+    local accent = Color3.fromRGB(72, 156, 255)
+    local acc = 0
+    local hz = math.clamp(cfg.updateHz or 20, 8, 45)
+    local TeamCheck = self.app.teamCheck
+    local CharacterUtil = self.app.import("Games/BloxStrike/Core/CharacterUtil.lua")
+
+    self._conn = self.app.services.RunService.RenderStepped:Connect(function(dt)
+        if not self:_alive() then
+            return
+        end
+        acc += dt
+        if acc < 1 / hz then
+            return
+        end
+        acc = 0
+        local maxDist = cfg.maxDistance or 2500
+        local teamCheck = cfg.teamCheck ~= false
+        local lpChar = CharacterUtil.localCharacter(lp)
+        local lpRoot = lpChar and lpChar:FindFirstChild("HumanoidRootPart")
+        local seen = {}
+        for _, plr in ipairs(Players:GetPlayers()) do
+            local char = CharacterUtil.playerCharacter(plr)
+            if plr ~= lp and TeamCheck.isEnemy(self.app, plr, teamCheck) and char then
+                if CharacterUtil.isEspTarget(char) then
+                    seen[plr] = true
+                    if lpRoot then
+                        local tp = char:FindFirstChild("HumanoidRootPart")
+                        if tp and (tp.Position - lpRoot.Position).Magnitude > maxDist then
+                            if self._highlights[plr] then
+                                self._highlights[plr].Enabled = false
+                            end
+                            continue
+                        end
+                    end
+                    local h = self._highlights[plr]
+                    if not h or h.Parent ~= char then
+                        if h then
+                            pcall(function()
+                                h:Destroy()
+                            end)
+                        end
+                        h = Instance.new("Highlight")
+                        h.Name = "HiveLineChams"
+                        h.FillColor = accent
+                        h.OutlineColor = Color3.fromRGB(255, 255, 255)
+                        h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+                        h.Parent = char
+                        self._highlights[plr] = h
+                    end
+                    h.Enabled = true
+                    h.FillTransparency = cfg.fillTransparency or 0.5
+                    h.OutlineTransparency = 0
+                    h.Adornee = char
+                elseif self._highlights[plr] then
+                    self._highlights[plr]:Destroy()
+                    self._highlights[plr] = nil
+                end
+            elseif self._highlights[plr] then
+                self._highlights[plr]:Destroy()
+                self._highlights[plr] = nil
+            end
+        end
+        for plr, h in pairs(self._highlights) do
+            if not seen[plr] then
+                pcall(function()
+                    h:Destroy()
+                end)
+                self._highlights[plr] = nil
+            end
+        end
+    end)
+end
+
+return Chams]=],
+	["Games/BloxStrike/Features/Ragebot.lua"] = [=[
+local Ragebot = {}
+Ragebot.__index = Ragebot
+
+function Ragebot.new(app)
+    return setmetatable({
+        app = app,
+        _hb = nil,
+        _render = nil,
+        _fov = nil,
+        _camera = nil,
+        _lastShot = 0,
+        _renderName = "HiveLineBloxStrikeRage",
+    }, Ragebot)
+end
+
+function Ragebot:_alive()
+    return self.app and self.app.isAlive and self.app:isAlive()
+end
+
+function Ragebot:_cfg()
+    return self.app.config.rage or {}
+end
+
+function Ragebot:_cameraMod()
+    if not self._camera then
+        self._camera = self.app.import("Games/BloxStrike/Core/RageCamera.lua").new(self.app)
+    end
+    return self._camera
+end
+
+function Ragebot:_drawFov(cfg)
+    if not Drawing or not Drawing.new then
+        return
+    end
+    if not self._fov then
+        local c = Drawing.new("Circle")
+        c.Thickness = 1.5
+        c.Filled = false
+        c.NumSides = 48
+        c.Color = Color3.fromRGB(44, 120, 224)
+        c.Visible = false
+        self._fov = c
+    end
+    local cam = workspace.CurrentCamera
+    if not cfg.drawFov or not cam then
+        self._fov.Visible = false
+        return
+    end
+    self._fov.Position = cam.ViewportSize * 0.5
+    self._fov.Radius = self.app.aimUtil.fovRadiusPx(cfg.fov)
+    self._fov.Visible = self._fov.Radius > 2
+end
+
+function Ragebot:stop()
+    local rs = self.app.services.RunService
+    pcall(function()
+        rs:UnbindFromRenderStep(self._renderName)
+    end)
+    self._render = nil
+    if self._hb then
+        self._hb:Disconnect()
+        self._hb = nil
+    end
+    if self._fov then
+        self._fov.Visible = false
+    end
+    if self._camera then
+        self._camera:restore()
+    end
+end
+
+function Ragebot:sync()
+    if self:_cfg().enabled then
+        self:start()
+    else
+        self:stop()
+    end
+end
+
+function Ragebot:start()
+    self:stop()
+    local rs = self.app.services.RunService
+    local TargetSelect = self.app.targetSelect
+    local CombatInput = self.app.combatInput or self.app.inputAssist
+    local camMod = self:_cameraMod()
+    local cfg0 = self:_cfg()
+    if cfg0.thirdPerson ~= false then
+        camMod:start(cfg0)
+    end
+
+    rs:BindToRenderStep(self._renderName, Enum.RenderPriority.Last.Value - 1, function()
+        if not self:_alive() then
+            return
+        end
+        local cfg = self:_cfg()
+        if not cfg.enabled then
+            return
+        end
+        self:_drawFov(cfg)
+
+        local _, aimPos, aimPart = TargetSelect.pickBest(self.app, { cfg = cfg })
+        if aimPart then
+            local AimSolve = self.app.import("Games/BloxStrike/Core/AimSolve.lua")
+            aimPos = AimSolve.partWorldPos(aimPart) or aimPos
+        end
+        if cfg.thirdPerson ~= false then
+            camMod:apply(cfg, aimPos)
+        elseif aimPos then
+            local AimSolve = self.app.import("Games/BloxStrike/Core/AimSolve.lua")
+            local CharacterUtil = self.app.import("Games/BloxStrike/Core/CharacterUtil.lua")
+            local hrp = CharacterUtil.localCharacter(self.app.localPlayer)
+            hrp = hrp and hrp:FindFirstChild("HumanoidRootPart")
+            AimSolve.aimWorldPoint(aimPos, AimSolve.eyeFromCharacter(hrp))
+        end
+
+        if not aimPos or not CombatInput.shouldRageFire(cfg) then
+            return
+        end
+        if CombatInput.canFireInRound and not CombatInput.canFireInRound() then
+            return
+        end
+        local rate = math.clamp(tonumber(cfg.fireRate) or 12, 4, 24)
+        local now = os.clock()
+        if now - self._lastShot < 1 / rate then
+            return
+        end
+        self._lastShot = now
+        local AimSolve = self.app.import("Games/BloxStrike/Core/AimSolve.lua")
+        AimSolve.aimWorldPoint(aimPos)
+        CombatInput.requestFire(self.app.gameApi)
+    end)
+end
+
+return Ragebot]=],
+	["Games/BloxStrike/Features/AntiAim.lua"] = [=[
+local AntiAim = {}
+AntiAim.__index = AntiAim
+
+function AntiAim.new(app)
+    return setmetatable({ app = app, _conn = nil, _t = 0 }, AntiAim)
+end
+
+function AntiAim:_alive()
+    return self.app and self.app.isAlive and self.app:isAlive()
+end
+
+function AntiAim:_cfg()
+    return self.app.config.antiAim or {}
+end
+
+function AntiAim:_root()
+    local CharacterUtil = self.app.import("Games/BloxStrike/Core/CharacterUtil.lua")
+    local lp = self.app.localPlayer
+    local char = lp and CharacterUtil.localCharacter(lp)
+    return char and char:FindFirstChild("HumanoidRootPart")
+end
+
+function AntiAim:_yawForMode(mode, cam, speed, t)
+    local base = 0
+    if cam then
+        local lv = cam.CFrame.LookVector
+        base = math.atan2(-lv.X, -lv.Z)
+    end
+    mode = tostring(mode or "Spin")
+    if mode == "Backward" then
+        return base + math.pi
+    end
+    if mode == "Jitter" then
+        local step = math.floor(t * speed * 2) % 4
+        local tbl = { -1.1, 1.1, -0.6, 0.6 }
+        return base + math.pi + tbl[step + 1]
+    end
+    return base + t * speed
+end
+
+function AntiAim:stop()
+    if self._conn then
+        self._conn:Disconnect()
+        self._conn = nil
+    end
+end
+
+function AntiAim:sync()
+    if self:_cfg().enabled then
+        self:start()
+    else
+        self:stop()
+    end
+end
+
+function AntiAim:start()
+    self:stop()
+    self._conn = self.app.services.RunService.RenderStepped:Connect(function(dt)
+        if not self:_alive() then
+            return
+        end
+        local cfg = self:_cfg()
+        if not cfg.enabled then
+            return
+        end
+        local root = self:_root()
+        if not root then
+            return
+        end
+        self._t += dt
+        local cam = workspace.CurrentCamera
+        local yaw = self:_yawForMode(cfg.mode, cam, tonumber(cfg.speed) or 8, self._t)
+        local pos = root.Position
+        root.CFrame = CFrame.new(pos) * CFrame.Angles(0, yaw, 0)
+    end)
+end
+
+return AntiAim]=],
+	["Games/BloxStrike/UI/App.lua"] = [=[
+local UI = {}
+
+local ACCENT = Color3.fromRGB(52, 132, 235)
+
+local function loadKontraUi()
+    local read = readfile or (syn and syn.readfile)
+    local ROOT = (getgenv and getgenv().BSS_ROOT) or "HiveLine"
+    local src = read(ROOT .. "/UI/KontraVapeV3.lua") or read("HiveLine/UI/KontraVapeV3.lua")
+    return loadstring(src, "KontraVapeV3")()
+end
+
+function UI.build(ctx)
+    local state = ctx.state
+    local VapeV3 = loadKontraUi()
+    local Library = { Unloaded = false }
+    local versionTag = getgenv().HIVELINE_VERSION or "?"
+    local playerGui = state.services.Players.LocalPlayer:WaitForChild("PlayerGui")
+
+    local kontra = VapeV3.new({
+        parent = playerGui,
+        name = "HiveLineKontra",
+        title = "HiveLine",
+        subtitle = versionTag .. " · BloxStrike",
+        accent = ACCENT,
+        size = Vector2.new(460, 380),
+        toggleKey = Enum.KeyCode.Delete,
+        menuKeys = { Enum.KeyCode.Delete },
+        startHidden = false,
+    })
+    Library._kontra = kontra
+
+    function Library:Notify(msg)
+        kontra:notify("HiveLine", tostring(msg or ""))
+    end
+    function Library:Toggle(v)
+        kontra:setMenuVisible(type(v) == "boolean" and v or not kontra.visible)
+    end
+    function Library:Unload()
+        kontra:destroy()
+    end
+
+    local function unloadScript()
+        Library.Unloaded = true
+        getgenv().HiveLineAlive = false
+        if state then
+            state.alive = false
+        end
+        pcall(function()
+            local kill = rawget(getgenv(), "HiveLineUnload")
+            if type(kill) == "function" then
+                kill()
+            elseif ctx.onUnload then
+                ctx.onUnload()
+            end
+        end)
+        pcall(function()
+            Library:Unload()
+        end)
+    end
+
+    local function apply()
+        state:syncFeatures()
+    end
+
+    if type(state.config.chams) ~= "table" then
+        state.config.chams = {}
+    end
+    if type(state.config.rage) ~= "table" then
+        state.config.rage = {}
+    end
+    local ch = state.config.chams
+    local rg = state.config.rage
+    local aa = state.config.antiAim or {}
+    local ds = state.config.desync or {}
+
+    local Home = kontra:addTab("Home")
+    Home:Label("BloxStrike · minimal combat pack")
+    Home:Toggle("Ragebot", rg.enabled == true, function(v)
+        rg.enabled = v == true
+        apply()
+    end)
+    Home:Toggle("Anti-aim", aa.enabled == true, function(v)
+        aa.enabled = v == true
+        apply()
+    end)
+    Home:Toggle("Desync", ds.enabled == true, function(v)
+        ds.enabled = v == true
+        apply()
+    end)
+    Home:Toggle("Anti-AFK", state.config.qol.antiAfk ~= false, function(v)
+        state.config.qol.antiAfk = v == true
+        if state.antiAfk then
+            if v then
+                state.antiAfk:start()
+            else
+                state.antiAfk:stop()
+            end
+        end
+    end)
+    Home:Button("Unload script", unloadScript)
+
+    local Visuals = kontra:addTab("Visuals")
+    Visuals:Toggle("Chams", ch.enabled == true, function(v)
+        ch.enabled = v == true
+        apply()
+    end)
+    Visuals:Toggle("Team check", ch.teamCheck ~= false, function(v)
+        ch.teamCheck = v == true
+    end)
+    Visuals:Slider("Fill fade", 10, 90, math.floor((ch.fillTransparency or 0.5) * 100), function(v)
+        ch.fillTransparency = (tonumber(v) or 50) / 100
+    end, 0)
+
+    local Combat = kontra:addTab("Combat")
+    local rage = Combat:Fold("Ragebot", true)
+    rage:Toggle("Enabled", rg.enabled == true, function(v)
+        rg.enabled = v == true
+        apply()
+    end)
+    rage:Label("Third-person aim + auto shoot (no RMB required)")
+    rage:Toggle("Third person", rg.thirdPerson ~= false, function(v)
+        rg.thirdPerson = v == true
+        apply()
+    end)
+    rage:Toggle("Require RMB", rg.holdRmb == true, function(v)
+        rg.holdRmb = v == true
+    end)
+    rage:Slider("Cam distance", 35, 100, math.floor((rg.thirdPersonDistance or 5.75) * 10), function(v)
+        rg.thirdPersonDistance = (tonumber(v) or 58) / 10
+    end, 0)
+    rage:Toggle("Auto fire", rg.autoFire ~= false, function(v)
+        rg.autoFire = v == true
+    end)
+    rage:Toggle("Team check", rg.teamCheck ~= false, function(v)
+        rg.teamCheck = v == true
+    end)
+    rage:Toggle("Visible only", rg.visibleOnly == true, function(v)
+        rg.visibleOnly = v == true
+    end)
+    rage:Toggle("Draw FOV", rg.drawFov ~= false, function(v)
+        rg.drawFov = v == true
+    end)
+    rage:Slider("FOV°", 40, 180, rg.fov or 110, function(v)
+        rg.fov = tonumber(v) or 110
+    end, 0)
+    rage:Dropdown("Aim part", { "Head", "UpperTorso", "HumanoidRootPart" }, rg.aimPart or "Head", function(v)
+        rg.aimPart = tostring(v)
+    end)
+
+    local aaFold = Combat:Fold("Anti-aim", false)
+    aaFold:Toggle("Enabled", aa.enabled == true, function(v)
+        aa.enabled = v == true
+        apply()
+    end)
+    aaFold:Dropdown("Mode", { "Spin", "Backward", "Jitter" }, aa.mode or "Spin", function(v)
+        aa.mode = tostring(v)
+    end)
+    aaFold:Slider("Speed", 1, 24, aa.speed or 10, function(v)
+        aa.speed = tonumber(v) or 10
+    end, 0)
+
+    local dsFold = Combat:Fold("Desync (MovementV2)", false)
+    dsFold:Label("Best in live round · uses Control uplink when found")
+    dsFold:Toggle("Enabled", ds.enabled == true, function(v)
+        ds.enabled = v == true
+        apply()
+    end)
+    dsFold:Dropdown("Mode", { "Strafe", "Random", "Freeze" }, ds.mode or "Strafe", function(v)
+        ds.mode = tostring(v)
+    end)
+    dsFold:Slider("Strength", 1, 8, math.floor((ds.strength or 2.5) * 10 + 0.5) / 10, function(v)
+        ds.strength = tonumber(v) or 2.5
+    end, 1)
+
+    return {
+        library = Library,
+        kontra = kontra,
+    }
+end
+
+return UI]=],
+	["Games/Fisch/init.lua"] = [=[
+-- Fisch (place 16732694052 · Universe 5750914919)
+return function(ctx)
+    local import = ctx.import
+    local pack = ctx.pack
+
+    local Services = import("Core/Services.lua")
+    local AntiAfk = import("Features/AntiAfk.lua")
+    local ConfigStore = import("Core/ConfigStore.lua")
+    local DefaultConfig = import("Games/Fisch/Config/Default.lua")
+    local FischApi = import("Games/Fisch/Game/FischApi.lua")
+    local AutoFish = import("Games/Fisch/Features/AutoFish.lua")
+    local AutoSell = import("Games/Fisch/Features/AutoSell.lua")
+    local Travel = import("Games/Fisch/Features/Travel.lua")
+    local QuestAssist = import("Games/Fisch/Features/QuestAssist.lua")
+    local UI = import("Games/Fisch/UI/App.lua")
+
+    local SESSION_ID = (tonumber(rawget(getgenv(), "HiveLineSessionId")) or 0) + 1
+    getgenv().HiveLineSessionId = SESSION_ID
+    getgenv().HiveLineAlive = true
+
+    local state = {
+        packId = pack.id,
+        packName = pack.name,
+        placeId = game.PlaceId,
+        gameId = game.GameId,
+        config = nil,
+        configStore = nil,
+        services = Services,
+        import = import,
+        localPlayer = Services.Players.LocalPlayer,
+        gameApi = nil,
+        antiAfk = nil,
+        autoFish = nil,
+        autoSell = nil,
+        travel = nil,
+        questAssist = nil,
+        ui = nil,
+        alive = true,
+        sessionId = SESSION_ID,
+        _connections = {},
+    }
+
+    function state:isAlive()
+        return self.alive == true
+            and getgenv().HiveLineAlive == true
+            and getgenv().HiveLine == self
+            and getgenv().HiveLineSessionId == self.sessionId
+    end
+
+    function state:track(conn)
+        if conn then
+            self._connections[#self._connections + 1] = conn
+        end
+        return conn
+    end
+
+    function state:syncFeatures()
+        if self.autoFish then
+            self.autoFish:sync()
+        end
+        if self.autoSell then
+            self.autoSell:sync()
+        end
+        if self.questAssist then
+            self.questAssist:sync()
+        end
+    end
+
+    state.gameApi = FischApi.new(Services)
+
+    state.configStore = ConfigStore.new("HiveLine/settings")
+    local loadedConfig, loadErr = state.configStore:loadPackInto("Fisch", DefaultConfig)
+    state.config = loadedConfig
+    if loadErr then
+        warn("[HiveLine/Fisch] config load: " .. tostring(loadErr))
+    end
+
+    if (state.config._fischRev or 0) < 1 then
+        state.config.fishing = DefaultConfig.fishing
+        state.config.economy = DefaultConfig.economy
+        state.config._fischRev = 1
+    end
+
+    local function saveConfigNow()
+        if state.configStore and state.config then
+            pcall(function()
+                state.configStore:savePackConfig("Fisch", state.config)
+            end)
+        end
+    end
+
+    state.antiAfk = AntiAfk.new(state)
+    state.autoFish = AutoFish.new(state)
+    state.autoSell = AutoSell.new(state)
+    state.travel = Travel.new(state)
+    state.questAssist = QuestAssist.new(state)
+
+    local function shutdownFeatures(force)
+        if state._shutDownDone and not force then
+            return
+        end
+        state._shutDownDone = true
+        state.alive = false
+        getgenv().HiveLineAlive = false
+
+        if state.config then
+            if state.config.qol then
+                state.config.qol.antiAfk = false
+            end
+            if state.config.fishing then
+                state.config.fishing.autoLoop = false
+            end
+            if state.config.economy then
+                state.config.economy.autoSellAll = false
+            end
+            if state.config.quests then
+                state.config.quests.autoNavigate = false
+            end
+        end
+
+        for _, key in ipairs({ "autoFish", "autoSell", "questAssist", "antiAfk" }) do
+            local feat = state[key]
+            if feat and feat.stop then
+                pcall(function()
+                    feat:stop()
+                end)
+            end
+        end
+
+        for _, conn in ipairs(state._connections) do
+            pcall(function()
+                conn:Disconnect()
+            end)
+        end
+        state._connections = {}
+
+        pcall(function()
+            if state.ui and state.ui.library and state.ui.library.Unload then
+                state.ui.library:Unload()
+            end
+        end)
+
+        local lp = state.services.Players.LocalPlayer
+        if lp then
+            local pg = lp:FindFirstChild("PlayerGui")
+            if pg then
+                for _, child in ipairs(pg:GetChildren()) do
+                    local n = tostring(child.Name)
+                    if n == "HiveLineKontra" or n:find("HiveLine", 1, true) then
+                        pcall(function()
+                            child:Destroy()
+                        end)
+                    end
+                end
+            end
+        end
+
+        getgenv().Toggles = nil
+        getgenv().Options = nil
+        getgenv().HiveLine = nil
+        getgenv().HiveLineUnload = nil
+        saveConfigNow()
+        print("[HiveLine/Fisch] unloaded · session " .. tostring(SESSION_ID) .. " killed")
+    end
+
+    function state:shutdown()
+        shutdownFeatures(true)
+    end
+
+    getgenv().HiveLine = state
+    getgenv().HiveLineAlive = true
+
+    if state.config.qol.antiAfk ~= false then
+        state.antiAfk:start()
+    end
+    state:syncFeatures()
+
+    state.ui = UI.build({
+        state = state,
+        onUnload = function()
+            shutdownFeatures(true)
+        end,
+    })
+
+    local cfgAcc = 0
+    state:track(Services.RunService.Heartbeat:Connect(function(dt)
+        if not state:isAlive() then
+            return
+        end
+        cfgAcc += dt
+        if cfgAcc >= 2.5 then
+            cfgAcc = 0
+            saveConfigNow()
+        end
+    end))
+
+    getgenv().HiveLineUnload = function()
+        shutdownFeatures(true)
+    end
+
+    print(
+        "[HiveLine/Fisch] fishing · economy · travel · quests · "
+            .. tostring(getgenv().HIVELINE_VERSION)
+            .. " · place "
+            .. tostring(game.PlaceId)
+    )
+
+    pcall(function()
+        game:GetService("StarterGui"):SetCore("SendNotification", {
+            Title = "HiveLine Fisch " .. tostring(getgenv().HIVELINE_VERSION),
+            Text = "Delete = menu · Fishing / Economy / Travel tabs",
+            Duration = 6,
+        })
+    end)
+
+    state:syncFeatures()
+    return state
+end]=],
+	["Games/Fisch/Config/Default.lua"] = [=[
+return {
+    qol = {
+        antiAfk = true,
+    },
+    fishing = {
+        autoLoop = false,
+        instantCast = true,
+        instantShake = true,
+        instantReel = true,
+    },
+    economy = {
+        autoSellAll = false,
+        sellInterval = 15,
+        autoFavorite = false,
+    },
+    travel = {
+        lastSpot = "moosewood",
+    },
+    quests = {
+        autoNavigate = false,
+    },
+    visuals = {
+        playerEsp = false,
+        maxDistance = 2500,
+    },
+}]=],
+	["Games/Fisch/Game/FischApi.lua"] = [=[
+local FischApi = {}
+FischApi.__index = FischApi
+
+function FischApi.new(services)
+    return setmetatable({
+        services = services,
+        _rs = services.ReplicatedStorage,
+        _fish = nil,
+        _net = nil,
+        _rodCtrl = nil,
+        _reelCtrl = nil,
+        _reelScanAt = 0,
+        _reelCache = nil,
+    }, FischApi)
+end
+
+function FischApi:fishing()
+    if self._fish then
+        return self._fish or nil
+    end
+    local ok, mod = pcall(function()
+        return require(self._rs.shared.modules.fishing)
+    end)
+    self._fish = ok and mod or false
+    return self._fish ~= false and self._fish or nil
+end
+
+function FischApi:net()
+    if self._net then
+        return self._net or nil
+    end
+    local ok, mod = pcall(function()
+        return require(self._rs.packages.Net)
+    end)
+    self._net = ok and mod or false
+    return self._net ~= false and self._net or nil
+end
+
+function FischApi:rodController()
+    if self._rodCtrl then
+        return self._rodCtrl or nil
+    end
+    local ok, mod = pcall(function()
+        return require(self._rs.client.legacyControllers.FishingRodController)
+    end)
+    self._rodCtrl = ok and mod or false
+    return self._rodCtrl ~= false and self._rodCtrl or nil
+end
+
+function FischApi:reelController()
+    if self._reelCtrl then
+        return self._reelCtrl or nil
+    end
+    local ok, mod = pcall(function()
+        return require(self._rs.client.legacyControllers.ReelController)
+    end)
+    self._reelCtrl = ok and mod or false
+    return self._reelCtrl ~= false and self._reelCtrl or nil
+end
+
+function FischApi:remoteEvent(path)
+    local inst = self._rs
+    for seg in string.gmatch(path, "[^/]+") do
+        inst = inst and inst:FindFirstChild(seg)
+    end
+    if inst and inst:IsA("RemoteEvent") then
+        return inst
+    end
+    return nil
+end
+
+function FischApi:remoteFunction(path)
+    local inst = self._rs
+    for seg in string.gmatch(path, "[^/]+") do
+        inst = inst and inst:FindFirstChild(seg)
+    end
+    if inst and inst:IsA("RemoteFunction") then
+        return inst
+    end
+    return nil
+end
+
+function FischApi:netInvoke(rfPath, ...)
+    local Net = self:net()
+    local rf = self:remoteFunction("packages/Net/" .. rfPath)
+    if Net and Net.Invoke and rf then
+        return pcall(Net.Invoke, rf, ...)
+    end
+    if rf then
+        return pcall(function()
+            return rf:InvokeServer(...)
+        end)
+    end
+    return false, "no_rf"
+end
+
+function FischApi:netFire(rePath, ...)
+    local Net = self:net()
+    local re = self:remoteEvent("packages/Net/" .. rePath)
+    if Net and Net.Fire and re then
+        return pcall(Net.Fire, re, ...)
+    end
+    if re then
+        return pcall(re.FireServer, re, ...)
+    end
+    return false, "no_re"
+end
+
+function FischApi:activeRodClient()
+    local rc = self:rodController()
+    if not rc or not rc.GetRod then
+        return nil
+    end
+    local ok, rod = pcall(function()
+        return rc:GetRod()
+    end)
+    if ok and type(rod) == "table" then
+        return rod
+    end
+    return nil
+end
+
+function FischApi:findReelInstances()
+    local now = os.clock()
+    if self._reelCache and now - self._reelScanAt < 0.35 then
+        return self._reelCache
+    end
+    self._reelScanAt = now
+    local list = {}
+    if type(getgc) == "function" then
+        pcall(function()
+            for _, t in ipairs(getgc(true)) do
+                if type(t) == "table" and type(rawget(t, "EndMinigame")) == "function" then
+                    list[#list + 1] = t
+                end
+            end
+        end)
+    end
+    self._reelCache = list
+    return list
+end
+
+function FischApi:hasActiveReel()
+    return #self:findReelInstances() > 0
+end
+
+function FischApi:tryCast()
+    local rod = self:activeRodClient()
+    if rod and type(rod.Cast) == "function" then
+        local ok = pcall(function()
+            rod:Cast()
+        end)
+        if ok then
+            return true
+        end
+    end
+    local rc = self:rodController()
+    if rc and rc.Start then
+        pcall(function()
+            rc:Start()
+        end)
+    end
+    rod = self:activeRodClient()
+    if rod and type(rod.Cast) == "function" then
+        return pcall(function()
+            rod:Cast()
+        end)
+    end
+    local Fish = self:fishing()
+    if Fish and Fish.CastBobber then
+        return pcall(Fish.CastBobber)
+    end
+    return false
+end
+
+function FischApi:tryShake()
+    local rod = self:activeRodClient()
+    if rod and type(rod.Bite) == "function" then
+        return pcall(function()
+            rod:Bite()
+        end)
+    end
+    local Fish = self:fishing()
+    if Fish and Fish.Bite then
+        return pcall(Fish.Bite)
+    end
+    return false
+end
+
+function FischApi:tryCompleteReel()
+    local ok = false
+    for _, reel in ipairs(self:findReelInstances()) do
+        if type(reel.AddProgress) == "function" then
+            pcall(function()
+                reel:AddProgress(1)
+            end)
+            ok = true
+        end
+        if type(reel.EndMinigame) == "function" then
+            pcall(function()
+                reel:EndMinigame(true)
+            end)
+            ok = true
+        end
+    end
+    return ok or self:netFire("RE/Reel/Finish")
+end
+
+function FischApi:sellAll()
+    local ev = self._rs:FindFirstChild("events") and self._rs.events:FindFirstChild("SellAll")
+    if ev and ev:IsA("RemoteEvent") then
+        return pcall(ev.FireServer, ev)
+    end
+    ev = self._rs:FindFirstChild("events") and self._rs.events:FindFirstChild("selleverything")
+    if ev and ev:IsA("RemoteEvent") then
+        return pcall(ev.FireServer, ev)
+    end
+    local Fish = self:fishing()
+    if Fish and Fish.SellFish then
+        return pcall(Fish.SellFish)
+    end
+    return false
+end
+
+function FischApi:teleportCFrame(cf)
+    if typeof(cf) ~= "CFrame" then
+        return false
+    end
+    local lp = self.services.Players.LocalPlayer
+    local char = lp and lp.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if hrp then
+        pcall(function()
+            hrp.CFrame = cf
+        end)
+    end
+    self:netInvoke("RF/RequestTeleportCFrame", cf)
+    self:netFire("RE/FastTravel/Teleport")
+    return true
+end
+
+function FischApi:questNavigate()
+    return self:netFire("RE/Quests/RequestNavigate")
+end
+
+function FischApi:rodFavorite()
+    return self:netInvoke("RF/Rod/Favorite")
+end
+
+return FischApi]=],
+	["Games/Fisch/Data/Teleports.lua"] = [=[
+-- Approximate anchors; adjust in-game via Travel tab offsets if needed.
+return {
+    { id = "moosewood", label = "Moosewood (dock)", pos = Vector3.new(383, 135, 247) },
+    { id = "ancient_isle", label = "Ancient Isles pier", pos = Vector3.new(-2650, 142, 1120) },
+    { id = "sunstone", label = "Sunstone (surface)", pos = Vector3.new(-950, 165, -950) },
+    { id = "depths", label = "The Depths gate", pos = Vector3.new(1480, 130, -620) },
+    { id = "vertigo", label = "Vertigo drop", pos = Vector3.new(-120, 45, 3020) },
+}]=],
+	["Games/Fisch/Features/AutoFish.lua"] = [=[
+local AutoFish = {}
+AutoFish.__index = AutoFish
+
+function AutoFish.new(app)
+    return setmetatable({
+        app = app,
+        _conn = nil,
+        _acc = 0,
+    }, AutoFish)
+end
+
+function AutoFish:_cfg()
+    return self.app.config.fishing or {}
+end
+
+function AutoFish:_anyOn()
+    local c = self:_cfg()
+    return c.autoLoop or c.instantCast or c.instantShake or c.instantReel
+end
+
+function AutoFish:stop()
+    if self._conn then
+        self._conn:Disconnect()
+        self._conn = nil
+    end
+end
+
+function AutoFish:sync()
+    if self:_anyOn() then
+        self:start()
+    else
+        self:stop()
+    end
+end
+
+function AutoFish:start()
+    self:stop()
+    local rs = self.app.services.RunService
+    local api = self.app.gameApi
+    self._conn = rs.Heartbeat:Connect(function(dt)
+        if not self.app.isAlive or not self.app:isAlive() then
+            return
+        end
+        local cfg = self:_cfg()
+        if not self:_anyOn() then
+            return
+        end
+        if not api then
+            return
+        end
+        self._acc += dt
+        local tick = cfg.autoLoop and 0.08 or 0.15
+        if self._acc < tick then
+            return
+        end
+        self._acc = 0
+
+        if cfg.instantReel and api:hasActiveReel() then
+            api:tryCompleteReel()
+            return
+        end
+        if cfg.instantShake then
+            api:tryShake()
+        end
+        if cfg.instantCast or cfg.autoLoop then
+            if not api:hasActiveReel() then
+                api:tryCast()
+            end
+        end
+    end)
+end
+
+return AutoFish]=],
+	["Games/Fisch/Features/AutoSell.lua"] = [=[
+local AutoSell = {}
+AutoSell.__index = AutoSell
+
+function AutoSell.new(app)
+    return setmetatable({
+        app = app,
+        _conn = nil,
+        _acc = 0,
+    }, AutoSell)
+end
+
+function AutoSell:_cfg()
+    return self.app.config.economy or {}
+end
+
+function AutoSell:stop()
+    if self._conn then
+        self._conn:Disconnect()
+        self._conn = nil
+    end
+end
+
+function AutoSell:sync()
+    if self:_cfg().autoSellAll then
+        self:start()
+    else
+        self:stop()
+    end
+end
+
+function AutoSell:start()
+    self:stop()
+    local rs = self.app.services.RunService
+    local api = self.app.gameApi
+    self._conn = rs.Heartbeat:Connect(function(dt)
+        if not self.app.isAlive or not self.app:isAlive() then
+            return
+        end
+        local cfg = self:_cfg()
+        if not cfg.autoSellAll or not api then
+            return
+        end
+        self._acc += dt
+        local interval = math.clamp(tonumber(cfg.sellInterval) or 12, 4, 120)
+        if self._acc < interval then
+            return
+        end
+        self._acc = 0
+        api:sellAll()
+    end)
+end
+
+return AutoSell]=],
+	["Games/Fisch/Features/Travel.lua"] = [=[
+local Travel = {}
+Travel.__index = Travel
+
+function Travel.new(app)
+    return setmetatable({ app = app }, Travel)
+end
+
+function Travel:teleportById(id)
+    local api = self.app.gameApi
+    if not api then
+        return false
+    end
+    local spots = self.app.import("Games/Fisch/Data/Teleports.lua")
+    for _, s in ipairs(spots) do
+        if s.id == id or s.label == id then
+            return api:teleportCFrame(CFrame.new(s.pos))
+        end
+    end
+    return false
+end
+
+function Travel:teleportLabel(label)
+    return self:teleportById(label)
+end
+
+return Travel]=],
+	["Games/Fisch/Features/QuestAssist.lua"] = [=[
+local QuestAssist = {}
+QuestAssist.__index = QuestAssist
+
+function QuestAssist.new(app)
+    return setmetatable({ app = app, _conn = nil, _acc = 0 }, QuestAssist)
+end
+
+function QuestAssist:_cfg()
+    return self.app.config.quests or {}
+end
+
+function QuestAssist:stop()
+    if self._conn then
+        self._conn:Disconnect()
+        self._conn = nil
+    end
+end
+
+function QuestAssist:sync()
+    if self:_cfg().autoNavigate then
+        self:start()
+    else
+        self:stop()
+    end
+end
+
+function QuestAssist:start()
+    self:stop()
+    local api = self.app.gameApi
+    self._conn = self.app.services.RunService.Heartbeat:Connect(function(dt)
+        if not self.app.isAlive or not self.app:isAlive() or not api then
+            return
+        end
+        if not self:_cfg().autoNavigate then
+            return
+        end
+        self._acc += dt
+        if self._acc < 8 then
+            return
+        end
+        self._acc = 0
+        api:questNavigate()
+    end)
+end
+
+return QuestAssist]=],
+	["Games/Fisch/UI/App.lua"] = [=[
+local UI = {}
+
+local ACCENT = Color3.fromRGB(42, 168, 128)
+
+local function loadKontraUi()
+    local read = readfile or (syn and syn.readfile)
+    local ROOT = (getgenv and getgenv().BSS_ROOT) or "HiveLine"
+    local src = read(ROOT .. "/UI/KontraVapeV3.lua") or read("HiveLine/UI/KontraVapeV3.lua")
+    return loadstring(src, "KontraVapeV3")()
+end
+
+function UI.build(ctx)
+    local state = ctx.state
+    local VapeV3 = loadKontraUi()
+    local Library = { Unloaded = false }
+    local versionTag = getgenv().HIVELINE_VERSION or "?"
+    local playerGui = state.services.Players.LocalPlayer:WaitForChild("PlayerGui")
+    local travel = state.travel
+    local spots = state.import("Games/Fisch/Data/Teleports.lua")
+    local spotLabels = {}
+    for _, s in ipairs(spots) do
+        spotLabels[#spotLabels + 1] = s.label
+    end
+
+    local kontra = VapeV3.new({
+        parent = playerGui,
+        name = "HiveLineKontra",
+        title = "HiveLine",
+        subtitle = versionTag .. " · Fisch",
+        accent = ACCENT,
+        size = Vector2.new(480, 420),
+        toggleKey = Enum.KeyCode.Delete,
+        menuKeys = { Enum.KeyCode.Delete },
+        startHidden = false,
+    })
+    Library._kontra = kontra
+
+    function Library:Notify(msg)
+        kontra:notify("HiveLine", tostring(msg or ""))
+    end
+    function Library:Toggle(v)
+        kontra:setMenuVisible(type(v) == "boolean" and v or not kontra.visible)
+    end
+    function Library:Unload()
+        kontra:destroy()
+    end
+
+    local function unloadScript()
+        Library.Unloaded = true
+        getgenv().HiveLineAlive = false
+        if state then
+            state.alive = false
+        end
+        pcall(function()
+            local kill = rawget(getgenv(), "HiveLineUnload")
+            if type(kill) == "function" then
+                kill()
+            elseif ctx.onUnload then
+                ctx.onUnload()
+            end
+        end)
+        pcall(function()
+            Library:Unload()
+        end)
+    end
+
+    local function apply()
+        state:syncFeatures()
+    end
+
+    local fish = state.config.fishing or {}
+    local eco = state.config.economy or {}
+    local q = state.config.quests or {}
+    local vis = state.config.visuals or {}
+
+    local Home = kontra:addTab("Home")
+    Home:Label("Fisch QoL · dump 20261216_022040")
+    Home:Toggle("Anti-AFK", state.config.qol.antiAfk ~= false, function(v)
+        state.config.qol.antiAfk = v == true
+        if state.antiAfk then
+            if v then
+                state.antiAfk:start()
+            else
+                state.antiAfk:stop()
+            end
+        end
+    end)
+    Home:Button("Unload script", unloadScript)
+
+    local Fishing = kontra:addTab("Fishing")
+    Fishing:Label("Instant cast / shake / reel (client controllers)")
+    Fishing:Toggle("Auto fish loop", fish.autoLoop == true, function(v)
+        fish.autoLoop = v == true
+        apply()
+    end)
+    Fishing:Toggle("Instant cast", fish.instantCast ~= false, function(v)
+        fish.instantCast = v == true
+        apply()
+    end)
+    Fishing:Toggle("Instant shake", fish.instantShake ~= false, function(v)
+        fish.instantShake = v == true
+        apply()
+    end)
+    Fishing:Toggle("Instant reel", fish.instantReel ~= false, function(v)
+        fish.instantReel = v == true
+        apply()
+    end)
+
+    local Economy = kontra:addTab("Economy")
+    Economy:Toggle("Auto sell all", eco.autoSellAll == true, function(v)
+        eco.autoSellAll = v == true
+        apply()
+    end)
+    Economy:Slider("Sell every (s)", 5, 90, eco.sellInterval or 15, function(v)
+        eco.sellInterval = tonumber(v) or 15
+    end, 0)
+    Economy:Button("Sell all now", function()
+        if state.gameApi then
+            state.gameApi:sellAll()
+            Library:Notify("SellAll fired")
+        end
+    end)
+    Economy:Toggle("Auto favorite rod (WIP)", eco.autoFavorite == true, function(v)
+        eco.autoFavorite = v == true
+    end)
+    Economy:Button("Favorite equipped rod", function()
+        if state.gameApi then
+            state.gameApi:rodFavorite()
+        end
+    end)
+
+    local TravelTab = kontra:addTab("Travel")
+    TravelTab:Label("HRP + RequestTeleportCFrame · verify spots in-world")
+    local defaultSpot = state.config.travel and state.config.travel.lastSpot
+    local pick = defaultSpot
+    for _, s in ipairs(spots) do
+        if s.id == defaultSpot then
+            pick = s.label
+            break
+        end
+    end
+    TravelTab:Dropdown("Location", spotLabels, pick or spotLabels[1], function(v)
+        state.config.travel = state.config.travel or {}
+        for _, s in ipairs(spots) do
+            if s.label == v then
+                state.config.travel.lastSpot = s.id
+                break
+            end
+        end
+    end)
+    TravelTab:Button("Teleport", function()
+        if travel and state.config.travel then
+            local ok = travel:teleportById(state.config.travel.lastSpot or "moosewood")
+            Library:Notify(ok and "Teleport sent" or "Teleport failed")
+        end
+    end)
+
+    local Quests = kontra:addTab("Quests")
+    Quests:Label("Quest compass / navigate remotes")
+    Quests:Toggle("Auto quest navigate (spam)", q.autoNavigate == true, function(v)
+        q.autoNavigate = v == true
+        apply()
+    end)
+    Quests:Button("Request navigate once", function()
+        if state.gameApi then
+            state.gameApi:questNavigate()
+        end
+    end)
+
+    local Visuals = kontra:addTab("Visuals")
+    Visuals:Label("Player ESP coming later")
+    Visuals:Toggle("Player ESP (stub)", vis.playerEsp == true, function(v)
+        vis.playerEsp = v == true
+        apply()
+    end)
+
+    return {
+        library = Library,
+        kontra = kontra,
+    }
+end
+
+return UI]=],
 	["Games/Dropzone/init.lua"] = [=[
 -- DROPZONE pack (hub 97410220632721 / match places / GameId 10769850944)
 return function(ctx)
@@ -465,7 +3113,6 @@ return function(ctx)
     local PlayerEsp = import("Games/Dropzone/Features/PlayerEsp.lua")
     local CombatFeed = import("Games/Dropzone/Features/CombatFeed.lua")
     local CombatAssist = import("Games/Dropzone/Features/CombatAssist.lua")
-    local SilentAim = import("Games/Dropzone/Features/SilentAim.lua")
     local ViewmodelChanger = import("Games/Dropzone/Features/ViewmodelChanger.lua")
     local Lunge = import("Games/Dropzone/Features/Lunge.lua")
     local UI = import("Games/Dropzone/UI/App.lua")
@@ -490,7 +3137,6 @@ return function(ctx)
         playerEsp = nil,
         combatFeed = nil,
         combatAssist = nil,
-        silentAim = nil,
         viewmodel = nil,
         lunge = nil,
         ui = nil,
@@ -535,7 +3181,6 @@ return function(ctx)
     state.playerEsp = PlayerEsp.new(state)
     state.combatFeed = CombatFeed.new(state)
     state.combatAssist = CombatAssist.new(state)
-    state.silentAim = SilentAim.new(state)
     state.viewmodel = ViewmodelChanger.new(state)
     state.lunge = Lunge.new(state)
 
@@ -559,7 +3204,6 @@ return function(ctx)
             end
             if state.config.combat then
                 state.config.combat.aimlock = false
-                state.config.combat.silentAim = false
             end
             if state.config.viewmodel then
                 state.config.viewmodel.enabled = false
@@ -569,7 +3213,7 @@ return function(ctx)
             end
         end
 
-        for _, key in ipairs({ "lootEsp", "playerEsp", "combatFeed", "combatAssist", "silentAim", "viewmodel", "lunge", "antiAfk" }) do
+        for _, key in ipairs({ "lootEsp", "playerEsp", "combatFeed", "combatAssist", "viewmodel", "lunge", "antiAfk" }) do
             local feat = state[key]
             if feat and feat.stop then
                 pcall(function()
@@ -642,16 +3286,12 @@ return function(ctx)
     if state.config.combat.aimlock then
         state.combatAssist:start()
     end
-    if state.config.combat.silentAim then
-        state.silentAim:start()
-    end
     if state.config.viewmodel and state.config.viewmodel.enabled then
         state.viewmodel:start()
     end
     if state.config.lunge and state.config.lunge.enabled ~= false then
         state.lunge:start()
     end
-
     state.ui = UI.build({
         state = state,
         onUnload = function()
@@ -772,15 +3412,6 @@ return {
         aimTeamCheck = true,
         aimVisibleOnly = true,
         aimSticky = false,
-        silentAim = false,
-        silentFov = 120,
-        silentSticky = false,
-        silentWhileFiring = true,
-        silentVisibleOnly = false,
-        silentShowFov = true,
-        silentPart = "Head",
-        silentBallistics = true,
-        silentRaycast = false,
     },
     viewmodel = {
         enabled = true,
@@ -2114,7 +4745,20 @@ function LootEsp:start()
             self:_tick()
         end)
         if not ok then
-            warn("[HiveLine/Dropzone] LootEsp", err)
+            local msg = tostring(err)
+            if msg:find("memory", 1, true) then
+                if self._conn then
+                    self._conn:Disconnect()
+                    self._conn = nil
+                end
+                warn("[HiveLine/Dropzone] LootEsp paused (low memory)")
+                return
+            end
+            local t = os.clock()
+            if not self._warnAt or t - self._warnAt > 3 then
+                self._warnAt = t
+                warn("[HiveLine/Dropzone] LootEsp", err)
+            end
         end
     end)
 end
@@ -3104,7 +5748,20 @@ function PlayerEsp:start()
             self:_tick()
         end)
         if not ok then
-            warn("[HiveLine/Dropzone] PlayerEsp", err)
+            local msg = tostring(err)
+            if msg:find("memory", 1, true) then
+                if self._conn then
+                    self._conn:Disconnect()
+                    self._conn = nil
+                end
+                warn("[HiveLine/Dropzone] PlayerEsp paused (low memory)")
+                return
+            end
+            local t = os.clock()
+            if not self._warnAt or t - self._warnAt > 3 then
+                self._warnAt = t
+                warn("[HiveLine/Dropzone] PlayerEsp", err)
+            end
         end
     end
 
@@ -3815,1120 +6472,6 @@ end
 
 return CombatAssist
 ]=],
-	["Games/Dropzone/Features/SilentAim.lua"] = [=[
-local SilentAim = {}
-SilentAim.__index = SilentAim
-
-local MAX_DEPTH = 6
-local SILENT_ACCENT = Color3.fromRGB(70, 175, 255)
-
-local function keyIsDirection(kn)
-    return kn:find("dir", 1, true)
-        or kn:find("aim", 1, true)
-        or kn:find("look", 1, true)
-        or kn == "velocity"
-        or kn:find("vel", 1, true)
-end
-
-local function keyIsOrigin(kn)
-    return kn:find("orig", 1, true)
-        or kn:find("muzz", 1, true)
-        or kn == "start"
-        or kn:find("from", 1, true)
-        or kn == "position"
-        or kn:find("pos", 1, true)
-end
-
-local function keyIsHit(kn)
-    return kn:find("hit", 1, true)
-        or kn:find("impact", 1, true)
-        or kn == "end"
-        or kn:find("point", 1, true)
-        or kn:find("target", 1, true)
-end
-
-local function keyIsCFrame(kn)
-    return kn == "cframe" or kn:find("cf", 1, true) or kn:find("rot", 1, true)
-end
-
-local function keyIsAimAngle(kn)
-    return kn == "yaw" or kn == "pitch" or kn == "y" or kn == "p" or kn == "ry" or kn == "rx"
-end
-
-local function yawPitchFromOrigin(origin, targetPos)
-    if typeof(origin) ~= "Vector3" or typeof(targetPos) ~= "Vector3" then
-        return 0, 0
-    end
-    local delta = targetPos - origin
-    if delta.Magnitude < 0.01 then
-        return 0, 0
-    end
-    local d = delta.Unit
-    local pitch = math.asin(math.clamp(d.Y, -1, 1))
-    local yaw = math.atan2(-d.X, -d.Z)
-    return yaw, pitch
-end
-
-function SilentAim.new(app)
-    return setmetatable({
-        app = app,
-        _hooked = false,
-        _oldNamecall = nil,
-        _weaponFire = nil,
-        _stickyTarget = nil,
-        _stickyNeedRelease = false,
-        _active = false,
-        DrawingUtil = nil,
-        _fovRing = nil,
-        _vizConn = nil,
-        _vizHasTarget = false,
-        _patchPart = nil,
-        _patchModel = nil,
-        _directHooked = false,
-        _skipRayHook = false,
-        _inVizTick = false,
-        _inTargetPick = false,
-        _hookBusy = false,
-        _rayHooks = false,
-        _rayOld = {},
-        _hookGen = 0,
-        _remoteHooked = false,
-        _fireOld = nil,
-        _lastWeaponFireAt = nil,
-        _hookRemote = nil,
-        _fireWinConn = nil,
-        _gameNcHooked = false,
-        _oldGameNamecall = nil,
-        _lookRemote = nil,
-        _cachePos = nil,
-        _cacheModel = nil,
-        _cachePart = nil,
-    }, SilentAim)
-end
-
-function SilentAim:_alive()
-    return self.app and self.app.isAlive and self.app:isAlive()
-end
-
-function SilentAim:_cfg()
-    return self.app.config and self.app.config.combat
-end
-
-function SilentAim:_ensureFovRing()
-    if self._fovRing then
-        return self._fovRing
-    end
-    if not self.app.import then
-        return nil
-    end
-    local FovRing = self.app.import("Games/Dropzone/Core/FovRing.lua")
-    self._fovRing = FovRing.new(self.app, "HiveLineDzFovSilent", SILENT_ACCENT)
-    return self._fovRing
-end
-
-function SilentAim:_destroyVisuals()
-    if self._fovRing then
-        self._fovRing:destroy()
-        self._fovRing = nil
-    end
-end
-
-function SilentAim:_drawFovRing()
-    local cfg = self:_cfg()
-    local ring = self:_ensureFovRing()
-    if not cfg or cfg.silentAim ~= true or cfg.silentShowFov == false then
-        if ring then
-            ring:hide()
-        end
-        return
-    end
-
-    local camera = self.app.services.Workspace.CurrentCamera
-    if not ring or not camera then
-        return
-    end
-
-    local color
-    if self._vizHasTarget then
-        color = Color3.fromRGB(255, 210, 60)
-    else
-        color = SILENT_ACCENT
-    end
-    ring:update(camera, tonumber(cfg.silentFov) or 120, color, true)
-end
-
-function SilentAim:_vizTick()
-    if not self:_alive() or not self._active then
-        return
-    end
-    local cfg = self:_cfg()
-    if not cfg or cfg.silentAim ~= true then
-        self:_destroyVisuals()
-        return
-    end
-    if cfg.silentShowFov == false then
-        self._vizHasTarget = false
-        return
-    end
-
-    self._inVizTick = true
-    local okViz, errViz = pcall(function()
-        local camera = self.app.services.Workspace.CurrentCamera
-        local myRoot = self.app.player:root()
-        if camera and myRoot then
-            local model = self:_pickTarget(cfg, camera, myRoot, self:_myTeamId(), true)
-            self._vizHasTarget = model ~= nil
-        else
-            self._vizHasTarget = false
-        end
-        self:_drawFovRing()
-    end)
-    self._inVizTick = false
-    if not okViz then
-        error(errViz)
-    end
-end
-
-function SilentAim:_myTeamId()
-    local lp = self.app.services.Players.LocalPlayer
-    local live = self.app.gameApi and self.app.gameApi:liveFolder()
-    if not lp or not live then
-        return nil
-    end
-    local me = live:FindFirstChild(lp.Name)
-    if me then
-        return me:GetAttribute("TeamId")
-    end
-    return nil
-end
-
-function SilentAim:_aimPart(model, partName)
-    partName = partName or "Head"
-    local part = model:FindFirstChild(partName)
-    if part and part:IsA("BasePart") then
-        return part
-    end
-    if partName ~= "Head" then
-        local head = model:FindFirstChild("Head")
-        if head and head:IsA("BasePart") then
-            return head
-        end
-    end
-    return model:FindFirstChild("HumanoidRootPart")
-end
-
-function SilentAim:_isVisible(camera, fromPos, targetModel, aimPart)
-    if not camera or not aimPart or not targetModel then
-        return false
-    end
-    local origin = fromPos or camera.CFrame.Position
-    local target = aimPart.Position
-    local delta = target - origin
-    if delta.Magnitude < 0.05 then
-        return true
-    end
-
-    local lp = self.app.services.Players.LocalPlayer
-    local myChar = lp and lp.Character
-    local live = self.app.gameApi and self.app.gameApi:liveFolder()
-    local myLive = live and lp and live:FindFirstChild(lp.Name)
-    local params = RaycastParams.new()
-    params.FilterType = Enum.RaycastFilterType.Exclude
-    local filter = {}
-    if myChar then
-        filter[#filter + 1] = myChar
-    end
-    if myLive and myLive ~= myChar then
-        filter[#filter + 1] = myLive
-    end
-    params.FilterDescendantsInstances = filter
-    params.IgnoreWater = true
-
-    self._skipRayHook = true
-    local okRay, result = pcall(function()
-        return self.app.services.Workspace:Raycast(origin, delta.Unit * (delta.Magnitude + 1.5), params)
-    end)
-    self._skipRayHook = false
-    if not okRay or not result or not result.Instance then
-        return true
-    end
-    if result.Instance:IsDescendantOf(targetModel) then
-        return true
-    end
-    return (result.Position - target).Magnitude <= 3.5
-end
-
-function SilentAim:_targetAlive(model)
-    if not model or not model.Parent then
-        return false
-    end
-    local hum = model:FindFirstChildOfClass("Humanoid")
-    if hum and hum.Health <= 0 then
-        return false
-    end
-    return model:FindFirstChild("HumanoidRootPart") ~= nil
-end
-
-function SilentAim:_stickyAllowed(model, cfg, myTeam)
-    if not self:_targetAlive(model) then
-        return false
-    end
-    local lp = self.app.services.Players.LocalPlayer
-    if lp and model.Name == lp.Name then
-        return false
-    end
-    if cfg.aimTeamCheck ~= false and myTeam ~= nil then
-        local tid = model:GetAttribute("TeamId")
-        if tid ~= nil and tid == myTeam then
-            return false
-        end
-    end
-    local live = self.app.gameApi and self.app.gameApi:liveFolder()
-    if live and model.Parent ~= live then
-        return false
-    end
-    return true
-end
-
-function SilentAim:_pickTarget(cfg, camera, myRoot, myTeam, forViz)
-    local live = self.app.gameApi and self.app.gameApi:liveFolder()
-    local lp = self.app.services.Players.LocalPlayer
-    if not live or not camera or not myRoot or not lp then
-        return nil
-    end
-    local fov = tonumber(cfg.silentFov) or tonumber(cfg.aimFov) or 120
-    local partName = cfg.silentPart or "Head"
-    local needVis = false
-    if forViz ~= true then
-        needVis = cfg.silentVisibleOnly
-        if needVis == nil then
-            needVis = cfg.aimVisibleOnly == true
-        end
-    end
-
-    local best, bestScore = nil, fov + 1
-    local center = Vector2.new(camera.ViewportSize.X * 0.5, camera.ViewportSize.Y * 0.5)
-    local camPos = camera.CFrame.Position
-
-    for _, model in ipairs(live:GetChildren()) do
-        if model:IsA("Model") and model.Name ~= lp.Name then
-            local hum = model:FindFirstChildOfClass("Humanoid")
-            local hrp = model:FindFirstChild("HumanoidRootPart")
-            if hum and hrp and hum.Health > 0 then
-                local teamOk = true
-                if cfg.aimTeamCheck ~= false and myTeam ~= nil then
-                    local tid = model:GetAttribute("TeamId")
-                    if tid ~= nil and tid == myTeam then
-                        teamOk = false
-                    end
-                end
-                if teamOk then
-                    local part = self:_aimPart(model, partName)
-                    if part then
-                        local v, onScreen = camera:WorldToViewportPoint(part.Position)
-                        if onScreen and v.Z > 0 then
-                            local screen = Vector2.new(v.X, v.Y)
-                            local dist = (screen - center).Magnitude
-                            if dist <= fov and dist < bestScore then
-                                if not (needVis and not self:_isVisible(camera, camPos, model, part)) then
-                                    bestScore = dist
-                                    best = model
-                                end
-                            end
-                        end
-                    end
-                end
-            end
-        end
-    end
-    return best
-end
-
-function SilentAim:_resolveTarget(cfg, camera, myRoot, myTeam)
-    local useSticky = cfg.silentSticky == true
-    if useSticky then
-        if self._stickyNeedRelease and not self:_firing() then
-            self._stickyNeedRelease = false
-        end
-        if self._stickyNeedRelease then
-            return nil
-        end
-        if self._stickyTarget and self:_stickyAllowed(self._stickyTarget, cfg, myTeam) then
-            return self._stickyTarget
-        end
-        if self._stickyTarget then
-            self._stickyTarget = nil
-            self._stickyNeedRelease = true
-            return nil
-        end
-        local picked = self:_pickTarget(cfg, camera, myRoot, myTeam)
-        if picked then
-            self._stickyTarget = picked
-        end
-        return picked
-    end
-    self._stickyTarget = nil
-    self._stickyNeedRelease = false
-    return self:_pickTarget(cfg, camera, myRoot, myTeam)
-end
-
-function SilentAim:_targetAimPoint(cfg)
-    local camera = self.app.services.Workspace.CurrentCamera
-    local myRoot = self.app.player:root()
-    if not camera or not myRoot then
-        return nil, nil
-    end
-    local cfgCombat = self:_cfg()
-    if not cfgCombat then
-        return nil, nil
-    end
-    self._inTargetPick = true
-    local okPick, model = pcall(function()
-        return self:_resolveTarget(cfgCombat, camera, myRoot, self:_myTeamId())
-    end)
-    self._inTargetPick = false
-    if not okPick or not model then
-        return nil, nil
-    end
-    local partName = cfgCombat.silentPart or "Head"
-    local part = self:_aimPart(model, partName)
-    if not part then
-        return nil, nil
-    end
-    self._patchModel = model
-    self._patchPart = part
-    return part.Position, model, part
-end
-
-function SilentAim:_aimPointAt(origin, cfg)
-    local targetPos, model, part = self:_targetAimPoint(cfg)
-    if not targetPos or not model then
-        return nil
-    end
-    if cfg.silentBallistics ~= false and self.app.gameApi and typeof(origin) == "Vector3" then
-        local api = self.app.gameApi
-        local hrp = model:FindFirstChild("HumanoidRootPart")
-        local vel = hrp and hrp.AssemblyLinearVelocity or Vector3.zero
-        local predicted = api:predictAimPoint(origin, targetPos, vel, api:getEquippedWeaponId())
-        if typeof(predicted) == "Vector3" then
-            return predicted
-        end
-    end
-    return targetPos
-end
-
-function SilentAim:_mouseHeld()
-    local services = self.app and self.app.services
-    return services and services.mousePressed and services.mousePressed(Enum.UserInputType.MouseButton1) or false
-end
-
-function SilentAim:_firing()
-    if self._inVizTick then
-        return false
-    end
-    return self:_mouseHeld()
-end
-
-function SilentAim:_markWeaponFire()
-    self._lastWeaponFireAt = os.clock()
-end
-
-function SilentAim:_inWeaponFireWindow()
-    local t = self._lastWeaponFireAt
-    if t and (os.clock() - t) < 0.22 then
-        return true
-    end
-    if self:_mouseHeld() and t and (os.clock() - t) < 0.45 then
-        return true
-    end
-    return false
-end
-
-function SilentAim:_hasSilentTarget()
-    if self:_aimCacheReady() then
-        return true
-    end
-    local cfg = self:_cfg()
-    if not cfg or cfg.silentAim ~= true then
-        return false
-    end
-    return select(1, self:_targetAimPoint(cfg)) ~= nil
-end
-
-function SilentAim:_aimCacheReady()
-    return typeof(self._cachePos) == "Vector3" and self._cachePart ~= nil
-end
-
-function SilentAim:_refreshAimCache()
-    self._cachePos = nil
-    self._cacheModel = nil
-    self._cachePart = nil
-    if not self._active or not self:_alive() then
-        return
-    end
-    local cfg = self:_cfg()
-    if not cfg or cfg.silentAim ~= true then
-        return
-    end
-    local wantCache = cfg.silentWhileFiring == false or self:_mouseHeld()
-    if not wantCache then
-        return
-    end
-    self._inTargetPick = true
-    local ok, pos, model, part = pcall(function()
-        return self:_targetAimPoint(cfg)
-    end)
-    self._inTargetPick = false
-    if ok and typeof(pos) == "Vector3" and part then
-        self._cachePos = pos
-        self._cacheModel = model
-        self._cachePart = part
-    end
-end
-
--- WeaponFire remote only (never hijack interact / UI raycasts).
-function SilentAim:_shouldPatchFireServer()
-    if self._inVizTick or self._inTargetPick or self._hookBusy then
-        return false
-    end
-    if not self._active or not self:_alive() then
-        return false
-    end
-    local cfg = self:_cfg()
-    if not cfg or cfg.silentAim ~= true then
-        return false
-    end
-    if cfg.silentWhileFiring ~= false and not self:_mouseHeld() then
-        return false
-    end
-    return self:_aimCacheReady()
-end
-
-function SilentAim:_shouldPatch()
-    return self:_shouldPatchFireServer()
-end
-
-function SilentAim:_findOriginInValue(val, depth)
-    if depth > MAX_DEPTH then
-        return nil
-    end
-    if typeof(val) == "Vector3" then
-        return val
-    end
-    if type(val) ~= "table" then
-        return nil
-    end
-    for k, v in pairs(val) do
-        local kn = string.lower(tostring(k))
-        if typeof(v) == "Vector3" and keyIsOrigin(kn) then
-            return v
-        end
-    end
-    for _, v in pairs(val) do
-        if type(v) == "table" then
-            local inner = self:_findOriginInValue(v, depth + 1)
-            if inner then
-                return inner
-            end
-        end
-    end
-    return nil
-end
-
-function SilentAim:_directionTo(origin, targetPos, priorDir)
-    local delta = targetPos - origin
-    if delta.Magnitude < 0.01 then
-        return priorDir
-    end
-    local unit = delta.Unit
-    if typeof(priorDir) == "Vector3" then
-        local mag = priorDir.Magnitude
-        if mag > 1.5 then
-            return unit * mag
-        end
-    end
-    return unit
-end
-
-local function keyIsHitPart(kn)
-    return kn:find("part", 1, true)
-        or kn == "target"
-        or kn:find("character", 1, true)
-        or kn:find("victim", 1, true)
-        or kn:find("player", 1, true)
-end
-
-function SilentAim:_patchValue(val, origin, targetPos, targetPart, targetModel, depth)
-    if depth > MAX_DEPTH then
-        return
-    end
-    if type(val) ~= "table" then
-        return
-    end
-
-    local base = origin
-    for k, v in pairs(val) do
-        if typeof(v) == "Vector3" then
-            local kn = string.lower(tostring(k))
-            if keyIsOrigin(kn) and not base then
-                base = v
-            end
-        end
-    end
-    if not base then
-        base = origin
-    end
-    if not base or typeof(targetPos) ~= "Vector3" then
-        return
-    end
-
-    local unitDir = self:_directionTo(base, targetPos, nil)
-
-    local n = #val
-    if n > 0 then
-        for i = 1, n do
-            self:_patchNode(val[i], base, targetPos, unitDir, targetPart, targetModel, depth + 1)
-        end
-    end
-
-    for k, v in pairs(val) do
-        if type(k) ~= "number" or k < 1 or k > n then
-            self:_patchNode(v, base, targetPos, unitDir, targetPart, targetModel, depth + 1, k, val)
-        end
-    end
-end
-
-function SilentAim:_patchNode(v, base, targetPos, unitDir, targetPart, targetModel, depth, key, parent)
-    if depth > MAX_DEPTH then
-        return
-    end
-    if typeof(v) == "Vector3" then
-        if type(key) == "string" then
-            local kn = string.lower(key)
-            if keyIsDirection(kn) and parent then
-                parent[key] = self:_directionTo(base, targetPos, v)
-            elseif keyIsHit(kn) and parent then
-                parent[key] = targetPos
-            elseif keyIsOrigin(kn) and not base and parent then
-                base = v
-            end
-        end
-        return
-    end
-    if type(v) == "number" and type(key) == "string" and parent and typeof(targetPos) == "Vector3" and typeof(base) == "Vector3" then
-        local kn = string.lower(key)
-        if keyIsAimAngle(kn) then
-            local yaw, pitch = yawPitchFromOrigin(base, targetPos)
-            local useDeg = math.abs(v) > 6.5
-            if useDeg then
-                yaw, pitch = math.deg(yaw), math.deg(pitch)
-            end
-            if kn == "yaw" or kn == "y" or kn == "ry" then
-                parent[key] = yaw
-            elseif kn == "pitch" or kn == "p" or kn == "rx" then
-                parent[key] = pitch
-            end
-        end
-        return
-    end
-    if typeof(v) == "CFrame" and type(key) == "string" and parent then
-        local kn = string.lower(key)
-        if keyIsCFrame(kn) or keyIsDirection(kn) then
-            parent[key] = CFrame.lookAt(base, targetPos)
-        end
-        return
-    end
-    if typeof(v) == "Instance" and type(key) == "string" and parent then
-        local kn = string.lower(key)
-        if keyIsHitPart(kn) then
-            if targetPart and targetPart:IsA("BasePart") then
-                parent[key] = targetPart
-            elseif targetModel and targetModel:IsA("Model") then
-                parent[key] = targetModel
-            end
-        end
-        return
-    end
-    if type(v) == "table" then
-        self:_patchValue(v, base, targetPos, targetPart, targetModel, depth)
-    end
-end
-
-function SilentAim:_patchFireArgs(args)
-    local cfg = self:_cfg()
-    if not cfg then
-        return args
-    end
-
-    if self:_aimCacheReady() then
-        self._patchModel = self._cacheModel
-        self._patchPart = self._cachePart
-    end
-
-    local camera = self.app.services.Workspace.CurrentCamera
-    local api = self.app.gameApi
-    local fallbackOrigin = (api and api:muzzleOrigin(camera)) or (camera and camera.CFrame.Position)
-    local cachedAim = self._cachePos
-
-    if #args >= 2 and typeof(args[1]) == "Vector3" and typeof(args[2]) == "Vector3" then
-        local origin = args[1]
-        local aim = cachedAim or self:_aimPointAt(origin, cfg) or self:_aimPointAt(fallbackOrigin, cfg)
-        if aim then
-            args[2] = self:_directionTo(origin, aim, args[2])
-        end
-    end
-
-    for i = 1, #args do
-        local a = args[i]
-        local origin = self:_findOriginInValue(a, 0) or fallbackOrigin
-        local targetPos = cachedAim or self:_aimPointAt(origin, cfg)
-        if not targetPos then
-            targetPos = self:_aimPointAt(fallbackOrigin, cfg)
-            origin = fallbackOrigin
-        end
-        if targetPos and origin then
-            local part = self._patchPart
-            local model = self._patchModel
-            if type(a) == "table" then
-                self:_patchValue(a, origin, targetPos, part, model, 0)
-            elseif typeof(a) == "Vector3" and i >= 2 then
-                args[i] = self:_directionTo(origin, targetPos, a)
-            end
-        end
-    end
-    return args
-end
-
-function SilentAim:_rayFromWeapon(origin)
-    if typeof(origin) ~= "Vector3" then
-        return false
-    end
-    local camera = self.app.services.Workspace.CurrentCamera
-    local api = self.app.gameApi
-    local muzzle = api and api:muzzleOrigin(camera)
-    if muzzle and (origin - muzzle).Magnitude <= 14 then
-        return true
-    end
-    if camera and (origin - camera.CFrame.Position).Magnitude <= 1.5 and self:_mouseHeld() then
-        return true
-    end
-    return false
-end
-
-function SilentAim:_patchRaycastArgs(args)
-    if typeof(args[1]) ~= "Vector3" or typeof(args[2]) ~= "Vector3" then
-        return args
-    end
-    local origin = args[1]
-    if not self:_rayFromWeapon(origin) then
-        return args
-    end
-    local cfg = self:_cfg()
-    if not cfg then
-        return args
-    end
-    local aim = self._cachePos or self:_aimPointAt(origin, cfg)
-    if not aim then
-        return args
-    end
-    args[2] = self:_directionTo(origin, aim, args[2])
-    return args
-end
-
-function SilentAim:_shouldPatchRay()
-    if self._skipRayHook or self._inVizTick or self._inTargetPick or self._hookBusy then
-        return false
-    end
-    local cfg = self:_cfg()
-    if not cfg or cfg.silentRaycast == false or cfg.silentAim ~= true then
-        return false
-    end
-    if not self._active or not self:_alive() then
-        return false
-    end
-    if not self:_mouseHeld() then
-        return false
-    end
-    if not self:_inWeaponFireWindow() then
-        return false
-    end
-    return self:_aimCacheReady()
-end
-
-function SilentAim:_ensureRemote()
-    if self._weaponFire and self._weaponFire.Parent then
-        return self._weaponFire
-    end
-    local api = self.app.gameApi
-    self._weaponFire = api and api:remote("WeaponFire")
-    if not self._weaponFire then
-        local rs = self.app.services.ReplicatedStorage
-        local rem = rs:FindFirstChild("WeaponFire", true)
-        if rem and (rem:IsA("RemoteEvent") or rem:IsA("UnreliableRemoteEvent")) then
-            self._weaponFire = rem
-        end
-    end
-    return self._weaponFire
-end
-
-function SilentAim:_ensureLookRemote()
-    if self._lookRemote and self._lookRemote.Parent then
-        return self._lookRemote
-    end
-    local api = self.app.gameApi
-    self._lookRemote = api and api:remote("LookUpdate")
-    return self._lookRemote
-end
-
-function SilentAim:_patchLookArgs(args)
-    if not self:_aimCacheReady() then
-        return args
-    end
-    local camera = self.app.services.Workspace.CurrentCamera
-    local origin = camera and camera.CFrame.Position
-    if not origin then
-        return args
-    end
-    local targetPos = self._cachePos
-    local part = self._cachePart
-    local model = self._cacheModel
-    for i = 1, #args do
-        local a = args[i]
-        if type(a) == "table" then
-            self:_patchValue(a, origin, targetPos, part, model, 0)
-        end
-    end
-    return args
-end
-
-function SilentAim:_isWeaponFireRemote(obj)
-    if not obj or typeof(obj) ~= "Instance" then
-        return false
-    end
-    if not (obj:IsA("RemoteEvent") or obj:IsA("UnreliableRemoteEvent")) then
-        return false
-    end
-    if obj.Name == "WeaponFire" then
-        return true
-    end
-    local remote = self:_ensureRemote()
-    if remote and obj == remote then
-        return true
-    end
-    local ok, full = pcall(function()
-        return obj:GetFullName()
-    end)
-    return ok and type(full) == "string" and full:find("WeaponFire", 1, true) ~= nil
-end
-
-function SilentAim:_namecallIsFire(method)
-    local m = string.lower(tostring(method or ""))
-    return m == "fireserver"
-end
-
-function SilentAim:_patchCastArgs(args)
-    return self:_patchRaycastArgs(args)
-end
-
-function SilentAim:_unhookRemoteDirect()
-    if self._fireOld and type(restorefunction) == "function" then
-        pcall(restorefunction, self._fireOld)
-    end
-    self._fireOld = nil
-    self._directHooked = false
-end
-
-function SilentAim:_hookRemoteDirect()
-    if self._directHooked then
-        return
-    end
-    local remote = self:_ensureRemote()
-    if not remote or type(hookfunction) ~= "function" then
-        return
-    end
-    local selfRef = self
-    local ok, ref = pcall(function()
-        return remote.FireServer
-    end)
-    if not ok or type(ref) ~= "function" then
-        return
-    end
-    local oldFn
-    local hookOk = pcall(function()
-        oldFn = hookfunction(ref, function(...)
-            if selfRef:_shouldPatchFireServer() then
-                selfRef:_markWeaponFire()
-                local args = { ... }
-                selfRef:_patchFireArgs(args)
-                return oldFn(table.unpack(args))
-            end
-            return oldFn(...)
-        end)
-    end)
-    if hookOk and oldFn then
-        self._fireOld = oldFn
-        self._directHooked = true
-    end
-end
-
-function SilentAim:_installGameNamecallHook()
-    if self._gameNcHooked or type(hookmetamethod) ~= "function" or type(getnamecallmethod) ~= "function" then
-        return
-    end
-    local fireRem = self:_ensureRemote()
-    if not fireRem then
-        return
-    end
-    local lookRem = self:_ensureLookRemote()
-    local selfRef = self
-    local gen = self._hookGen
-    local oldFn
-    oldFn = hookmetamethod(game, "__namecall", function(obj, ...)
-        if gen ~= selfRef._hookGen then
-            return oldFn(obj, ...)
-        end
-        if getnamecallmethod() ~= "FireServer" then
-            return oldFn(obj, ...)
-        end
-        if obj == fireRem then
-            if not selfRef._active or not selfRef:_alive() then
-                return oldFn(obj, ...)
-            end
-            if not selfRef:_shouldPatchFireServer() then
-                return oldFn(obj, ...)
-            end
-            selfRef._markWeaponFire()
-            local args = { ... }
-            selfRef:_patchFireArgs(args)
-            return oldFn(obj, table.unpack(args))
-        end
-        if lookRem and obj == lookRem and selfRef._active and selfRef:_mouseHeld() and selfRef:_aimCacheReady() then
-            local args = { ... }
-            selfRef:_patchLookArgs(args)
-            return oldFn(obj, table.unpack(args))
-        end
-        return oldFn(obj, ...)
-    end)
-    self._oldGameNamecall = oldFn
-    self._gameNcHooked = true
-end
-
-function SilentAim:_installRemoteNamecallHook()
-    if self._remoteHooked or type(hookmetamethod) ~= "function" or type(getnamecallmethod) ~= "function" then
-        return
-    end
-    local remote = self:_ensureRemote()
-    if not remote then
-        return
-    end
-    self._hookRemote = remote
-    local selfRef = self
-    local gen = self._hookGen
-    local oldFn
-    oldFn = hookmetamethod(remote, "__namecall", function(obj, ...)
-        if gen ~= selfRef._hookGen or not selfRef._active or not selfRef:_alive() then
-            return oldFn(obj, ...)
-        end
-        if not selfRef:_namecallIsFire(getnamecallmethod()) then
-            return oldFn(obj, ...)
-        end
-        if not selfRef:_shouldPatchFireServer() then
-            return oldFn(obj, ...)
-        end
-        selfRef:_markWeaponFire()
-        local args = { ... }
-        selfRef:_patchFireArgs(args)
-        return oldFn(obj, table.unpack(args))
-    end)
-    self._oldNamecall = oldFn
-    self._remoteHooked = true
-end
-
-function SilentAim:_syncRayHooks()
-    local cfg = self:_cfg()
-    if self._active and cfg and cfg.silentRaycast ~= false then
-        self:_installRayHooks()
-    else
-        self:_removeRayHooks()
-    end
-end
-
-function SilentAim:_bindFireWindowInput()
-    if self._fireWinConn then
-        return
-    end
-    local uis = self.app.services and self.app.services.inputService and self.app.services.inputService()
-    if not uis then
-        return
-    end
-    self._fireWinConn = uis.InputBegan:Connect(function(input, gameProcessed)
-        if gameProcessed or not self:_alive() or not self._active then
-            return
-        end
-        if input.UserInputType == Enum.UserInputType.MouseButton1 then
-            self:_markWeaponFire()
-        end
-    end)
-end
-
-function SilentAim:_unbindFireWindowInput()
-    if self._fireWinConn then
-        self._fireWinConn:Disconnect()
-        self._fireWinConn = nil
-    end
-end
-
-function SilentAim:_installRayHooks()
-    if self._rayHooks or type(hookfunction) ~= "function" then
-        return
-    end
-    local ws = self.app.services.Workspace
-    local selfRef = self
-    local gen = self._hookGen
-    for _, methodName in ipairs({ "Raycast", "Blockcast", "Spherecast" }) do
-        local ref = ws[methodName]
-        if type(ref) == "function" and not self._rayOld[methodName] then
-            local oldFn
-            local ok = pcall(function()
-                oldFn = hookfunction(ref, function(...)
-                    if checkcaller and checkcaller() then
-                        return oldFn(...)
-                    end
-                    if gen ~= selfRef._hookGen or not selfRef._active then
-                        return oldFn(...)
-                    end
-                    if selfRef._skipRayHook or selfRef._inVizTick or selfRef._inTargetPick or selfRef._hookBusy then
-                        return oldFn(...)
-                    end
-                    if not selfRef:_shouldPatchRay() then
-                        return oldFn(...)
-                    end
-                    selfRef._hookBusy = true
-                    local args = { ... }
-                    args = selfRef:_patchCastArgs(args)
-                    selfRef._hookBusy = false
-                    return oldFn(table.unpack(args))
-                end)
-            end)
-            if ok and oldFn then
-                self._rayOld[methodName] = oldFn
-            end
-        end
-    end
-    self._rayHooks = next(self._rayOld) ~= nil
-end
-
-function SilentAim:_removeRayHooks()
-    if type(restorefunction) ~= "function" then
-        self._rayOld = {}
-        self._rayHooks = false
-        return
-    end
-    for _, old in pairs(self._rayOld) do
-        pcall(restorefunction, old)
-    end
-    self._rayOld = {}
-    self._rayHooks = false
-end
-
-function SilentAim:_installHook()
-    if self._hooked then
-        self:_syncRayHooks()
-        return true
-    end
-    local remote = self:_ensureRemote()
-    if not remote then
-        warn("[HiveLine/Dropzone] SilentAim: WeaponFire remote not found")
-        return false
-    end
-
-    self._hookGen += 1
-    self:_hookRemoteDirect()
-    self:_installGameNamecallHook()
-    if not self._directHooked then
-        self:_installRemoteNamecallHook()
-    end
-    if not self._directHooked and not self._remoteHooked and not self._gameNcHooked then
-        warn("[HiveLine/Dropzone] SilentAim needs hookfunction or hookmetamethod (executor support)")
-        return false
-    end
-    self._hooked = true
-    self:_syncRayHooks()
-    return true
-end
-
-function SilentAim:_removeHook()
-    self._hookGen += 1
-    if self._gameNcHooked and self._oldGameNamecall and type(hookmetamethod) == "function" then
-        pcall(function()
-            hookmetamethod(game, "__namecall", self._oldGameNamecall)
-        end)
-    end
-    self._gameNcHooked = false
-    self._oldGameNamecall = nil
-    if self._remoteHooked and self._oldNamecall and self._hookRemote and type(hookmetamethod) == "function" then
-        pcall(function()
-            hookmetamethod(self._hookRemote, "__namecall", self._oldNamecall)
-        end)
-    end
-    self._remoteHooked = false
-    self._oldNamecall = nil
-    self._hookRemote = nil
-    self:_unhookRemoteDirect()
-    self._hooked = false
-    self:_removeRayHooks()
-end
-
-function SilentAim:start()
-    self._active = true
-    if not self._hooked then
-        self:_installHook()
-    else
-        self:_hookRemoteDirect()
-    end
-    self:_ensureRemote()
-    self:_bindFireWindowInput()
-    if self._vizConn then
-        return
-    end
-    local rs = self.app.services.RunService
-    self._vizConn = rs.RenderStepped:Connect(function()
-        local ok, err = pcall(function()
-            self:_refreshAimCache()
-            self:_vizTick()
-        end)
-        if not ok and not self._vizWarned then
-            self._vizWarned = true
-            warn("[HiveLine/Dropzone] SilentAim viz", err)
-        end
-    end)
-end
-
-function SilentAim:stop()
-    self._active = false
-    self._stickyTarget = nil
-    self._stickyNeedRelease = false
-    if self._vizConn then
-        self._vizConn:Disconnect()
-        self._vizConn = nil
-    end
-    self._vizHasTarget = false
-    self:_destroyVisuals()
-    self:_unbindFireWindowInput()
-    self:_removeHook()
-end
-
-function SilentAim:sync()
-    local cfg = self:_cfg()
-    if cfg and cfg.silentAim == true then
-        self:start()
-        self:_syncRayHooks()
-    else
-        self:stop()
-    end
-end
-
-return SilentAim]=],
 	["Games/Dropzone/Features/ViewmodelChanger.lua"] = [=[
 local ViewmodelChanger = {}
 ViewmodelChanger.__index = ViewmodelChanger
@@ -6105,9 +7648,6 @@ function UI.build(ctx)
         if state.combatAssist and state.combatAssist.sync then
             state.combatAssist:sync()
         end
-        if state.silentAim and state.silentAim.sync then
-            state.silentAim:sync()
-        end
     end
     local function syncViewmodel()
         if state.viewmodel and state.viewmodel.sync then
@@ -6148,10 +7688,6 @@ function UI.build(ctx)
     end)
     Home:Toggle("Aimbot", cb.aimlock == true, function(v)
         cb.aimlock = v == true
-        syncCombat()
-    end)
-    Home:Toggle("Silent aim", cb.silentAim == true, function(v)
-        cb.silentAim = v == true
         syncCombat()
     end)
     Home:Toggle("Anti-AFK", state.config.qol.antiAfk ~= false, function(v)
@@ -6406,37 +7942,7 @@ function UI.build(ctx)
         cb.aimVisibleOnly = v == true
     end)
 
-    local silentFold = Combat:Fold("Silent aim (WeaponFire)", false)
-    silentFold:Toggle("Enabled", cb.silentAim == true, function(v)
-        cb.silentAim = v == true
-        syncCombat()
-    end)
-    silentFold:Slider("Silent FOV", 40, 400, cb.silentFov or 120, function(v)
-        cb.silentFov = tonumber(v) or 120
-    end, 0)
-    silentFold:Toggle("Show silent FOV", cb.silentShowFov ~= false, function(v)
-        cb.silentShowFov = v == true
-    end)
-    silentFold:Toggle("Sticky target", cb.silentSticky == true, function(v)
-        cb.silentSticky = v == true
-    end)
-    silentFold:Toggle("Only while firing", cb.silentWhileFiring ~= false, function(v)
-        cb.silentWhileFiring = v == true
-    end)
-    silentFold:Dropdown("Silent part", { "Head", "HumanoidRootPart", "Torso" }, cb.silentPart or "Head", function(v)
-        cb.silentPart = tostring(v)
-    end)
-    silentFold:Toggle("Visible check", cb.silentVisibleOnly == true, function(v)
-        cb.silentVisibleOnly = v == true
-    end)
-    silentFold:Toggle("Ballistic correction", cb.silentBallistics ~= false, function(v)
-        cb.silentBallistics = v == true
-    end)
-    silentFold:Toggle("Redirect gun raycasts", cb.silentRaycast ~= false, function(v)
-        cb.silentRaycast = v == true
-    end)
-
-    Combat:Toggle("Team check (both)", cb.aimTeamCheck ~= false, function(v)
+    Combat:Toggle("Team check", cb.aimTeamCheck ~= false, function(v)
         cb.aimTeamCheck = v == true
     end)
 
@@ -13171,7 +14677,7 @@ for path, src in pairs(files) do
 	writefile(full, src)
 	print("[HiveLine] wrote", full)
 end
-writefile(ROOT .. "/VERSION.txt", "v127")
+writefile(ROOT .. "/VERSION.txt", "v139")
 getgenv().BSS_ROOT = ROOT
 local chunk = loadstring(files["init.lua"], ROOT .. "/init.lua")
 if chunk then

@@ -966,7 +966,20 @@ function PlayerEsp:start()
             self:_tick()
         end)
         if not ok then
-            warn("[HiveLine/Dropzone] PlayerEsp", err)
+            local msg = tostring(err)
+            if msg:find("memory", 1, true) then
+                if self._conn then
+                    self._conn:Disconnect()
+                    self._conn = nil
+                end
+                warn("[HiveLine/Dropzone] PlayerEsp paused (low memory)")
+                return
+            end
+            local t = os.clock()
+            if not self._warnAt or t - self._warnAt > 3 then
+                self._warnAt = t
+                warn("[HiveLine/Dropzone] PlayerEsp", err)
+            end
         end
     end
 

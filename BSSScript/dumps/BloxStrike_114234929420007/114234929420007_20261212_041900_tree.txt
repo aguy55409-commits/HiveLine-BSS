@@ -1,0 +1,2400 @@
+========== HIVELINE GAME DUMP ==========
+2026-12-12T04:19:00Z
+PlaceId=114234929420007 GameId=7633926880 GameName="Ugc" JobId=b565e78e-6ed3-4555-8287-9666057308de
+Player=rivalstuffboi6 UserId=11776980882
+
+[ReplicatedStorage]
+  Interface [ModuleScript] <Module>
+    MenuState [ModuleScript] <Module>
+    GamepadNavigation [ModuleScript] <Module>
+    Screens [Folder]
+      Gameplay [Folder]
+        DamageVignette [ModuleScript] <Module>
+        ChangeMapVote [ModuleScript] <Module>
+        Bottom [Folder]
+          Ammo [ModuleScript] <Module>
+            HudTarget [ModuleScript] <Module>
+            Types [ModuleScript] <Module>
+          Armor [ModuleScript] <Module>
+          Health [ModuleScript] <Module>
+          Inventory [ModuleScript] <Module>
+          Money [ModuleScript] <Module>
+          Middle [Folder]
+            Spectate [ModuleScript] <Module>
+              Types [ModuleScript] <Module>
+            Team [ModuleScript] <Module>
+              Types [ModuleScript] <Module>
+        Middle [Folder]
+          BuyMenu [ModuleScript] <Module>
+            Types [ModuleScript] <Module>
+            WeaponStats [ModuleScript] <Module>
+            MobileText [ModuleScript] <Module>
+          BuyMenuHint [ModuleScript] <Module>
+          Chat [ModuleScript] <Module>
+            Types [ModuleScript] <Module>
+          Crosshair [ModuleScript] <Module>
+            Settings [ModuleScript] <Module>
+            Types [ModuleScript] <Module>
+            TargetId [ModuleScript] <Module>
+          DamageIndicator [ModuleScript] <Module>
+            Types [ModuleScript] <Module>
+          DeathCard [ModuleScript] <Module>
+            Types [ModuleScript] <Module>
+          DeathmatchHealth [ModuleScript] <Module>
+          DefuseBomb [ModuleScript] <Module>
+            RadialProgress [ModuleScript] <Module>
+            Types [ModuleScript] <Module>
+          EndScreen [ModuleScript] <Module>
+            Types [ModuleScript] <Module>
+          Halftime [ModuleScript] <Module>
+            Types [ModuleScript] <Module>
+          HostageRescue [ModuleScript] <Module>
+          HoverBomb [ModuleScript] <Module>
+          HoverHostage [ModuleScript] <Module>
+          KillFeed [ModuleScript] <Module>
+            Types [ModuleScript] <Module>
+          Leaderboard [ModuleScript] <Module>
+            ProfileInspect [ModuleScript] <Module>
+            Types [ModuleScript] <Module>
+          MissionCompleted [ModuleScript] <Module>
+          MobileButtons [ModuleScript] <Module>
+            Buttons [ModuleScript] <Module>
+            Loadout [ModuleScript] <Module>
+            TouchIntent [ModuleScript] <Module>
+            Types [ModuleScript] <Module>
+          Notification [ModuleScript] <Module>
+            Types [ModuleScript] <Module>
+          PickupItem [ModuleScript] <Module>
+            PromptCard [ModuleScript] <Module>
+            SurvivalPowerPrompt [ModuleScript] <Module>
+          Radar [ModuleScript] <Module>
+            Types [ModuleScript] <Module>
+          Report [ModuleScript] <Module>
+          RescueHostage [ModuleScript] <Module>
+            Types [ModuleScript] <Module>
+          RoundLost [ModuleScript] <Module>
+            Types [ModuleScript] <Module>
+          RoundWon [ModuleScript] <Module>
+          RoundWonCT [ModuleScript] <Module>
+          RoundWonT [ModuleScript] <Module>
+          SessionStats [ModuleScript] <Module>
+          SniperScope [ModuleScript] <Module>
+            Types [ModuleScript] <Module>
+          TeamSelection [ModuleScript] <Module>
+            Types [ModuleScript] <Module>
+          Tips [ModuleScript] <Module>
+          TutorialDialogue [ModuleScript] <Module>
+          VIPMenu [ModuleScript] <Module>
+          VoiceChat [ModuleScript] <Module>
+          Votekick [ModuleScript] <Module>
+          SurvivalWave [ModuleScript] <Module>
+          SurvivalAlert [ModuleScript] <Module>
+          SurvivalDowned [ModuleScript] <Module>
+        Top [Folder]
+          Bomb Defusal [ModuleScript] <Module>
+            Types [ModuleScript] <Module>
+          Deathmatch [ModuleScript] <Module>
+            Types [ModuleScript] <Module>
+          PlayerInfo [ModuleScript] <Module>
+          SurvivalGenerators [ModuleScript] <Module>
+      Menu [Folder]
+        Blackmarket [ModuleScript] <Module>
+        Career [ModuleScript] <Module>
+          CareerData [ModuleScript] <Module>
+          Derive [ModuleScript] <Module>
+          Format [ModuleScript] <Module>
+          MapIcon [ModuleScript] <Module>
+          MatchDetails [ModuleScript] <Module>
+          MatchHistory [ModuleScript] <Module>
+          Overview [ModuleScript] <Module>
+          Resolve [ModuleScript] <Module>
+          Selection [ModuleScript] <Module>
+          Types [ModuleScript] <Module>
+          WeaponIcon [ModuleScript] <Module>
+          WeaponStats [ModuleScript] <Module>
+          Leaderboard [ModuleScript] <Module>
+        Dashboard [ModuleScript] <Module>
+          EditMobile [ModuleScript] <Module>
+          Halloween [ModuleScript] <Module>
+        GameDashboard [ModuleScript] <Module>
+        Gamemodes [ModuleScript] <Module>
+        GlobalMarketPlace [ModuleScript] <Module>
+        Inventory [ModuleScript] <Module>
+          Types [ModuleScript] <Module>
+          Fuse [ModuleScript] <Module>
+        Loadout [ModuleScript] <Module>
+          ItemIcon [ModuleScript] <Module>
+          Types [ModuleScript] <Module>
+        Notification [ModuleScript] <Module>
+        Progression [ModuleScript] <Module>
+        Rewards [ModuleScript] <Module>
+        Settings [ModuleScript] <Module>
+          BindDisplay [ModuleScript] <Module>
+          Types [ModuleScript] <Module>
+          Templates [Folder]
+            CrosshairPreview [ModuleScript] <Module>
+            Dropdown [ModuleScript] <Module>
+            Keybind [ModuleScript] <Module>
+            Number [ModuleScript] <Module>
+            Slider [ModuleScript] <Module>
+            Toggle [ModuleScript] <Module>
+        Store [ModuleScript] <Module>
+          CaseScroll [ModuleScript] <Module>
+          Hover [ModuleScript] <Module>
+          StarterPack [ModuleScript] <Module>
+          Timestamps [ModuleScript] <Module>
+          ArtHitTest [ModuleScript] <Module>
+        Top [ModuleScript] <Module>
+          Types [ModuleScript] <Module>
+        TutorialPrompt [ModuleScript] <Module>
+        UpdateLog [ModuleScript] <Module>
+        UseItemFrame [ModuleScript] <Module>
+          Actions [ModuleScript] <Module>
+            AttachCharm [ModuleScript] <Module>
+            Types [ModuleScript] <Module>
+            ApplyNameTag [ModuleScript] <Module>
+          Types [ModuleScript] <Module>
+        SwitchServerPrompt [ModuleScript] <Module>
+        HalloweenEvent [ModuleScript] <Module>
+        ServerBrowser [ModuleScript] <Module>
+          Filters [ModuleScript] <Module>
+        CourseLeaderboard [ModuleScript] <Module>
+        Lobby [ModuleScript] <Module>
+          Stage [ModuleScript] <Module>
+          Overlay [ModuleScript] <Module>
+          QueueText [ModuleScript] <Module>
+          RowButton [ModuleScript] <Module>
+          Sections [ModuleScript] <Module>
+          Nameplate [ModuleScript] <Module>
+          Names [ModuleScript] <Module>
+          Tint [ModuleScript] <Module>
+          ZombiesOptions [ModuleScript] <Module>
+          PartyList [ModuleScript] <Module>
+  _VideoDirector [ModuleScript] <Module>
+  LibMP [ModuleScript] <Module>
+  UserGenerated [ModuleScript] <Module>
+    ABTests [ModuleScript] <Module>
+      ServerRunner [Script]
+      SharedABTests [ModuleScript] <Module>
+        Update [RemoteEvent] <REMOTE>
+    Analytics [ModuleScript] <Module>
+      ClientKit [ModuleScript] <Module>
+        FocusStateSender [Script]
+        MenuStateSender [Script]
+        PerformanceSender [Script]
+        PingSender [Script]
+        Accept [RemoteEvent] <REMOTE>
+        FocusState [UnreliableRemoteEvent]
+        Fps [RemoteEvent] <REMOTE>
+        LibMPDevice [RemoteEvent] <REMOTE>
+        LibMPFrame [RemoteEvent] <REMOTE>
+        LibMPRequired [RemoteEvent] <REMOTE>
+        LibMPRequiring [RemoteEvent] <REMOTE>
+        LiveRequest [RemoteEvent] <REMOTE>
+        LiveResponse [RemoteEvent] <REMOTE>
+        MenuState [UnreliableRemoteEvent]
+        Ping [UnreliableRemoteEvent]
+      ClientRunner [Script]
+      MicroProfilerConfig [ModuleScript] <Module>
+      MicroprofileCapture [ModuleScript] <Module>
+    Client [ModuleScript] <Module>
+      ClientABTests [ModuleScript] <Module>
+      ClientFastFlags [ModuleScript] <Module>
+    Collections [ModuleScript] <Module>
+      DeepCopy [ModuleScript] <Module>
+      DeepCopyPure [ModuleScript] <Module>
+      DeepCopyPureUnsafe [ModuleScript] <Module>
+      DeepEquals [ModuleScript] <Module>
+      DeepEqualsPure [ModuleScript] <Module>
+      DeepEqualsPureUnsafe [ModuleScript] <Module>
+      DeepFreeze [ModuleScript] <Module>
+      DeepFreezeUnsafe [ModuleScript] <Module>
+      DropTable [ModuleScript] <Module>
+      LeftistHeap [ModuleScript] <Module>
+      RBTreeList [ModuleScript] <Module>
+      SpatialTable [ModuleScript] <Module>
+    Concurrency [ModuleScript] <Module>
+      Bindable [ModuleScript] <Module>
+      Cache [ModuleScript] <Module>
+      Lock [ModuleScript] <Module>
+      Observable [ModuleScript] <Module>
+      Render [ModuleScript] <Module>
+      ThreadJoin [ModuleScript] <Module>
+    DataModel [ModuleScript] <Module>
+      Encode [ModuleScript] <Module>
+      Reflection [ModuleScript] <Module>
+    FastFlags [ModuleScript] <Module>
+      ClientRunner [Script]
+      ServerRunner [Script]
+      SharedFastFlags [ModuleScript] <Module>
+        Update [RemoteEvent] <REMOTE>
+    IO [ModuleScript] <Module>
+      Base64 [ModuleScript] <Module>
+      BinaryToHex [ModuleScript] <Module>
+      BufferCompare [ModuleScript] <Module>
+      BufferToHex [ModuleScript] <Module>
+      Crypto [ModuleScript] <Module>
+        AES [ModuleScript] <Module>
+          Modes [ModuleScript] <Module>
+          Pads [ModuleScript] <Module>
+        CRC32 [ModuleScript] <Module>
+        GenerateSeed [ModuleScript] <Module>
+        HMAC [ModuleScript] <Module>
+        Hash [ModuleScript] <Module>
+        MD5 [ModuleScript] <Module>
+        MurmurHash3 [ModuleScript] <Module>
+        PositionalRandom [ModuleScript] <Module>
+        SHA1 [ModuleScript] <Module>
+        SHA224 [ModuleScript] <Module>
+        SHA256 [ModuleScript] <Module>
+        SHA384 [ModuleScript] <Module>
+        SHA512 [ModuleScript] <Module>
+        SaltedEncryption [ModuleScript] <Module>
+        XXHash32 [ModuleScript] <Module>
+      HTTP [ModuleScript] <Module>
+        URL [ModuleScript] <Module>
+      HexToBuffer [ModuleScript] <Module>
+      JSON5Decoder [ModuleScript] <Module>
+      JSONEncoder [ModuleScript] <Module>
+      LibDeflate [ModuleScript] <Module>
+    Lang [ModuleScript] <Module>
+      Asserts [ModuleScript] <Module>
+      Finally [ModuleScript] <Module>
+      Janitor [ModuleScript] <Module>
+      Keys [ModuleScript] <Module>
+      Tests [ModuleScript] <Module>
+      Values [ModuleScript] <Module>
+      WCall [ModuleScript] <Module>
+    Logging [ModuleScript] <Module>
+      ClientRunner [Script]
+      ServerRunner [Script]
+    Lottie [ModuleScript] <Module>
+      Easing [ModuleScript] <Module>
+      PNG [ModuleScript] <Module>
+        Types [ModuleScript] <Module>
+        chunks [ModuleScript] <Module>
+          IHDR [ModuleScript] <Module>
+          PLTE [ModuleScript] <Module>
+          tRNS [ModuleScript] <Module>
+        crc32 [ModuleScript] <Module>
+        zlib [ModuleScript] <Module>
+      Types [ModuleScript] <Module>
+    Math [ModuleScript] <Module>
+      RoundFigures [ModuleScript] <Module>
+      StableExp10 [ModuleScript] <Module>
+      Unpack64 [ModuleScript] <Module>
+    Observability [ModuleScript] <Module>
+      AnimationRecorder [ModuleScript] <Module>
+      BackpackOrder [ModuleScript] <Module>
+      BackpackRecorder [ModuleScript] <Module>
+      ClientRunner [Script]
+      Codec [ModuleScript] <Module>
+      Copies [ModuleScript] <Module>
+      InputCapture [ModuleScript] <Module>
+      Motion [ModuleScript] <Module>
+      ParticleRecorder [ModuleScript] <Module>
+      Recorder [ModuleScript] <Module>
+      Registry [ModuleScript] <Module>
+      Relevance [ModuleScript] <Module>
+      Sequences [ModuleScript] <Module>
+      SoundRecorder [ModuleScript] <Module>
+      Stream [ModuleScript] <Module>
+      Styles [ModuleScript] <Module>
+      Uplink [ModuleScript] <Module>
+      WorldRecorder [ModuleScript] <Module>
+      Data [RemoteEvent] <REMOTE>
+      Emit [RemoteEvent] <REMOTE>
+      Start [RemoteEvent] <REMOTE>
+      Stop [RemoteEvent] <REMOTE>
+      Teleport [RemoteEvent] <REMOTE>
+    Randoms [ModuleScript] <Module>
+      Base [ModuleScript] <Module>
+      ISAAC [ModuleScript] <Module>
+      Xorshift128 [ModuleScript] <Module>
+        Theory [ModuleScript] <Module>
+    Roblox [ModuleScript] <Module>
+      DeviceForm [ModuleScript] <Module>
+      GroupServiceHelper [ModuleScript] <Module>
+      JobId [ModuleScript] <Module>
+      LocalizationServiceHelper [ModuleScript] <Module>
+      MarketplaceServiceHelper [ModuleScript] <Module>
+      PolicyServiceHelper [ModuleScript] <Module>
+      VoiceChatServiceHelper [ModuleScript] <Module>
+    SFX [ModuleScript] <Module>
+      PlaySFX [ModuleScript] <Module>
+    SharedConfig [ModuleScript] <Module>
+    Strings [ModuleScript] <Module>
+      Commas [ModuleScript] <Module>
+      FormatAbbreviated [ModuleScript] <Module>
+      FormatChance [ModuleScript] <Module>
+      FormatDuration [ModuleScript] <Module>
+      FormatFigures [ModuleScript] <Module>
+      FormatMultiplier [ModuleScript] <Module>
+      FormatOdds [ModuleScript] <Module>
+      FormatPercent [ModuleScript] <Module>
+      FormatShort [ModuleScript] <Module>
+      ObjectPaths [ModuleScript] <Module>
+      Stringify [ModuleScript] <Module>
+      TrimmedNumberString [ModuleScript] <Module>
+      UTF8Sub [ModuleScript] <Module>
+    VFX [ModuleScript] <Module>
+      Emit [ModuleScript] <Module>
+      EmitOnce [ModuleScript] <Module>
+      PlayVFX [ModuleScript] <Module>
+    PackageLink [PackageLink]
+  CmdrClient [ModuleScript] <Module>
+    CmdrInterface [ModuleScript] <Module>
+      AutoComplete [ModuleScript] <Module>
+      CreateGui [ModuleScript] <Module>
+      Window [ModuleScript] <Module>
+    DefaultEventHandlers [ModuleScript] <Module>
+    Commands [Folder]
+      ABTest [ModuleScript] <Module>
+      Spectate [ModuleScript] <Module>
+      GrantXP [ModuleScript] <Module>
+      GrantRoundMoney [ModuleScript] <Module>
+      EndMatch [ModuleScript] <Module>
+      SetTimer [ModuleScript] <Module>
+      SetStat [ModuleScript] <Module>
+      RemoveItem [ModuleScript] <Module>
+      ResetScore [ModuleScript] <Module>
+      GrantCredits [ModuleScript] <Module>
+      SetRound [ModuleScript] <Module>
+      Wipe [ModuleScript] <Module>
+      WinRound [ModuleScript] <Module>
+      SetScore [ModuleScript] <Module>
+      GrantItem [ModuleScript] <Module>
+      Tp [ModuleScript] <Module>
+      ChangeMap [ModuleScript] <Module>
+      GrantRoundItem [ModuleScript] <Module>
+      Stage [ModuleScript] <Module>
+    Types [Folder]
+      BrickColor [ModuleScript] <Module>
+      Color3 [ModuleScript] <Module>
+      Command [ModuleScript] <Module>
+      Duration [ModuleScript] <Module>
+      JSON [ModuleScript] <Module>
+      MathOperator [ModuleScript] <Module>
+      Player [ModuleScript] <Module>
+      PlayerId [ModuleScript] <Module>
+      Primitives [ModuleScript] <Module>
+      StoredKey [ModuleScript] <Module>
+      Team [ModuleScript] <Module>
+      Type [ModuleScript] <Module>
+      URL [ModuleScript] <Module>
+      UserInput [ModuleScript] <Module>
+      Vector [ModuleScript] <Module>
+      Choices [ModuleScript] <Module>
+      Combatant [ModuleScript] <Module>
+    Shared [Folder]
+      Argument [ModuleScript] <Module>
+      Command [ModuleScript] <Module>
+      Dispatcher [ModuleScript] <Module>
+      Registry [ModuleScript] <Module>
+      Util [ModuleScript] <Module>
+      BuiltInGuards [Folder]
+        HasCharacter [ModuleScript] <Module>
+        IsDataStoreAvailable [ModuleScript] <Module>
+        MaxArrayLength [ModuleScript] <Module>
+        MaxStringLength [ModuleScript] <Module>
+        NonEmptyString [ModuleScript] <Module>
+        NotEquals [ModuleScript] <Module>
+    CmdrEvent [RemoteEvent] <REMOTE>
+    CmdrFunction [RemoteFunction] <REMOTE>
+  Remotes [Folder]
+    BAC [RemoteEvent] <REMOTE>
+  Database [Folder]
+    Audio [Folder]
+      Interface [ModuleScript] <Module>
+      Store [ModuleScript] <Module>
+      Miscellaneous [ModuleScript] <Module>
+      FloorSounds [ModuleScript] <Module>
+      Terrorists [ModuleScript] <Module>
+      Main Menu [ModuleScript] <Module>
+      Deathmatch [ModuleScript] <Module>
+      Cutout [ModuleScript] <Module>
+      Finishers [ModuleScript] <Module>
+      Tutorial [ModuleScript] <Module>
+      Grenade [ModuleScript] <Module>
+      Counter-Terrorists [ModuleScript] <Module>
+      BreakableDoor [ModuleScript] <Module>
+      Bullet [ModuleScript] <Module>
+      Round [ModuleScript] <Module>
+      Character [ModuleScript] <Module>
+      ArmsDealer [ModuleScript] <Module>
+      Hostage [ModuleScript] <Module>
+      Survival [ModuleScript] <Module>
+      ZombieSurvival [ModuleScript] <Module>
+      Weapons [Folder]
+        AK-47 [ModuleScript] <Module>
+        AUG [ModuleScript] <Module>
+        AWP [ModuleScript] <Module>
+        Butterfly Knife [ModuleScript] <Module>
+        C4 [ModuleScript] <Module>
+        CT Knife [ModuleScript] <Module>
+        Decoy Grenade [ModuleScript] <Module>
+        Desert Eagle [ModuleScript] <Module>
+        Dual Berettas [ModuleScript] <Module>
+        FAMAS [ModuleScript] <Module>
+        Five-SeveN [ModuleScript] <Module>
+        Flashbang [ModuleScript] <Module>
+        Flip Knife [ModuleScript] <Module>
+        Galil AR [ModuleScript] <Module>
+        Glock-18 [ModuleScript] <Module>
+        Gut Knife [ModuleScript] <Module>
+        HE Grenade [ModuleScript] <Module>
+        Incendiary Grenade [ModuleScript] <Module>
+        Karambit [ModuleScript] <Module>
+        LightSaber [ModuleScript] <Module>
+        M4A1-S [ModuleScript] <Module>
+        M4A4 [ModuleScript] <Module>
+        M9 Bayonet [ModuleScript] <Module>
+        MAC-10 [ModuleScript] <Module>
+        MAG-7 [ModuleScript] <Module>
+        MP9 [ModuleScript] <Module>
+        Molotov [ModuleScript] <Module>
+        Negev [ModuleScript] <Module>
+        Nova [ModuleScript] <Module>
+        Other [ModuleScript] <Module>
+        P250 [ModuleScript] <Module>
+        P90 [ModuleScript] <Module>
+        R8 Revolver [ModuleScript] <Module>
+        SG 553 [ModuleScript] <Module>
+        SSG 08 [ModuleScript] <Module>
+        Sawed-Off [ModuleScript] <Module>
+        Skeleton Knife [ModuleScript] <Module>
+        Smoke Grenade [ModuleScript] <Module>
+        Stiletto Knife [ModuleScript] <Module>
+        T Knife [ModuleScript] <Module>
+        Tec-9 [ModuleScript] <Module>
+        USP-S [ModuleScript] <Module>
+        XM1014 [ModuleScript] <Module>
+        Zeus x27 [ModuleScript] <Module>
+        Survival Knife [ModuleScript] <Module>
+        Navaja Knife [ModuleScript] <Module>
+        Talon Knife [ModuleScript] <Module>
+        Nomad Knife [ModuleScript] <Module>
+    Components [Folder]
+      ServerBrowser [ModuleScript] <Module>
+      MarketPlacePrices [ModuleScript] <Module>
+      GameState [ModuleScript] <Module>
+      CharacterActions [ModuleScript] <Module>
+      Finishers [ModuleScript] <Module>
+      Common [Folder]
+        AttachGlovesToViewmodel [ModuleScript] <Module>
+        NormalizeInventoryItemForRemote [ModuleScript] <Module>
+        RemoveFromArray [ModuleScript] <Module>
+        RecoilPatterns [ModuleScript] <Module>
+        IsInBuyArea [ModuleScript] <Module>
+        AttachGlovesToCharacter [ModuleScript] <Module>
+        GetBrowserMaps [ModuleScript] <Module>
+        Roblox [Folder]
+          CanPlayerUseChatService [ModuleScript] <Module>
+      Libraries [Folder]
+        Skins [ModuleScript] <Module>
+          Types [ModuleScript] <Module>
+        Stock [ModuleScript] <Module>
+        Cases [ModuleScript] <Module>
+        Collections [ModuleScript] <Module>
+    Custom [Folder]
+      Constants [ModuleScript] <Module>
+      Types [ModuleScript] <Module>
+      ConsoleTypes [ModuleScript] <Module>
+      UserCache [ModuleScript] <Module>
+      UpdateLogs [ModuleScript] <Module>
+      ConfigKeys [ModuleScript] <Module>
+      TutorialExperiments [ModuleScript] <Module>
+      GameStats [Folder]
+        Rarities [ModuleScript] <Module>
+        Missions [ModuleScript] <Module>
+          Deal 1000 Damage [ModuleScript] <Module>
+          Deal 1000 Utility Damage [ModuleScript] <Module>
+          Deal 130000 Damage [ModuleScript] <Module>
+          Deal 35000 Damage [ModuleScript] <Module>
+          Deal 400 Utility Damage [ModuleScript] <Module>
+          Deal 4000 Damage In Deathmatch [ModuleScript] <Module>
+          Deal 4000 Utility Damage [ModuleScript] <Module>
+          Deal 6000 Damage [ModuleScript] <Module>
+          Earn 12 MVPs [ModuleScript] <Module>
+          Earn 250 MVPs [ModuleScript] <Module>
+          Earn 3 MVPs [ModuleScript] <Module>
+          Earn 75 MVPs [ModuleScript] <Module>
+          Finish Top 3 In Deathmatch 12 Times [ModuleScript] <Module>
+          Finish Top 3 In Deathmatch 3 Times [ModuleScript] <Module>
+          Finish Top 3 In Deathmatch 40 Times [ModuleScript] <Module>
+          Get 100 Kills In Deathmatch [ModuleScript] <Module>
+          Get 12 Multi-Kills In Deathmatch [ModuleScript] <Module>
+          Get 1200 Kills [ModuleScript] <Module>
+          Get 125 Rifle Kills [ModuleScript] <Module>
+          Get 15 Assists [ModuleScript] <Module>
+          Get 15 Headshots [ModuleScript] <Module>
+          Get 150 Pistol Kills [ModuleScript] <Module>
+          Get 18 Pistol Kills In Bomb Defusal [ModuleScript] <Module>
+          Get 2 Multi-Kills [ModuleScript] <Module>
+          Get 220 Headshots [ModuleScript] <Module>
+          Get 25 Headshots In Deathmatch [ModuleScript] <Module>
+          Get 250 Assists [ModuleScript] <Module>
+          Get 3 Assists [ModuleScript] <Module>
+          Get 300 Kills [ModuleScript] <Module>
+          Get 35 Rifle Kills [ModuleScript] <Module>
+          Get 4 Headshots [ModuleScript] <Module>
+          Get 4 Multi-Kills In Deathmatch [ModuleScript] <Module>
+          Get 40 Pistol Kills [ModuleScript] <Module>
+          Get 50 Kills In Bomb Defusal [ModuleScript] <Module>
+          Get 500 Rifle Kills [ModuleScript] <Module>
+          Get 60 Headshots [ModuleScript] <Module>
+          Get 70 Assists [ModuleScript] <Module>
+          Get 75 Kills In Bomb Defusal [ModuleScript] <Module>
+          Get 8 Kills [ModuleScript] <Module>
+          Get 80 Kills In Deathmatch [ModuleScript] <Module>
+          Plant Or Defuse The Bomb 1 Time [ModuleScript] <Module>
+          Plant Or Defuse The Bomb 12 Times [ModuleScript] <Module>
+          Plant Or Defuse The Bomb 150 Times [ModuleScript] <Module>
+          Plant Or Defuse The Bomb 40 Times [ModuleScript] <Module>
+          Win 100 Rounds [ModuleScript] <Module>
+          Win 12 Rounds [ModuleScript] <Module>
+          Win 2 Deathmatch Matches [ModuleScript] <Module>
+          Win 25 Rounds In Bomb Defusal [ModuleScript] <Module>
+          Win 3 Rounds [ModuleScript] <Module>
+          Win 400 Rounds [ModuleScript] <Module>
+          Survive 400 Waves In Zombie Survival [ModuleScript] <Module>
+          Survive 100 Waves In Zombie Survival [ModuleScript] <Module>
+          Survive 15 Waves In Zombie Survival [ModuleScript] <Module>
+          Kill 6000 Zombies [ModuleScript] <Module>
+          Survive 5 Waves In Zombie Survival [ModuleScript] <Module>
+          Kill 75 Flaming Zombies [ModuleScript] <Module>
+          Kill 300 Zombies [ModuleScript] <Module>
+          Kill 1500 Zombies [ModuleScript] <Module>
+          Kill 350 Flaming Zombies [ModuleScript] <Module>
+        LevelsIcon [ModuleScript] <Module>
+        NumberSlots [ModuleScript] <Module>
+        Income [ModuleScript] <Module>
+        Score [ModuleScript] <Module>
+        Grenades [ModuleScript] <Module>
+        WeaponCategories [ModuleScript] <Module>
+        MissionStars [ModuleScript] <Module>
+        MissionIcons [ModuleScript] <Module>
+        HalloweenEvent [ModuleScript] <Module>
+        Monetization [Folder]
+          DevProducts [ModuleScript] <Module>
+          Gamepasses [ModuleScript] <Module>
+          TradeTokens [ModuleScript] <Module>
+          Cases [ModuleScript] <Module>
+        Roblox [Folder]
+          Badges [ModuleScript] <Module>
+        Maps [Folder]
+          Seaside [ModuleScript] <Module>
+            Properties [ModuleScript] <Module>
+            Terrain [Folder]
+              1 [ModuleScript] <Module>
+              10 [ModuleScript] <Module>
+              11 [ModuleScript] <Module>
+              12 [ModuleScript] <Module>
+              13 [ModuleScript] <Module>
+              14 [ModuleScript] <Module>
+              15 [ModuleScript] <Module>
+              16 [ModuleScript] <Module>
+              17 [ModuleScript] <Module>
+              18 [ModuleScript] <Module>
+              2 [ModuleScript] <Module>
+              3 [ModuleScript] <Module>
+              4 [ModuleScript] <Module>
+              5 [ModuleScript] <Module>
+              6 [ModuleScript] <Module>
+              7 [ModuleScript] <Module>
+              8 [ModuleScript] <Module>
+              9 [ModuleScript] <Module>
+          Oasis [ModuleScript] <Module>
+            Properties [ModuleScript] <Module>
+            Terrain [Folder]
+              1 [ModuleScript] <Module>
+              2 [ModuleScript] <Module>
+              3 [ModuleScript] <Module>
+              4 [ModuleScript] <Module>
+              5 [ModuleScript] <Module>
+              6 [ModuleScript] <Module>
+              7 [ModuleScript] <Module>
+              8 [ModuleScript] <Module>
+              9 [ModuleScript] <Module>
+          Office [ModuleScript] <Module>
+            Properties [ModuleScript] <Module>
+            Terrain [Folder]
+              1 [ModuleScript] <Module>
+              2 [ModuleScript] <Module>
+              3 [ModuleScript] <Module>
+          Winter Mirage [ModuleScript] <Module>
+            Properties [ModuleScript] <Module>
+          Tutorial Range [ModuleScript] <Module>
+            Properties [ModuleScript] <Module>
+          Dizzy [ModuleScript] <Module>
+            Properties [ModuleScript] <Module>
+          Hellena [ModuleScript] <Module>
+            Properties [ModuleScript] <Module>
+          Skyline [ModuleScript] <Module>
+            Properties [ModuleScript] <Module>
+          Reactor [ModuleScript] <Module>
+            Properties [ModuleScript] <Module>
+          Winter Vertigo [ModuleScript] <Module>
+            Properties [ModuleScript] <Module>
+          Surf Utopia [ModuleScript] <Module>
+            Properties [ModuleScript] <Module>
+          Launch Site [ModuleScript] <Module>
+            Properties [ModuleScript] <Module>
+          Stronghold [ModuleScript] <Module>
+            Properties [ModuleScript] <Module>
+          Bhop Emevael [ModuleScript] <Module>
+            Properties [ModuleScript] <Module>
+          Surf Kitsune [ModuleScript] <Module>
+            Properties [ModuleScript] <Module>
+          Surf Beginner [ModuleScript] <Module>
+            Properties [ModuleScript] <Module>
+          Surf Rookie [ModuleScript] <Module>
+            Properties [ModuleScript] <Module>
+          Bhop Colour [ModuleScript] <Module>
+            Properties [ModuleScript] <Module>
+          Bhop Malabar [ModuleScript] <Module>
+            Properties [ModuleScript] <Module>
+          Tutorial Warehouse [ModuleScript] <Module>
+            Properties [ModuleScript] <Module>
+          Bhop Bobop [ModuleScript] <Module>
+            Properties [ModuleScript] <Module>
+          Surf Forbidden Ways [ModuleScript] <Module>
+            Properties [ModuleScript] <Module>
+          Bhop Dragon [ModuleScript] <Module>
+            Properties [ModuleScript] <Module>
+          Bhop Blue Shade [ModuleScript] <Module>
+            Properties [ModuleScript] <Module>
+          Surf Benevolent [ModuleScript] <Module>
+            Properties [ModuleScript] <Module>
+          Surf Elysium [ModuleScript] <Module>
+            Properties [ModuleScript] <Module>
+          Surf Rocco [ModuleScript] <Module>
+            Properties [ModuleScript] <Module>
+          Bhop Arcturus [ModuleScript] <Module>
+            Properties [ModuleScript] <Module>
+          Bhop Utopia [ModuleScript] <Module>
+            Properties [ModuleScript] <Module>
+          Bhop Eazy [ModuleScript] <Module>
+            Properties [ModuleScript] <Module>
+          Bhop Nira [ModuleScript] <Module>
+            Properties [ModuleScript] <Module>
+          Surf Calycate [ModuleScript] <Module>
+            Properties [ModuleScript] <Module>
+          Surf Ace [ModuleScript] <Module>
+            Properties [ModuleScript] <Module>
+        Equipment [Folder]
+          Defuse Kit [ModuleScript] <Module>
+          Kevlar + Helmet [ModuleScript] <Module>
+          Kevlar [ModuleScript] <Module>
+          Rescue Kit [ModuleScript] <Module>
+          Health [ModuleScript] <Module>
+          Ammo [ModuleScript] <Module>
+        Settings [Folder]
+          Colors [ModuleScript] <Module>
+          Votekick [ModuleScript] <Module>
+        InventorySchemas [Folder]
+          Bomb Defusal [ModuleScript] <Module>
+          Deathmatch [ModuleScript] <Module>
+          Hostage Rescue [ModuleScript] <Module>
+          Tutorial [ModuleScript] <Module>
+          Surf [ModuleScript] <Module>
+          Zombie Survival [ModuleScript] <Module>
+          Bhop [ModuleScript] <Module>
+        UI [Folder]
+          Mobile [ModuleScript] <Module>
+          Chat [Folder]
+            ChatModes [ModuleScript] <Module>
+            HTML [ModuleScript] <Module>
+            Platforms [ModuleScript] <Module>
+          Inventory [Folder]
+            Buttons [ModuleScript] <Module>
+            Sort [ModuleScript] <Module>
+            WeaponDropShadows [ModuleScript] <Module>
+          Settings [Folder]
+            Pages [ModuleScript] <Module>
+        Gamemodes [Folder]
+          Casual [ModuleScript] <Module>
+          Competitive [ModuleScript] <Module>
+          Deathmatch [ModuleScript] <Module>
+          Tutorial [ModuleScript] <Module>
+          Surf [ModuleScript] <Module>
+          Survival [ModuleScript] <Module>
+          Bhop [ModuleScript] <Module>
+        Character [Folder]
+          Attachments [ModuleScript] <Module>
+      Weapons [Folder]
+        AK-47 [ModuleScript] <Module>
+        AUG [ModuleScript] <Module>
+        AWP [ModuleScript] <Module>
+        Butterfly Knife [ModuleScript] <Module>
+        C4 [ModuleScript] <Module>
+        CT Glove [ModuleScript] <Module>
+        CT Knife [ModuleScript] <Module>
+        Decoy Grenade [ModuleScript] <Module>
+        Desert Eagle [ModuleScript] <Module>
+        Dual Berettas [ModuleScript] <Module>
+        FAMAS [ModuleScript] <Module>
+        Five-SeveN [ModuleScript] <Module>
+        Flashbang [ModuleScript] <Module>
+        Flip Knife [ModuleScript] <Module>
+        Galil AR [ModuleScript] <Module>
+        Glock-18 [ModuleScript] <Module>
+        Gut Knife [ModuleScript] <Module>
+        HE Grenade [ModuleScript] <Module>
+        Incendiary Grenade [ModuleScript] <Module>
+        Karambit [ModuleScript] <Module>
+        M4A1-S [ModuleScript] <Module>
+        M4A4 [ModuleScript] <Module>
+        M9 Bayonet [ModuleScript] <Module>
+        MAC-10 [ModuleScript] <Module>
+        MP9 [ModuleScript] <Module>
+        Molotov [ModuleScript] <Module>
+        Negev [ModuleScript] <Module>
+        Nova [ModuleScript] <Module>
+        P250 [ModuleScript] <Module>
+        P90 [ModuleScript] <Module>
+        Tec-9 [ModuleScript] <Module>
+        SG 553 [ModuleScript] <Module>
+        SSG 08 [ModuleScript] <Module>
+        XM1014 [ModuleScript] <Module>
+        Smoke Grenade [ModuleScript] <Module>
+        Sports Gloves [ModuleScript] <Module>
+        USP-S [ModuleScript] <Module>
+        T Glove [ModuleScript] <Module>
+        T Knife [ModuleScript] <Module>
+        MAG-7 [ModuleScript] <Module>
+        Zeus x27 [ModuleScript] <Module>
+        Sawed-Off [ModuleScript] <Module>
+        R8 Revolver [ModuleScript] <Module>
+        Stiletto Knife [ModuleScript] <Module>
+        Operator Gloves [ModuleScript] <Module>
+        Hand Wraps [ModuleScript] <Module>
+        Driver Gloves [ModuleScript] <Module>
+        Skeleton Knife [ModuleScript] <Module>
+        LightSaber [ModuleScript] <Module>
+        Survival Knife [ModuleScript] <Module>
+        Navaja Knife [ModuleScript] <Module>
+        Talon Knife [ModuleScript] <Module>
+        Nomad Knife [ModuleScript] <Module>
+        SprayPatterns [Folder]
+          P90 [Part]
+            50 [Attachment]
+            47 [Attachment]
+            48 [Attachment]
+            46 [Attachment]
+            49 [Attachment]
+            45 [Attachment]
+            33 [Attachment]
+            44 [Attachment]
+            32 [Attachment]
+            43 [Attachment]
+            31 [Attachment]
+            42 [Attachment]
+            38 [Attachment]
+            37 [Attachment]
+            36 [Attachment]
+            35 [Attachment]
+            34 [Attachment]
+            39 [Attachment]
+            40 [Attachment]
+            41 [Attachment]
+            29 [Attachment]
+            28 [Attachment]
+            27 [Attachment]
+            26 [Attachment]
+            25 [Attachment]
+            24 [Attachment]
+            23 [Attachment]
+            22 [Attachment]
+            21 [Attachment]
+            20 [Attachment]
+            19 [Attachment]
+            18 [Attachment]
+            17 [Attachment]
+            30 [Attachment]
+            16 [Attachment]
+            15 [Attachment]
+            14 [Attachment]
+            13 [Attachment]
+            12 [Attachment]
+            11 [Attachment]
+            10 [Attachment]
+            9 [Attachment]
+            8 [Attachment]
+            7 [Attachment]
+            6 [Attachment]
+            5 [Attachment]
+            4 [Attachment]
+            3 [Attachment]
+            2 [Attachment]
+            1 [Attachment]
+          Tec-9 [Part]
+            18 [Attachment]
+            17 [Attachment]
+            16 [Attachment]
+            15 [Attachment]
+            14 [Attachment]
+            13 [Attachment]
+            12 [Attachment]
+            11 [Attachment]
+            10 [Attachment]
+            9 [Attachment]
+            8 [Attachment]
+            7 [Attachment]
+            6 [Attachment]
+            5 [Attachment]
+            4 [Attachment]
+            3 [Attachment]
+            2 [Attachment]
+            1 [Attachment]
+          USP-S [Part]
+            12 [Attachment]
+            11 [Attachment]
+            10 [Attachment]
+            9 [Attachment]
+            8 [Attachment]
+            7 [Attachment]
+            6 [Attachment]
+            5 [Attachment]
+            4 [Attachment]
+            3 [Attachment]
+            2 [Attachment]
+            1 [Attachment]
+          Five-SeveN [Part]
+            20 [Attachment]
+            19 [Attachment]
+            18 [Attachment]
+            17 [Attachment]
+            16 [Attachment]
+            15 [Attachment]
+            14 [Attachment]
+            13 [Attachment]
+            12 [Attachment]
+            11 [Attachment]
+            10 [Attachment]
+            9 [Attachment]
+            8 [Attachment]
+            7 [Attachment]
+            6 [Attachment]
+            5 [Attachment]
+            4 [Attachment]
+            3 [Attachment]
+            2 [Attachment]
+            1 [Attachment]
+          Nova [Part]
+            1 [Attachment]
+            2 [Attachment]
+            3 [Attachment]
+            4 [Attachment]
+            5 [Attachment]
+            7 [Attachment]
+            6 [Attachment]
+            8 [Attachment]
+          MP9 [Part]
+            30 [Attachment]
+            29 [Attachment]
+            28 [Attachment]
+            27 [Attachment]
+            26 [Attachment]
+            25 [Attachment]
+            24 [Attachment]
+            23 [Attachment]
+            22 [Attachment]
+            21 [Attachment]
+            1 [Attachment]
+            2 [Attachment]
+            3 [Attachment]
+            4 [Attachment]
+            5 [Attachment]
+            6 [Attachment]
+            7 [Attachment]
+            8 [Attachment]
+            9 [Attachment]
+            10 [Attachment]
+            11 [Attachment]
+            12 [Attachment]
+            13 [Attachment]
+            14 [Attachment]
+            15 [Attachment]
+            16 [Attachment]
+            17 [Attachment]
+            18 [Attachment]
+            19 [Attachment]
+            20 [Attachment]
+          Dual Berettas [Part]
+            20 [Attachment]
+            19 [Attachment]
+            18 [Attachment]
+            17 [Attachment]
+            16 [Attachment]
+            15 [Attachment]
+            14 [Attachment]
+            13 [Attachment]
+            12 [Attachment]
+            11 [Attachment]
+            10 [Attachment]
+            9 [Attachment]
+            8 [Attachment]
+            7 [Attachment]
+            6 [Attachment]
+            5 [Attachment]
+            4 [Attachment]
+            3 [Attachment]
+            2 [Attachment]
+            1 [Attachment]
+            21 [Attachment]
+            22 [Attachment]
+            23 [Attachment]
+            24 [Attachment]
+            25 [Attachment]
+            26 [Attachment]
+            27 [Attachment]
+            28 [Attachment]
+            29 [Attachment]
+            30 [Attachment]
+          SG 553 [Part]
+            23 [Attachment]
+            24 [Attachment]
+            25 [Attachment]
+            26 [Attachment]
+            27 [Attachment]
+            28 [Attachment]
+            29 [Attachment]
+            1 [Attachment]
+            2 [Attachment]
+            3 [Attachment]
+            4 [Attachment]
+            5 [Attachment]
+            6 [Attachment]
+            7 [Attachment]
+            8 [Attachment]
+            9 [Attachment]
+            10 [Attachment]
+            11 [Attachment]
+            12 [Attachment]
+            13 [Attachment]
+            14 [Attachment]
+            15 [Attachment]
+            16 [Attachment]
+            30 [Attachment]
+            17 [Attachment]
+            18 [Attachment]
+            19 [Attachment]
+            20 [Attachment]
+            21 [Attachment]
+            22 [Attachment]
+          FAMAS [Part]
+            1 [Attachment]
+            2 [Attachment]
+            3 [Attachment]
+            4 [Attachment]
+            5 [Attachment]
+            6 [Attachment]
+            7 [Attachment]
+            8 [Attachment]
+            9 [Attachment]
+            10 [Attachment]
+            11 [Attachment]
+            12 [Attachment]
+            13 [Attachment]
+            14 [Attachment]
+            15 [Attachment]
+            16 [Attachment]
+            17 [Attachment]
+            18 [Attachment]
+            19 [Attachment]
+            20 [Attachment]
+            21 [Attachment]
+            22 [Attachment]
+            23 [Attachment]
+            24 [Attachment]
+            25 [Attachment]
+          MAC-10 [Part]
+            30 [Attachment]
+            29 [Attachment]
+            28 [Attachment]
+            27 [Attachment]
+            26 [Attachment]
+            25 [Attachment]
+            24 [Attachment]
+            23 [Attachment]
+            22 [Attachment]
+            21 [Attachment]
+            20 [Attachment]
+            19 [Attachment]
+            18 [Attachment]
+            17 [Attachment]
+            16 [Attachment]
+            15 [Attachment]
+            14 [Attachment]
+            13 [Attachment]
+            12 [Attachment]
+            11 [Attachment]
+            10 [Attachment]
+            9 [Attachment]
+            8 [Attachment]
+            7 [Attachment]
+            6 [Attachment]
+            5 [Attachment]
+            4 [Attachment]
+            3 [Attachment]
+            2 [Attachment]
+            1 [Attachment]
+          XM1014 [Part]
+            1 [Attachment]
+            2 [Attachment]
+            3 [Attachment]
+            4 [Attachment]
+            5 [Attachment]
+            6 [Attachment]
+            7 [Attachment]
+          SSG 08 [Part]
+            1 [Attachment]
+            2 [Attachment]
+            3 [Attachment]
+            4 [Attachment]
+            5 [Attachment]
+            6 [Attachment]
+            7 [Attachment]
+            8 [Attachment]
+            9 [Attachment]
+            10 [Attachment]
+          AWP [Part]
+            1 [Attachment]
+            2 [Attachment]
+            3 [Attachment]
+            4 [Attachment]
+            5 [Attachment]
+          Negev [Part]
+            1 [Attachment]
+            2 [Attachment]
+            3 [Attachment]
+            4 [Attachment]
+            5 [Attachment]
+            6 [Attachment]
+            7 [Attachment]
+            8 [Attachment]
+            9 [Attachment]
+            10 [Attachment]
+            11 [Attachment]
+            12 [Attachment]
+            13 [Attachment]
+            14 [Attachment]
+            15 [Attachment]
+            16 [Attachment]
+            17 [Attachment]
+            18 [Attachment]
+            19 [Attachment]
+            20 [Attachment]
+            21 [Attachment]
+            22 [Attachment]
+            23 [Attachment]
+            24 [Attachment]
+            25 [Attachment]
+            26 [Attachment]
+            27 [Attachment]
+            28 [Attachment]
+            29 [Attachment]
+            30 [Attachment]
+            31 [Attachment]
+            32 [Attachment]
+            33 [Attachment]
+            34 [Attachment]
+            35 [Attachment]
+            36 [Attachment]
+            37 [Attachment]
+            38 [Attachment]
+            39 [Attachment]
+            40 [Attachment]
+            41 [Attachment]
+            42 [Attachment]
+            43 [Attachment]
+            44 [Attachment]
+            45 [Attachment]
+            46 [Attachment]
+            47 [Attachment]
+            48 [Attachment]
+            49 [Attachment]
+            50 [Attachment]
+            51 [Attachment]
+            52 [Attachment]
+            53 [Attachment]
+            54 [Attachment]
+            55 [Attachment]
+            56 [Attachment]
+            57 [Attachment]
+            58 [Attachment]
+            59 [Attachment]
+            60 [Attachment]
+            61 [Attachment]
+            62 [Attachment]
+            63 [Attachment]
+            64 [Attachment]
+            65 [Attachment]
+            66 [Attachment]
+            67 [Attachment]
+            68 [Attachment]
+            69 [Attachment]
+            70 [Attachment]
+            71 [Attachment]
+            72 [Attachment]
+            73 [Attachment]
+            74 [Attachment]
+            75 [Attachment]
+            76 [Attachment]
+            77 [Attachment]
+            78 [Attachment]
+            79 [Attachment]
+            80 [Attachment]
+            81 [Attachment]
+            82 [Attachment]
+            83 [Attachment]
+            84 [Attachment]
+            85 [Attachment]
+            86 [Attachment]
+            87 [Attachment]
+            88 [Attachment]
+            89 [Attachment]
+            90 [Attachment]
+            91 [Attachment]
+            92 [Attachment]
+            93 [Attachment]
+            94 [Attachment]
+            95 [Attachment]
+            96 [Attachment]
+            97 [Attachment]
+            98 [Attachment]
+            99 [Attachment]
+            100 [Attachment]
+            101 [Attachment]
+            102 [Attachment]
+            103 [Attachment]
+            104 [Attachment]
+            105 [Attachment]
+            106 [Attachment]
+            107 [Attachment]
+            108 [Attachment]
+            109 [Attachment]
+            110 [Attachment]
+            111 [Attachment]
+            112 [Attachment]
+            113 [Attachment]
+            114 [Attachment]
+            115 [Attachment]
+            116 [Attachment]
+            117 [Attachment]
+            118 [Attachment]
+            119 [Attachment]
+            120 [Attachment]
+            121 [Attachment]
+            122 [Attachment]
+            123 [Attachment]
+            124 [Attachment]
+            125 [Attachment]
+            126 [Attachment]
+            127 [Attachment]
+            128 [Attachment]
+            129 [Attachment]
+            130 [Attachment]
+            131 [Attachment]
+            132 [Attachment]
+            133 [Attachment]
+            134 [Attachment]
+            135 [Attachment]
+            136 [Attachment]
+            137 [Attachment]
+            138 [Attachment]
+
+  RemoteEvent ReplicatedStorage.UserGenerated.ABTests.SharedABTests.Update
+  RemoteEvent ReplicatedStorage.UserGenerated.Analytics.ClientKit.Accept
+  RemoteEvent ReplicatedStorage.UserGenerated.Analytics.ClientKit.Fps
+  RemoteEvent ReplicatedStorage.UserGenerated.Analytics.ClientKit.LibMPDevice
+  RemoteEvent ReplicatedStorage.UserGenerated.Analytics.ClientKit.LibMPFrame
+  RemoteEvent ReplicatedStorage.UserGenerated.Analytics.ClientKit.LibMPRequired
+  RemoteEvent ReplicatedStorage.UserGenerated.Analytics.ClientKit.LibMPRequiring
+  RemoteEvent ReplicatedStorage.UserGenerated.Analytics.ClientKit.LiveRequest
+  RemoteEvent ReplicatedStorage.UserGenerated.Analytics.ClientKit.LiveResponse
+  RemoteEvent ReplicatedStorage.UserGenerated.FastFlags.SharedFastFlags.Update
+  RemoteEvent ReplicatedStorage.UserGenerated.Observability.Data
+  RemoteEvent ReplicatedStorage.UserGenerated.Observability.Emit
+  RemoteEvent ReplicatedStorage.UserGenerated.Observability.Start
+  RemoteEvent ReplicatedStorage.UserGenerated.Observability.Stop
+  RemoteEvent ReplicatedStorage.UserGenerated.Observability.Teleport
+  RemoteEvent ReplicatedStorage.CmdrClient.CmdrEvent
+  RemoteFunction ReplicatedStorage.CmdrClient.CmdrFunction
+  RemoteEvent ReplicatedStorage.Remotes.BAC
+  RemoteEvent ReplicatedStorage.MovementV2Remotes.Diagnostics
+  RemoteEvent ReplicatedStorage.MovementV2Remotes.Control
+  RemoteEvent ReplicatedStorage.MovementV2Remotes.Trace
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Behavior.ClientBatch
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Behavior.CaptureState
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Commands.FetchABTests
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Commands.SendABTests
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Matchmaking.SetMode
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Matchmaking.Cancel
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Matchmaking.RespondInvite
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Matchmaking.JoinParty
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Matchmaking.SetJoinable
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Matchmaking.Invites
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Matchmaking.ReportDevice
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Matchmaking.UserLookup
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Matchmaking.Invite
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Matchmaking.LookupUser
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Matchmaking.Queue
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Matchmaking.PartyState
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Matchmaking.QueueState
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Matchmaking.LeaveParty
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Matchmaking.FriendsPresence
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Matchmaking.RequestState
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Matchmaking.Kick
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Matchmaking.SetReady
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Matchmaking.RequestFriendsPresence
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Halloween.SpinResult
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Halloween.Spin
+  RemoteEvent ReplicatedStorage.NetworkRemotes.BlackMarketDealer.BuyCardResult
+  RemoteEvent ReplicatedStorage.NetworkRemotes.BlackMarketDealer.BuyCard
+  RemoteEvent ReplicatedStorage.NetworkRemotes.BlackMarketDealer.RequestDeal
+  RemoteEvent ReplicatedStorage.NetworkRemotes.BlackMarketDealer.RefreshWithTokens
+  RemoteEvent ReplicatedStorage.NetworkRemotes.BlackMarketDealer.DealData
+  RemoteEvent ReplicatedStorage.NetworkRemotes.BlackMarketDealer.BuyCardRobux
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Career.Leaderboard
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Career.RequestMatchDetails
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Career.RequestStatistics
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Career.MatchDetails
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Career.Statistics
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Career.RequestLeaderboard
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Entity.InteractWithEntity
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Entity.CreateEntity
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Entity.DestroyEntity
+  RemoteEvent ReplicatedStorage.NetworkRemotes.ServerBrowser.Teleport
+  RemoteEvent ReplicatedStorage.NetworkRemotes.GlobalMarketplace.FetchMarketShelves
+  RemoteEvent ReplicatedStorage.NetworkRemotes.GlobalMarketplace.ProfileInfo
+  RemoteEvent ReplicatedStorage.NetworkRemotes.GlobalMarketplace.EndLoad
+  RemoteEvent ReplicatedStorage.NetworkRemotes.GlobalMarketplace.DelistItem
+  RemoteEvent ReplicatedStorage.NetworkRemotes.GlobalMarketplace.PurchaseItem
+  RemoteEvent ReplicatedStorage.NetworkRemotes.GlobalMarketplace.RequestProfileInfo
+  RemoteEvent ReplicatedStorage.NetworkRemotes.GlobalMarketplace.SearchMarketResults
+  RemoteEvent ReplicatedStorage.NetworkRemotes.GlobalMarketplace.FetchRAP
+  RemoteEvent ReplicatedStorage.NetworkRemotes.GlobalMarketplace.PurchaseItemRobux
+  RemoteEvent ReplicatedStorage.NetworkRemotes.GlobalMarketplace.ListItem
+  RemoteEvent ReplicatedStorage.NetworkRemotes.GlobalMarketplace.NewItem
+  RemoteEvent ReplicatedStorage.NetworkRemotes.GlobalMarketplace.RobuxCheckoutResult
+  RemoteEvent ReplicatedStorage.NetworkRemotes.GlobalMarketplace.PurchaseItemResult
+  RemoteEvent ReplicatedStorage.NetworkRemotes.GlobalMarketplace.FetchedRAP
+  RemoteEvent ReplicatedStorage.NetworkRemotes.GlobalMarketplace.ListItemResult
+  RemoteEvent ReplicatedStorage.NetworkRemotes.GlobalMarketplace.RefreshInventory
+  RemoteEvent ReplicatedStorage.NetworkRemotes.GlobalMarketplace.ClearListing
+  RemoteEvent ReplicatedStorage.NetworkRemotes.GlobalMarketplace.MarketShelves
+  RemoteEvent ReplicatedStorage.NetworkRemotes.GlobalMarketplace.SearchMarket
+  RemoteEvent ReplicatedStorage.NetworkRemotes.GlobalMarketplace.PurchasedItem
+  RemoteEvent ReplicatedStorage.NetworkRemotes.VIP.ExecuteAction
+  RemoteEvent ReplicatedStorage.NetworkRemotes.VIP.SyncState
+  RemoteEvent ReplicatedStorage.NetworkRemotes.VIP.SetSetting
+  RemoteEvent ReplicatedStorage.NetworkRemotes.VIP.RequestData
+  RemoteEvent ReplicatedStorage.NetworkRemotes.VIP.DataResponse
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Hints.BombSiteExited
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Hints.ClearHint
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Hints.BombSiteEntered
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Modes.FetchPlayerCounts
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Modes.SendPlayerCounts
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Modes.FetchServers
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Modes.TeleportRejected
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Modes.SelectGamemode
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Tutorial.ClientEvent
+  RemoteEvent ReplicatedStorage.NetworkRemotes.TeamSelection.SelectTeam
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Ping.CreatePlayerPositionPing
+  RemoteEvent ReplicatedStorage.NetworkRemotes.UI.DeathDamageReport
+  RemoteEvent ReplicatedStorage.NetworkRemotes.UI.EquipCreatorCode
+  RemoteEvent ReplicatedStorage.NetworkRemotes.UI.RoundMVP
+  RemoteEvent ReplicatedStorage.NetworkRemotes.UI.TeammateGrenades
+  RemoteEvent ReplicatedStorage.NetworkRemotes.UI.ShowNotification
+  RemoteEvent ReplicatedStorage.NetworkRemotes.UI.CreateDamageIndicator
+  RemoteEvent ReplicatedStorage.NetworkRemotes.UI.UIPlayerKilled
+  RemoteEvent ReplicatedStorage.NetworkRemotes.UI.ShowDeathCard
+  RemoteEvent ReplicatedStorage.NetworkRemotes.UI.RoundDamageMatrix
+  RemoteEvent ReplicatedStorage.NetworkRemotes.UI.CreateMenuNotification
+  RemoteEvent ReplicatedStorage.NetworkRemotes.UI.RoundWinner
+  RemoteEvent ReplicatedStorage.NetworkRemotes.UI.UpdateCreatorCode
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Chat.ChatPlayerLeave
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Chat.ChatPlayerBanned
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Chat.ChatGrenadeThrow
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Chat.ChatTeamJoin
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Chat.ServerChat
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Chat.ClientChat
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Chat.ServerTeamChat
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Chat.ChatSystemMessage
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Chat.ChatDefuseStart
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Chat.ChatMoneyReward
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Chat.ChatPlayerKilled
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Chat.ChatTradeUp
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Chat.ChatCaseOpened
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Chat.ChatTeamDamage
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Melee.MeleeAttack
+  RemoteEvent ReplicatedStorage.NetworkRemotes.BreakableDoor.Resolved
+  RemoteEvent ReplicatedStorage.NetworkRemotes.BreakableDoor.Use
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Horde.Clear
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Horde.Remove
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Horde.Sync
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Horde.Hit
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Horde.Death
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Horde.Spawn
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Course.ResetCheckpoint
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Course.RecordHolders
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Course.Face
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Course.Restart
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Course.RequestBoard
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Course.Leaderboard
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Survival.CancelRevive
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Survival.PackAPunch
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Survival.StartRevive
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Survival.RepairFuse
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Hostage.CancelRescue
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Hostage.PickedUp
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Hostage.StartRescue
+  RemoteEvent ReplicatedStorage.NetworkRemotes.C4.CancelDefuse
+  RemoteEvent ReplicatedStorage.NetworkRemotes.C4.Defused
+  RemoteEvent ReplicatedStorage.NetworkRemotes.C4.StartDefuse
+  RemoteEvent ReplicatedStorage.NetworkRemotes.C4.Start
+  RemoteEvent ReplicatedStorage.NetworkRemotes.C4.ForceCancel
+  RemoteEvent ReplicatedStorage.NetworkRemotes.C4.Cancel
+  RemoteEvent ReplicatedStorage.NetworkRemotes.C4.Planted
+  RemoteEvent ReplicatedStorage.NetworkRemotes.VFX.CreateImpact
+  RemoteEvent ReplicatedStorage.NetworkRemotes.VFX.CreateVoxelFire
+  RemoteEvent ReplicatedStorage.NetworkRemotes.VFX.CreateCharacterMuzzleFlash
+  RemoteEvent ReplicatedStorage.NetworkRemotes.VFX.DestroyVoxelSmoke
+  RemoteEvent ReplicatedStorage.NetworkRemotes.VFX.DisruptVoxelSmoke
+  RemoteEvent ReplicatedStorage.NetworkRemotes.VFX.CleanupDebris
+  RemoteEvent ReplicatedStorage.NetworkRemotes.VFX.CreateVoxelSmoke
+  RemoteEvent ReplicatedStorage.NetworkRemotes.VFX.CreateTracer
+  RemoteEvent ReplicatedStorage.NetworkRemotes.VFX.UpdateVoxelFire
+  RemoteEvent ReplicatedStorage.NetworkRemotes.VFX.FlashPlayer
+  RemoteEvent ReplicatedStorage.NetworkRemotes.VFX.DestroyVoxelFire
+  RemoteEvent ReplicatedStorage.NetworkRemotes.VFX.BreakGlass
+  RemoteEvent ReplicatedStorage.NetworkRemotes.VFX.CreateBloodSplatter
+  RemoteEvent ReplicatedStorage.NetworkRemotes.VFX.ReplicateFinisher
+  RemoteEvent ReplicatedStorage.NetworkRemotes.VFX.CreateMarker
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Projectile.Spawn
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Projectile.Bounce
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Projectile.Resolve
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Inventory.RemoveInventoryItem
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Inventory.ReturnBuyMenuPurchase
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Inventory.EquipSpecialItem
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Inventory.BuyMenuPurchase
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Inventory.PickupWeapon
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Inventory.CleanupGameLoadout
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Inventory.RemoveWeaponCharm
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Inventory.SwapLoadoutSkins
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Inventory.ApplyNameTag
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Inventory.DropWeapon
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Inventory.LoadoutResponse
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Inventory.CreateGameLoadout
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Inventory.UpdateScopeIncrement
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Inventory.WeaponEquipResolved
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Inventory.CreateMagazine
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Inventory.SpectatedPlayerInventory
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Inventory.NameTagResult
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Inventory.RenameNameTag
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Inventory.EquipLoadoutSkin
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Inventory.RequestSpectatedPlayerInventory
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Inventory.ShootWeapon
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Inventory.NewInventoryItem
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Inventory.CheckNameTag
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Inventory.RefillAmmo
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Inventory.UpdateStatTrack
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Inventory.ReloadWeapon
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Inventory.RemoveNameTag
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Inventory.UpdateWeaponCharm
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Inventory.NameTagChecked
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Inventory.UpdateWeaponSuppressor
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Match.EndScreen
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Map.UpdateMapVote
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Map.SubmitMapVote
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Map.StartMapVote
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Map.RequestMapVote
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Map.EndMapVote
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Dashboard.RedeemCode
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Dashboard.MissionCompleted
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Dashboard.ClaimStarReward
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Dashboard.RedeemPromotionalReward
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Spectate.StopSpectating
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Spectate.SetSpectatePerspective
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Spectate.SpectatePlayer
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Spectate.TakeOverBot
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Spectate.StartSpectating
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Store.CaseOpenDenied
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Store.OpenCase
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Store.RequestUpgradeTargets
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Store.UpgradeItem
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Store.PurchaseConsoleTradeTokens
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Store.PurchaseTradeTokensProduct
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Store.TradeUpCompleted
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Store.TradeUpItems
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Store.TradeUpDenied
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Store.PurchaseCase
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Store.CaseOpened
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Store.NewInventoryItem
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Store.PurchaseTradeTokensCase
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Store.CreateGift
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Store.UpgradeResult
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Store.ConsoleOpened
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Store.OpenedShop
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Store.GiftCase
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Store.CaseOpenSequenceFinished
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Store.UpgradeTargets
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Store.OpenConsole
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Sound.StopSoundAtPosition
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Sound.ReplicateSound
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Character.CharacterDied
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Character.SkipDeathCam
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Character.Action
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Character.CharacterDamaged
+  RemoteEvent ReplicatedStorage.NetworkRemotes.ChangeMapVote.Call
+  RemoteEvent ReplicatedStorage.NetworkRemotes.ChangeMapVote.VoteYesUpdate
+  RemoteEvent ReplicatedStorage.NetworkRemotes.ChangeMapVote.Cast
+  RemoteEvent ReplicatedStorage.NetworkRemotes.ChangeMapVote.UpdateState
+  RemoteEvent ReplicatedStorage.NetworkRemotes.ChangeMapVote.EndVote
+  RemoteEvent ReplicatedStorage.NetworkRemotes.ChangeMapVote.StartVote
+  RemoteEvent ReplicatedStorage.NetworkRemotes.ChangeMapVote.VoteNoUpdate
+  RemoteEvent ReplicatedStorage.NetworkRemotes.VoteKick.VoteYesUpdate
+  RemoteEvent ReplicatedStorage.NetworkRemotes.VoteKick.VoteYes
+  RemoteEvent ReplicatedStorage.NetworkRemotes.VoteKick.VoteNo
+  RemoteEvent ReplicatedStorage.NetworkRemotes.VoteKick.StartVote
+  RemoteEvent ReplicatedStorage.NetworkRemotes.VoteKick.EndVote
+  RemoteEvent ReplicatedStorage.NetworkRemotes.VoteKick.CallVote
+  RemoteEvent ReplicatedStorage.NetworkRemotes.VoteKick.VoteNoUpdate
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Player.ReportPlayerConnect
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Player.SubmitUserPlatformAnalytics
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Player.UpdateMobileButtons
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Player.PressedPlay
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Player.MarkShopVersionViewed
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Player.AFKTeleport
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Player.BlankRequest
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Player.NewInventoryItemsSeen
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Player.UpdatePlayerSettings
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Player.SubmitPlayerReport
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Player.MarkEventPrompted
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Player.MarkTutorialPrompted
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Player.SetViewmodelHand
+  RemoteEvent ReplicatedStorage.NetworkRemotes.PlayerData.RetrieveAllPlayerData
+  RemoteEvent ReplicatedStorage.NetworkRemotes.PlayerData.SubmitPin
+  RemoteEvent ReplicatedStorage.NetworkRemotes.PlayerData.PlayerDataEvent
+  RemoteEvent ReplicatedStorage.NetworkRemotes.PlayerData.PlayerDataChanged
+  RemoteEvent ReplicatedStorage.NetworkRemotes.PlayerData.PinResult
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Collaborations.RefreshMedalStatus
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Collaborations.ClaimExclusiveMedalReward
+  RemoteEvent ReplicatedStorage.NetworkRemotes.Collaborations.MedalAutoClip
+  RemoteEvent ReplicatedStorage.ShotDiagnosticResult
+[remotes] total=279
+
+  ReplicatedStorage.Interface
+  ReplicatedStorage.Interface.MenuState
+  ReplicatedStorage.Interface.GamepadNavigation
+  ReplicatedStorage.Interface.Screens.Gameplay.DamageVignette
+  ReplicatedStorage.Interface.Screens.Gameplay.ChangeMapVote
+  ReplicatedStorage.Interface.Screens.Gameplay.Bottom.Ammo
+  ReplicatedStorage.Interface.Screens.Gameplay.Bottom.Ammo.HudTarget
+  ReplicatedStorage.Interface.Screens.Gameplay.Bottom.Ammo.Types
+  ReplicatedStorage.Interface.Screens.Gameplay.Bottom.Armor
+  ReplicatedStorage.Interface.Screens.Gameplay.Bottom.Health
+  ReplicatedStorage.Interface.Screens.Gameplay.Bottom.Inventory
+  ReplicatedStorage.Interface.Screens.Gameplay.Bottom.Money
+  ReplicatedStorage.Interface.Screens.Gameplay.Bottom.Middle.Spectate
+  ReplicatedStorage.Interface.Screens.Gameplay.Bottom.Middle.Spectate.Types
+  ReplicatedStorage.Interface.Screens.Gameplay.Bottom.Middle.Team
+  ReplicatedStorage.Interface.Screens.Gameplay.Bottom.Middle.Team.Types
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.BuyMenu
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.BuyMenu.Types
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.BuyMenu.WeaponStats
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.BuyMenu.MobileText
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.BuyMenuHint
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.Chat
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.Chat.Types
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.Crosshair
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.Crosshair.Settings
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.Crosshair.Types
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.Crosshair.TargetId
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.DamageIndicator
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.DamageIndicator.Types
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.DeathCard
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.DeathCard.Types
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.DeathmatchHealth
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.DefuseBomb
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.DefuseBomb.RadialProgress
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.DefuseBomb.Types
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.EndScreen
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.EndScreen.Types
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.Halftime
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.Halftime.Types
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.HostageRescue
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.HoverBomb
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.HoverHostage
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.KillFeed
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.KillFeed.Types
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.Leaderboard
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.Leaderboard.ProfileInspect
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.Leaderboard.Types
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.MissionCompleted
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.MobileButtons
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.MobileButtons.Buttons
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.MobileButtons.Loadout
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.MobileButtons.TouchIntent
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.MobileButtons.Types
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.Notification
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.Notification.Types
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.PickupItem
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.PickupItem.PromptCard
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.PickupItem.SurvivalPowerPrompt
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.Radar
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.Radar.Types
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.Report
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.RescueHostage
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.RescueHostage.Types
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.RoundLost
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.RoundLost.Types
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.RoundWon
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.RoundWonCT
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.RoundWonT
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.SessionStats
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.SniperScope
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.SniperScope.Types
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.TeamSelection
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.TeamSelection.Types
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.Tips
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.TutorialDialogue
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.VIPMenu
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.VoiceChat
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.Votekick
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.SurvivalWave
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.SurvivalAlert
+  ReplicatedStorage.Interface.Screens.Gameplay.Middle.SurvivalDowned
+  ReplicatedStorage.Interface.Screens.Gameplay.Top.Bomb Defusal
+  ReplicatedStorage.Interface.Screens.Gameplay.Top.Bomb Defusal.Types
+  ReplicatedStorage.Interface.Screens.Gameplay.Top.Deathmatch
+  ReplicatedStorage.Interface.Screens.Gameplay.Top.Deathmatch.Types
+  ReplicatedStorage.Interface.Screens.Gameplay.Top.PlayerInfo
+  ReplicatedStorage.Interface.Screens.Gameplay.Top.SurvivalGenerators
+  ReplicatedStorage.Interface.Screens.Menu.Blackmarket
+  ReplicatedStorage.Interface.Screens.Menu.Career
+  ReplicatedStorage.Interface.Screens.Menu.Career.CareerData
+  ReplicatedStorage.Interface.Screens.Menu.Career.Derive
+  ReplicatedStorage.Interface.Screens.Menu.Career.Format
+  ReplicatedStorage.Interface.Screens.Menu.Career.MapIcon
+  ReplicatedStorage.Interface.Screens.Menu.Career.MatchDetails
+  ReplicatedStorage.Interface.Screens.Menu.Career.MatchHistory
+  ReplicatedStorage.Interface.Screens.Menu.Career.Overview
+  ReplicatedStorage.Interface.Screens.Menu.Career.Resolve
+  ReplicatedStorage.Interface.Screens.Menu.Career.Selection
+  ReplicatedStorage.Interface.Screens.Menu.Career.Types
+  ReplicatedStorage.Interface.Screens.Menu.Career.WeaponIcon
+  ReplicatedStorage.Interface.Screens.Menu.Career.WeaponStats
+  ReplicatedStorage.Interface.Screens.Menu.Career.Leaderboard
+  ReplicatedStorage.Interface.Screens.Menu.Dashboard
+  ReplicatedStorage.Interface.Screens.Menu.Dashboard.EditMobile
+  ReplicatedStorage.Interface.Screens.Menu.Dashboard.Halloween
+  ReplicatedStorage.Interface.Screens.Menu.GameDashboard
+  ReplicatedStorage.Interface.Screens.Menu.Gamemodes
+  ReplicatedStorage.Interface.Screens.Menu.GlobalMarketPlace
+  ReplicatedStorage.Interface.Screens.Menu.Inventory
+  ReplicatedStorage.Interface.Screens.Menu.Inventory.Types
+  ReplicatedStorage.Interface.Screens.Menu.Inventory.Fuse
+  ReplicatedStorage.Interface.Screens.Menu.Loadout
+  ReplicatedStorage.Interface.Screens.Menu.Loadout.ItemIcon
+  ReplicatedStorage.Interface.Screens.Menu.Loadout.Types
+  ReplicatedStorage.Interface.Screens.Menu.Notification
+  ReplicatedStorage.Interface.Screens.Menu.Progression
+  ReplicatedStorage.Interface.Screens.Menu.Rewards
+  ReplicatedStorage.Interface.Screens.Menu.Settings
+  ReplicatedStorage.Interface.Screens.Menu.Settings.BindDisplay
+  ReplicatedStorage.Interface.Screens.Menu.Settings.Types
+  ReplicatedStorage.Interface.Screens.Menu.Settings.Templates.CrosshairPreview
+  ReplicatedStorage.Interface.Screens.Menu.Settings.Templates.Dropdown
+  ReplicatedStorage.Interface.Screens.Menu.Settings.Templates.Keybind
+  ReplicatedStorage.Interface.Screens.Menu.Settings.Templates.Number
+  ReplicatedStorage.Interface.Screens.Menu.Settings.Templates.Slider
+  ReplicatedStorage.Interface.Screens.Menu.Settings.Templates.Toggle
+  ReplicatedStorage.Interface.Screens.Menu.Store
+  ReplicatedStorage.Interface.Screens.Menu.Store.CaseScroll
+  ReplicatedStorage.Interface.Screens.Menu.Store.Hover
+  ReplicatedStorage.Interface.Screens.Menu.Store.StarterPack
+  ReplicatedStorage.Interface.Screens.Menu.Store.Timestamps
+  ReplicatedStorage.Interface.Screens.Menu.Store.ArtHitTest
+  ReplicatedStorage.Interface.Screens.Menu.Top
+  ReplicatedStorage.Interface.Screens.Menu.Top.Types
+  ReplicatedStorage.Interface.Screens.Menu.TutorialPrompt
+  ReplicatedStorage.Interface.Screens.Menu.UpdateLog
+  ReplicatedStorage.Interface.Screens.Menu.UseItemFrame
+  ReplicatedStorage.Interface.Screens.Menu.UseItemFrame.Actions
+  ReplicatedStorage.Interface.Screens.Menu.UseItemFrame.Actions.AttachCharm
+  ReplicatedStorage.Interface.Screens.Menu.UseItemFrame.Actions.Types
+  ReplicatedStorage.Interface.Screens.Menu.UseItemFrame.Actions.ApplyNameTag
+  ReplicatedStorage.Interface.Screens.Menu.UseItemFrame.Types
+  ReplicatedStorage.Interface.Screens.Menu.SwitchServerPrompt
+  ReplicatedStorage.Interface.Screens.Menu.HalloweenEvent
+  ReplicatedStorage.Interface.Screens.Menu.ServerBrowser
+  ReplicatedStorage.Interface.Screens.Menu.ServerBrowser.Filters
+  ReplicatedStorage.Interface.Screens.Menu.CourseLeaderboard
+  ReplicatedStorage.Interface.Screens.Menu.Lobby
+  ReplicatedStorage.Interface.Screens.Menu.Lobby.Stage
+  ReplicatedStorage.Interface.Screens.Menu.Lobby.Overlay
+  ReplicatedStorage.Interface.Screens.Menu.Lobby.QueueText
+  ReplicatedStorage.Interface.Screens.Menu.Lobby.RowButton
+  ReplicatedStorage.Interface.Screens.Menu.Lobby.Sections
+  ReplicatedStorage.Interface.Screens.Menu.Lobby.Nameplate
+  ReplicatedStorage.Interface.Screens.Menu.Lobby.Names
+  ReplicatedStorage.Interface.Screens.Menu.Lobby.Tint
+  ReplicatedStorage.Interface.Screens.Menu.Lobby.ZombiesOptions
+  ReplicatedStorage.Interface.Screens.Menu.Lobby.PartyList
+  ReplicatedStorage._VideoDirector
+  ReplicatedStorage.LibMP
+  ReplicatedStorage.UserGenerated
+  ReplicatedStorage.UserGenerated.ABTests
+  ReplicatedStorage.UserGenerated.ABTests.SharedABTests
+  ReplicatedStorage.UserGenerated.Analytics
+  ReplicatedStorage.UserGenerated.Analytics.ClientKit
+  ReplicatedStorage.UserGenerated.Analytics.MicroProfilerConfig
+  ReplicatedStorage.UserGenerated.Analytics.MicroprofileCapture
+  ReplicatedStorage.UserGenerated.Client
+  ReplicatedStorage.UserGenerated.Client.ClientABTests
+  ReplicatedStorage.UserGenerated.Client.ClientFastFlags
+  ReplicatedStorage.UserGenerated.Collections
+  ReplicatedStorage.UserGenerated.Collections.DeepCopy
+  ReplicatedStorage.UserGenerated.Collections.DeepCopyPure
+  ReplicatedStorage.UserGenerated.Collections.DeepCopyPureUnsafe
+  ReplicatedStorage.UserGenerated.Collections.DeepEquals
+  ReplicatedStorage.UserGenerated.Collections.DeepEqualsPure
+  ReplicatedStorage.UserGenerated.Collections.DeepEqualsPureUnsafe
+  ReplicatedStorage.UserGenerated.Collections.DeepFreeze
+  ReplicatedStorage.UserGenerated.Collections.DeepFreezeUnsafe
+  ReplicatedStorage.UserGenerated.Collections.DropTable
+  ReplicatedStorage.UserGenerated.Collections.LeftistHeap
+  ReplicatedStorage.UserGenerated.Collections.RBTreeList
+  ReplicatedStorage.UserGenerated.Collections.SpatialTable
+  ReplicatedStorage.UserGenerated.Concurrency
+  ReplicatedStorage.UserGenerated.Concurrency.Bindable
+  ReplicatedStorage.UserGenerated.Concurrency.Cache
+  ReplicatedStorage.UserGenerated.Concurrency.Lock
+  ReplicatedStorage.UserGenerated.Concurrency.Observable
+  ReplicatedStorage.UserGenerated.Concurrency.Render
+  ReplicatedStorage.UserGenerated.Concurrency.ThreadJoin
+  ReplicatedStorage.UserGenerated.DataModel
+  ReplicatedStorage.UserGenerated.DataModel.Encode
+  ReplicatedStorage.UserGenerated.DataModel.Reflection
+  ReplicatedStorage.UserGenerated.FastFlags
+  ReplicatedStorage.UserGenerated.FastFlags.SharedFastFlags
+  ReplicatedStorage.UserGenerated.IO
+  ReplicatedStorage.UserGenerated.IO.Base64
+  ReplicatedStorage.UserGenerated.IO.BinaryToHex
+  ReplicatedStorage.UserGenerated.IO.BufferCompare
+  ReplicatedStorage.UserGenerated.IO.BufferToHex
+  ReplicatedStorage.UserGenerated.IO.Crypto
+  ReplicatedStorage.UserGenerated.IO.Crypto.AES
+  ReplicatedStorage.UserGenerated.IO.Crypto.AES.Modes
+  ReplicatedStorage.UserGenerated.IO.Crypto.AES.Pads
+  ReplicatedStorage.UserGenerated.IO.Crypto.CRC32
+  ReplicatedStorage.UserGenerated.IO.Crypto.GenerateSeed
+  ReplicatedStorage.UserGenerated.IO.Crypto.HMAC
+  ReplicatedStorage.UserGenerated.IO.Crypto.Hash
+  ReplicatedStorage.UserGenerated.IO.Crypto.MD5
+  ReplicatedStorage.UserGenerated.IO.Crypto.MurmurHash3
+  ReplicatedStorage.UserGenerated.IO.Crypto.PositionalRandom
+  ReplicatedStorage.UserGenerated.IO.Crypto.SHA1
+  ReplicatedStorage.UserGenerated.IO.Crypto.SHA224
+  ReplicatedStorage.UserGenerated.IO.Crypto.SHA256
+  ReplicatedStorage.UserGenerated.IO.Crypto.SHA384
+  ReplicatedStorage.UserGenerated.IO.Crypto.SHA512
+  ReplicatedStorage.UserGenerated.IO.Crypto.SaltedEncryption
+  ReplicatedStorage.UserGenerated.IO.Crypto.XXHash32
+  ReplicatedStorage.UserGenerated.IO.HTTP
+  ReplicatedStorage.UserGenerated.IO.HTTP.URL
+  ReplicatedStorage.UserGenerated.IO.HexToBuffer
+  ReplicatedStorage.UserGenerated.IO.JSON5Decoder
+  ReplicatedStorage.UserGenerated.IO.JSONEncoder
+  ReplicatedStorage.UserGenerated.IO.LibDeflate
+  ReplicatedStorage.UserGenerated.Lang
+  ReplicatedStorage.UserGenerated.Lang.Asserts
+  ReplicatedStorage.UserGenerated.Lang.Finally
+  ReplicatedStorage.UserGenerated.Lang.Janitor
+  ReplicatedStorage.UserGenerated.Lang.Keys
+  ReplicatedStorage.UserGenerated.Lang.Tests
+  ReplicatedStorage.UserGenerated.Lang.Values
+  ReplicatedStorage.UserGenerated.Lang.WCall
+  ReplicatedStorage.UserGenerated.Logging
+  ReplicatedStorage.UserGenerated.Lottie
+  ReplicatedStorage.UserGenerated.Lottie.Easing
+  ReplicatedStorage.UserGenerated.Lottie.PNG
+  ReplicatedStorage.UserGenerated.Lottie.PNG.Types
+  ReplicatedStorage.UserGenerated.Lottie.PNG.chunks
+  ReplicatedStorage.UserGenerated.Lottie.PNG.chunks.IHDR
+  ReplicatedStorage.UserGenerated.Lottie.PNG.chunks.PLTE
+  ReplicatedStorage.UserGenerated.Lottie.PNG.chunks.tRNS
+  ReplicatedStorage.UserGenerated.Lottie.PNG.crc32
+  ReplicatedStorage.UserGenerated.Lottie.PNG.zlib
+  ReplicatedStorage.UserGenerated.Lottie.Types
+  ReplicatedStorage.UserGenerated.Math
+  ReplicatedStorage.UserGenerated.Math.RoundFigures
+  ReplicatedStorage.UserGenerated.Math.StableExp10
+  ReplicatedStorage.UserGenerated.Math.Unpack64
+  ReplicatedStorage.UserGenerated.Observability
+  ReplicatedStorage.UserGenerated.Observability.AnimationRecorder
+  ReplicatedStorage.UserGenerated.Observability.BackpackOrder
+  ReplicatedStorage.UserGenerated.Observability.BackpackRecorder
+  ReplicatedStorage.UserGenerated.Observability.Codec
+  ReplicatedStorage.UserGenerated.Observability.Copies
+  ReplicatedStorage.UserGenerated.Observability.InputCapture
+  ReplicatedStorage.UserGenerated.Observability.Motion
+  ReplicatedStorage.UserGenerated.Observability.ParticleRecorder
+  ReplicatedStorage.UserGenerated.Observability.Recorder
+  ReplicatedStorage.UserGenerated.Observability.Registry
+  ReplicatedStorage.UserGenerated.Observability.Relevance
+  ReplicatedStorage.UserGenerated.Observability.Sequences
+  ReplicatedStorage.UserGenerated.Observability.SoundRecorder
+  ReplicatedStorage.UserGenerated.Observability.Stream
+  ReplicatedStorage.UserGenerated.Observability.Styles
+  ReplicatedStorage.UserGenerated.Observability.Uplink
+  ReplicatedStorage.UserGenerated.Observability.WorldRecorder
+  ReplicatedStorage.UserGenerated.Randoms
+  ReplicatedStorage.UserGenerated.Randoms.Base
+  ReplicatedStorage.UserGenerated.Randoms.ISAAC
+  ReplicatedStorage.UserGenerated.Randoms.Xorshift128
+  ReplicatedStorage.UserGenerated.Randoms.Xorshift128.Theory
+  ReplicatedStorage.UserGenerated.Roblox
+  ReplicatedStorage.UserGenerated.Roblox.DeviceForm
+  ReplicatedStorage.UserGenerated.Roblox.GroupServiceHelper
+  ReplicatedStorage.UserGenerated.Roblox.JobId
+  ReplicatedStorage.UserGenerated.Roblox.LocalizationServiceHelper
+  ReplicatedStorage.UserGenerated.Roblox.MarketplaceServiceHelper
+  ReplicatedStorage.UserGenerated.Roblox.PolicyServiceHelper
+  ReplicatedStorage.UserGenerated.Roblox.VoiceChatServiceHelper
+  ReplicatedStorage.UserGenerated.SFX
+  ReplicatedStorage.UserGenerated.SFX.PlaySFX
+  ReplicatedStorage.UserGenerated.SharedConfig
+  ReplicatedStorage.UserGenerated.Strings
+  ReplicatedStorage.UserGenerated.Strings.Commas
+  ReplicatedStorage.UserGenerated.Strings.FormatAbbreviated
+  ReplicatedStorage.UserGenerated.Strings.FormatChance
+  ReplicatedStorage.UserGenerated.Strings.FormatDuration
+  ReplicatedStorage.UserGenerated.Strings.FormatFigures
+  ReplicatedStorage.UserGenerated.Strings.FormatMultiplier
+  ReplicatedStorage.UserGenerated.Strings.FormatOdds
+  ReplicatedStorage.UserGenerated.Strings.FormatPercent
+  ReplicatedStorage.UserGenerated.Strings.FormatShort
+  ReplicatedStorage.UserGenerated.Strings.ObjectPaths
+  ReplicatedStorage.UserGenerated.Strings.Stringify
+  ReplicatedStorage.UserGenerated.Strings.TrimmedNumberString
+  ReplicatedStorage.UserGenerated.Strings.UTF8Sub
+  ReplicatedStorage.UserGenerated.VFX
+  ReplicatedStorage.UserGenerated.VFX.Emit
+  ReplicatedStorage.UserGenerated.VFX.EmitOnce
+  ReplicatedStorage.UserGenerated.VFX.PlayVFX
+  ReplicatedStorage.CmdrClient
+  ReplicatedStorage.CmdrClient.CmdrInterface
+  ReplicatedStorage.CmdrClient.CmdrInterface.AutoComplete
+  ReplicatedStorage.CmdrClient.CmdrInterface.CreateGui
+  ReplicatedStorage.CmdrClient.CmdrInterface.Window
+  ReplicatedStorage.CmdrClient.DefaultEventHandlers
+  ReplicatedStorage.CmdrClient.Commands.ABTest
+  ReplicatedStorage.CmdrClient.Commands.Spectate
+  ReplicatedStorage.CmdrClient.Commands.GrantXP
+  ReplicatedStorage.CmdrClient.Commands.GrantRoundMoney
+  ReplicatedStorage.CmdrClient.Commands.EndMatch
+  ReplicatedStorage.CmdrClient.Commands.SetTimer
+  ReplicatedStorage.CmdrClient.Commands.SetStat
+  ReplicatedStorage.CmdrClient.Commands.RemoveItem
+  ReplicatedStorage.CmdrClient.Commands.ResetScore
+  ReplicatedStorage.CmdrClient.Commands.GrantCredits
+  ReplicatedStorage.CmdrClient.Commands.SetRound
+  ReplicatedStorage.CmdrClient.Commands.Wipe
+  ReplicatedStorage.CmdrClient.Commands.WinRound
+  ReplicatedStorage.CmdrClient.Commands.SetScore
+  ReplicatedStorage.CmdrClient.Commands.GrantItem
+  ReplicatedStorage.CmdrClient.Commands.Tp
+  ReplicatedStorage.CmdrClient.Commands.ChangeMap
+  ReplicatedStorage.CmdrClient.Commands.GrantRoundItem
+  ReplicatedStorage.CmdrClient.Commands.Stage
+  ReplicatedStorage.CmdrClient.Types.BrickColor
+  ReplicatedStorage.CmdrClient.Types.Color3
+  ReplicatedStorage.CmdrClient.Types.Command
+  ReplicatedStorage.CmdrClient.Types.Duration
+  ReplicatedStorage.CmdrClient.Types.JSON
+  ReplicatedStorage.CmdrClient.Types.MathOperator
+  ReplicatedStorage.CmdrClient.Types.Player
+  ReplicatedStorage.CmdrClient.Types.PlayerId
+  ReplicatedStorage.CmdrClient.Types.Primitives
+  ReplicatedStorage.CmdrClient.Types.StoredKey
+  ReplicatedStorage.CmdrClient.Types.Team
+  ReplicatedStorage.CmdrClient.Types.Type
+  ReplicatedStorage.CmdrClient.Types.URL
+  ReplicatedStorage.CmdrClient.Types.UserInput
+  ReplicatedStorage.CmdrClient.Types.Vector
+  ReplicatedStorage.CmdrClient.Types.Choices
+  ReplicatedStorage.CmdrClient.Types.Combatant
+  ReplicatedStorage.CmdrClient.Shared.Argument
+  ReplicatedStorage.CmdrClient.Shared.Command
+  ReplicatedStorage.CmdrClient.Shared.Dispatcher
+  ReplicatedStorage.CmdrClient.Shared.Registry
+  ReplicatedStorage.CmdrClient.Shared.Util
+  ReplicatedStorage.CmdrClient.Shared.BuiltInGuards.HasCharacter
+  ReplicatedStorage.CmdrClient.Shared.BuiltInGuards.IsDataStoreAvailable
+  ReplicatedStorage.CmdrClient.Shared.BuiltInGuards.MaxArrayLength
+  ReplicatedStorage.CmdrClient.Shared.BuiltInGuards.MaxStringLength
+  ReplicatedStorage.CmdrClient.Shared.BuiltInGuards.NonEmptyString
+  ReplicatedStorage.CmdrClient.Shared.BuiltInGuards.NotEquals
+  ReplicatedStorage.Database.Audio.Interface
+  ReplicatedStorage.Database.Audio.Store
+  ReplicatedStorage.Database.Audio.Miscellaneous
+  ReplicatedStorage.Database.Audio.FloorSounds
+  ReplicatedStorage.Database.Audio.Terrorists
+  ReplicatedStorage.Database.Audio.Main Menu
+  ReplicatedStorage.Database.Audio.Deathmatch
+  ReplicatedStorage.Database.Audio.Cutout
+  ReplicatedStorage.Database.Audio.Finishers
+  ReplicatedStorage.Database.Audio.Tutorial
+  ReplicatedStorage.Database.Audio.Grenade
+  ReplicatedStorage.Database.Audio.Counter-Terrorists
+  ReplicatedStorage.Database.Audio.BreakableDoor
+  ReplicatedStorage.Database.Audio.Bullet
+  ReplicatedStorage.Database.Audio.Round
+  ReplicatedStorage.Database.Audio.Character
+  ReplicatedStorage.Database.Audio.ArmsDealer
+  ReplicatedStorage.Database.Audio.Hostage
+  ReplicatedStorage.Database.Audio.Survival
+  ReplicatedStorage.Database.Audio.ZombieSurvival
+  ReplicatedStorage.Database.Audio.Weapons.AK-47
+  ReplicatedStorage.Database.Audio.Weapons.AUG
+  ReplicatedStorage.Database.Audio.Weapons.AWP
+  ReplicatedStorage.Database.Audio.Weapons.Butterfly Knife
+  ReplicatedStorage.Database.Audio.Weapons.C4
+  ReplicatedStorage.Database.Audio.Weapons.CT Knife
+  ReplicatedStorage.Database.Audio.Weapons.Decoy Grenade
+  ReplicatedStorage.Database.Audio.Weapons.Desert Eagle
+  ReplicatedStorage.Database.Audio.Weapons.Dual Berettas
+  ReplicatedStorage.Database.Audio.Weapons.FAMAS
+  ReplicatedStorage.Database.Audio.Weapons.Five-SeveN
+  ReplicatedStorage.Database.Audio.Weapons.Flashbang
+  ReplicatedStorage.Database.Audio.Weapons.Flip Knife
+  ReplicatedStorage.Database.Audio.Weapons.Galil AR
+  ReplicatedStorage.Database.Audio.Weapons.Glock-18
+  ReplicatedStorage.Database.Audio.Weapons.Gut Knife
+  ReplicatedStorage.Database.Audio.Weapons.HE Grenade
+  ReplicatedStorage.Database.Audio.Weapons.Incendiary Grenade
+  ReplicatedStorage.Database.Audio.Weapons.Karambit
+  ReplicatedStorage.Database.Audio.Weapons.LightSaber
+  ReplicatedStorage.Database.Audio.Weapons.M4A1-S
+  ReplicatedStorage.Database.Audio.Weapons.M4A4
+  ReplicatedStorage.Database.Audio.Weapons.M9 Bayonet
+  ReplicatedStorage.Database.Audio.Weapons.MAC-10
+  ReplicatedStorage.Database.Audio.Weapons.MAG-7
+  ReplicatedStorage.Database.Audio.Weapons.MP9
+  ReplicatedStorage.Database.Audio.Weapons.Molotov
+[modules] total=1473 (listed up to 400)
+
+[Workspace] depth 4
+  Camera [Camera]
+    AudioListener [AudioListener]
+      Wire [Wire]
+    ViewmodelStash [Folder]
+    B5BB9EDA-7AA7-4889-9653-ED5A88504CAB [Sound]
+    USP-S [Model]
+      AnimationController [AnimationController]
+        Animator [Animator]
+      Interactables [Folder]
+        MuzzlePart [Part]
+          WeldConstraint [WeldConstraint]
+          Pistol [Part]
+          Suppressor [Part]
+      Weapon [Model]
+        USP-S [Model]
+          Trigger [MeshPart]
+          Slide [MeshPart]
+          Silencer [MeshPart]
+          Handle [MeshPart]
+          Hammer [MeshPart]
+          Barrel [MeshPart]
+          Magazine [MeshPart]
+          Hitbox [Part]
+        EmptyShell [MeshPart]
+        FakeMag [MeshPart]
+          SurfaceAppearance [SurfaceAppearance]
+          Magazine2 🡪 Bullet.004 [Weld]
+          Bullet.004 [MeshPart]
+        ViewmodelLight [Part]
+          SurfaceLight [SurfaceLight]
+      Stats [Folder]
+        AimSpringSpeed [NumberValue]
+        AimSpringDampen [NumberValue]
+        Default [Vector3Value]
+        Rotation [Vector3Value]
+      CameraShake [Folder]
+        Rotation [Folder]
+          RotationY [NumberValue]
+          RotationSpeed [NumberValue]
+          RotationDampen [NumberValue]
+          RotationMultiplier [NumberValue]
+          RotationX [NumberValue]
+          RotationZ [NumberValue]
+        Position [Folder]
+          PositionSpeed [NumberValue]
+          PositionMultiplier [NumberValue]
+          PositionX [NumberValue]
+          PositionZ [NumberValue]
+          PositionY [NumberValue]
+          PositionDampen [NumberValue]
+      Left Arm [MeshPart]
+        ManualWeld [ManualWeld]
+        Sleeve [MeshPart]
+          SurfaceAppearance [SurfaceAppearance]
+          Motor6D [Motor6D]
+        Glove [MeshPart]
+          SurfaceAppearance [SurfaceAppearance]
+          WeldConstraint [WeldConstraint]
+      Right Arm [MeshPart]
+        ManualWeld [ManualWeld]
+        Sleeve [MeshPart]
+          SurfaceAppearance [SurfaceAppearance]
+          Motor6D [Motor6D]
+        Glove [MeshPart]
+          SurfaceAppearance [SurfaceAppearance]
+          WeldConstraint [WeldConstraint]
+      HumanoidRootPart [Part]
+        Left Arm [Motor6D]
+        Right Arm [Motor6D]
+        Head [Motor6D]
+        Handle [Motor6D]
+        HumanoidRootPart 🡪 ViewmodelLight [Weld]
+      ViewmodelHighlight [Highlight]
+  Characters [Folder]
+    Terrorists [Folder]
+    Counter-Terrorists [Folder]
+    Hostages [Folder]
+    ccbamoccho52 [Model]
+      AnimationController [AnimationController]
+        Animator [Animator]
+      CharacterArmor [Model]
+        Helmet [MeshPart]
+        Holster [MeshPart]
+        Belt [MeshPart]
+        LeftKneepad [MeshPart]
+        VestDetails [MeshPart]
+        HeadCover [MeshPart]
+        Eyes [MeshPart]
+        Vest [MeshPart]
+        RightKneepad [MeshPart]
+        LeftGlove [MeshPart]
+          SurfaceAppearance [SurfaceAppearance]
+          Scales [Folder]
+          Rotations [Folder]
+          Offsets [Folder]
+          GloveAttachment [Motor6D]
+        RightGlove [MeshPart]
+          SurfaceAppearance [SurfaceAppearance]
+          Scales [Folder]
+          Rotations [Folder]
+          Offsets [Folder]
+          GloveAttachment [Motor6D]
+      LeftFoot [MeshPart]
+        LeftAnkleRigAttachment [Attachment]
+        OriginalSize [Vector3Value]
+        LeftAnkle [Motor6D]
+        SurfaceAppearance [SurfaceAppearance]
+      LeftLowerLeg [MeshPart]
+        OriginalSize [Vector3Value]
+        LeftKneeRigAttachment [Attachment]
+        LeftAnkleRigAttachment [Attachment]
+        LeftKnee [Motor6D]
+        LeftKneepad [Motor6D]
+        SurfaceAppearance [SurfaceAppearance]
+      Head [MeshPart]
+        Eyes [Weld]
+        OriginalSize [Vector3Value]
+        FaceFrontAttachment [Attachment]
+          OriginalPosition [Vector3Value]
+        FaceCenterAttachment [Attachment]
+          OriginalPosition [Vector3Value]
+        NeckRigAttachment [Attachment]
+          OriginalPosition [Vector3Value]
+        HairAttachment [Attachment]
+          OriginalPosition [Vector3Value]
+        Mesh [SpecialMesh]
+          OriginalSize [Vector3Value]
+        Mesh [SpecialMesh]
+          OriginalSize [Vector3Value]
+        HatAttachment [Attachment]
+          OriginalPosition [Vector3Value]
+        face [Decal]
+        face [Decal]
+        HeadCover [Weld]
+        Helmet [Weld]
+      LeftHand [MeshPart]
+        LeftGripAttachment [Attachment]
+        LeftWristRigAttachment [Attachment]
+        OriginalSize [Vector3Value]
+        LeftWrist [Motor6D]
+        SurfaceAppearance [SurfaceAppearance]
+      RightUpperArm [MeshPart]
+        RightElbowRigAttachment [Attachment]
+        OriginalSize [Vector3Value]
+        RightShoulder [Motor6D]
+        RightShoulderRigAttachment [Attachment]
+        RightShoulderAttachment [Attachment]
+        SurfaceAppearance [SurfaceAppearance]
+      LeftLowerArm [MeshPart]
+        LeftElbow [Motor6D]
+        LeftWristRigAttachment [Attachment]
+        OriginalSize [Vector3Value]
+        LeftElbowRigAttachment [Attachment]
+        SurfaceAppearance [SurfaceAppearance]
+      UpperTorso [MeshPart]
+        OriginalSize [Vector3Value]
+        LeftShoulderRigAttachment [Attachment]
+        LeftCollarAttachment [Attachment]
+        VestDetails [Motor6D]
+        BodyFrontAttachment [Attachment]
+        Vest [Motor6D]
+        BodyBackAttachment [Attachment]
+        PrimaryAttachment [Attachment]
+          OriginalPosition [Vector3Value]
+        Neck [Motor6D]
+        WaistRigAttachment [Attachment]
+        RightShoulderRigAttachment [Attachment]
+        RightCollarAttachment [Attachment]
+        NeckRigAttachment [Attachment]
+        Waist [Motor6D]
+        NeckAttachment [Attachment]
+        SurfaceAppearance [SurfaceAppearance]
+      RightFoot [MeshPart]
+        RightAnkle [Motor6D]
+        RightAnkleRigAttachment [Attachment]
+        OriginalSize [Vector3Value]
+        SurfaceAppearance [SurfaceAppearance]
+      LowerTorso [MeshPart]
+        WaistRigAttachment [Attachment]
+        Belt [Motor6D]
+        WaistFrontAttachment [Attachment]
+        Root [Motor6D]
+        WaistCenterAttachment [Attachment]
+        WaistBackAttachment [Attachment]
+        OriginalSize [Vector3Value]
+        RootRigAttachment [Attachment]
+        LeftHipRigAttachment [Attachment]
+        RightHipRigAttachment [Attachment]
+        SurfaceAppearance [SurfaceAppearance]
+      LeftUpperArm [MeshPart]
+        OriginalSize [Vector3Value]
+        LeftShoulderRigAttachment [Attachment]
+        LeftShoulderAttachment [Attachment]
+        LeftElbowRigAttachment [Attachment]
+        LeftShoulder [Motor6D]
+        SurfaceAppearance [SurfaceAppearance]
+      RightUpperLeg [MeshPart]
+        RightHip [Motor6D]
+        OriginalSize [Vector3Value]
+        RightHipRigAttachment [Attachment]
+        RightKneeRigAttachment [Attachment]
+        SecondaryAttachment [Attachment]
+          OriginalPosition [Vector3Value]
+        Holster [Motor6D]
+        SurfaceAppearance [SurfaceAppearance]
+      RightLowerArm [MeshPart]
+        RightElbowRigAttachment [Attachment]
+        RightElbow [Motor6D]
+        RightWristRigAttachment [Attachment]
+        OriginalSize [Vector3Value]
+        SurfaceAppearance [SurfaceAppearance]
+      HumanoidRootPart [Part]
+        OriginalSize [Vector3Value]
+        RootRigAttachment [Attachment]
+          OriginalPosition [Vector3Value]
+        RootAttachment [Attachment]
+          OriginalPosition [Vector3Value]
+      RightHand [MeshPart]
+        RightWristRigAttachment [Attachment]
+        RightGripAttachment [Attachment]
+        RightWrist [Motor6D]
+        OriginalSize [Vector3Value]
+        SurfaceAppearance [SurfaceAppearance]
+        WeaponAttachment [Motor6D]
+      RightLowerLeg [MeshPart]
+        RightKnee [Motor6D]
+        OriginalSize [Vector3Value]
+        RightKneeRigAttachment [Attachment]
+        RightAnkleRigAttachment [Attachment]
+        RightKneepad [Motor6D]
+        SurfaceAppearance [SurfaceAppearance]
+      LeftUpperLeg [MeshPart]
+        OriginalSize [Vector3Value]
+        LeftHipRigAttachment [Attachment]
+        LeftKneeRigAttachment [Attachment]
+        LeftHip [Motor6D]
+        MeleeAttachment [Attachment]
+          OriginalPosition [Vector3Value]
+        SurfaceAppearance [SurfaceAppearance]
+      CameraPart [Part]
+        CameraPartWeld [Weld]
+      WeaponModel [Folder]
+        Equipped [Model]
+          Interactables [Folder]
+          Properties [Folder]
+          Weapon [Model]
+      WeaponAttachments [Folder]
+      Highlight [Highlight]
+    kart1177 [Model]
+      AnimationController [AnimationController]
+        Animator [Animator]
+      CharacterArmor [Model]
+        Helmet [MeshPart]
+        Holster [MeshPart]
+        Belt [MeshPart]
+        LeftKneepad [MeshPart]
+        VestDetails [MeshPart]
+        HeadCover [MeshPart]
+        Eyes [MeshPart]
+        Vest [MeshPart]
+        RightKneepad [MeshPart]
+        LeftGlove [MeshPart]
+          SurfaceAppearance [SurfaceAppearance]
+          Scales [Folder]
+          Rotations [Folder]
+          Offsets [Folder]
+          GloveAttachment [Motor6D]
+        RightGlove [MeshPart]
+          SurfaceAppearance [SurfaceAppearance]
+          Scales [Folder]
+          Rotations [Folder]
+          Offsets [Folder]
+          GloveAttachment [Motor6D]
+      LeftFoot [MeshPart]
+        LeftAnkleRigAttachment [Attachment]
+        OriginalSize [Vector3Value]
+        LeftAnkle [Motor6D]
+        SurfaceAppearance [SurfaceAppearance]
+      LeftLowerLeg [MeshPart]
+        OriginalSize [Vector3Value]
+        LeftKneeRigAttachment [Attachment]
+        LeftAnkleRigAttachment [Attachment]
+        LeftKnee [Motor6D]
+        LeftKneepad [Motor6D]
+        SurfaceAppearance [SurfaceAppearance]
+      Head [MeshPart]
+        Eyes [Weld]
+        OriginalSize [Vector3Value]
+        FaceFrontAttachment [Attachment]
+          OriginalPosition [Vector3Value]
+        FaceCenterAttachment [Attachment]
+          OriginalPosition [Vector3Value]
+        NeckRigAttachment [Attachment]
+          OriginalPosition [Vector3Value]
+        HairAttachment [Attachment]
+          OriginalPosition [Vector3Value]
+        Mesh [SpecialMesh]
+          OriginalSize [Vector3Value]
+        Mesh [SpecialMesh]
+          OriginalSize [Vector3Value]
+        HatAttachment [Attachment]
+          OriginalPosition [Vector3Value]
+        face [Decal]
+        face [Decal]
+        HeadCover [Weld]
+        Helmet [Weld]
+      LeftHand [MeshPart]
+        LeftGripAttachment [Attachment]
+        LeftWristRigAttachment [Attachment]
+        OriginalSize [Vector3Value]
+        LeftWrist [Motor6D]
+        SurfaceAppearance [SurfaceAppearance]
+      RightUpperArm [MeshPart]
+        RightElbowRigAttachment [Attachment]
+        OriginalSize [Vector3Value]
+        RightShoulder [Motor6D]
+        RightShoulderRigAttachment [Attachment]
+        RightShoulderAttachment [Attachment]
+        SurfaceAppearance [SurfaceAppearance]
+      LeftLowerArm [MeshPart]
+        LeftElbow [Motor6D]
+        LeftWristRigAttachment [Attachment]
+        OriginalSize [Vector3Value]
+        LeftElbowRigAttachment [Attachment]
+        SurfaceAppearance [SurfaceAppearance]
+      UpperTorso [MeshPart]
+        OriginalSize [Vector3Value]
+        LeftShoulderRigAttachment [Attachment]
+        LeftCollarAttachment [Attachment]
+        VestDetails [Motor6D]
+        BodyFrontAttachment [Attachment]
+        Vest [Motor6D]
+        BodyBackAttachment [Attachment]
+        PrimaryAttachment [Attachment]
+          OriginalPosition [Vector3Value]
+        Neck [Motor6D]
+        WaistRigAttachment [Attachment]
+        RightShoulderRigAttachment [Attachment]
+        RightCollarAttachment [Attachment]
+        NeckRigAttachment [Attachment]
+        Waist [Motor6D]
+        NeckAttachment [Attachment]
+        SurfaceAppearance [SurfaceAppearance]
+        ObjectiveKitAttachment [Attachment]
+      RightFoot [MeshPart]
+        RightAnkle [Motor6D]
+        RightAnkleRigAttachment [Attachment]
+        OriginalSize [Vector3Value]
+        SurfaceAppearance [SurfaceAppearance]
+      LowerTorso [MeshPart]
+        WaistRigAttachment [Attachment]
+        Belt [Motor6D]
+        WaistFrontAttachment [Attachment]
+        Root [Motor6D]
+        WaistCenterAttachment [Attachment]
+        WaistBackAttachment [Attachment]
+        OriginalSize [Vector3Value]
+        RootRigAttachment [Attachment]
+        LeftHipRigAttachment [Attachment]
+        RightHipRigAttachment [Attachment]
+        SurfaceAppearance [SurfaceAppearance]
+      LeftUpperArm [MeshPart]
+        OriginalSize [Vector3Value]
+        LeftShoulderRigAttachment [Attachment]
+        LeftShoulderAttachment [Attachment]
+        LeftElbowRigAttachment [Attachment]
+        LeftShoulder [Motor6D]
+        SurfaceAppearance [SurfaceAppearance]
+      RightUpperLeg [MeshPart]
+        RightHip [Motor6D]
+        OriginalSize [Vector3Value]
+        RightHipRigAttachment [Attachment]
+        RightKneeRigAttachment [Attachment]
+        SecondaryAttachment [Attachment]
+          OriginalPosition [Vector3Value]
+        Holster [Motor6D]
+        SurfaceAppearance [SurfaceAppearance]
+      RightLowerArm [MeshPart]
+        RightElbowRigAttachment [Attachment]
+        RightElbow [Motor6D]
+        RightWristRigAttachment [Attachment]
+        OriginalSize [Vector3Value]
+        SurfaceAppearance [SurfaceAppearance]
+      HumanoidRootPart [Part]
+        OriginalSize [Vector3Value]
+        RootRigAttachment [Attachment]
+          OriginalPosition [Vector3Value]
+        RootAttachment [Attachment]
+          OriginalPosition [Vector3Value]
+      RightHand [MeshPart]
+        RightWristRigAttachment [Attachment]
+        RightGripAttachment [Attachment]
+        RightWrist [Motor6D]
+        OriginalSize [Vector3Value]
+        SurfaceAppearance [SurfaceAppearance]
+        WeaponAttachment [Motor6D]
+      RightLowerLeg [MeshPart]
+        RightKnee [Motor6D]
+        OriginalSize [Vector3Value]
+        RightKneeRigAttachment [Attachment]
+
+[ServerScriptService]
+  descendants=0 (client view)
+
+[Player attributes]
+  OfferTutorial = false (boolean)
+  IsJumping = false (boolean)
+  ADR = 183.5 (number)
+  PresentationCharacterName = IDF (string)
+  DataLoaded = true (boolean)
+  Headshots = 3 (number)
+  __UG_NEW = true (boolean)
+  Deaths = 2 (number)
+  IsSniperScoped = false (boolean)
+  Slot2 = {"Skin":"Stock","Charm":false,"Weapon":"USP-S","Float":0,"StatTrack":false,"NameTag":false,"Stickers":[]} (string)
+  WeeklyMissionCreditRewardMultiplier = 0.8 (number)
+  BuyMenu = true (boolean)
+  SpawnIndex = 3 (number)
+  DailyMissionCreditRewardMultiplier = 0.8 (number)
+  MinimumNextRoundIncome = 7600 (number)
+  PinVerified = true (boolean)
+  Health = 100 (number)
+  IsCrouching = false (boolean)
+  SK = false (boolean)
+  CharacterGeneration = 3 (number)
+  MaxHealth = 100 (number)
+  ScopeIncrement = 0 (number)
+  __UG = true (boolean)
+  IsWalking = false (boolean)
+  Score = 7 (number)
+  PresentationGeneration = 3 (number)
+  CurrentEquipped = {"Identifier":"db5bc1d7-fcf3-43c6-ae1d-40a318343a4e","Charm":false,"Capacity":24,"StatTrack":false,"IsSuppressed":true,"Rounds":12,"Name":"USP-S","Skin":"Stock","Float":0,"_id":"USP-S_Stock","NameTag":false,"Stickers":[]} (string)
+  PresentationEquippedGloves = {"Float":0,"Name":"CT Glove","SkinIdentifier":"CT Glove_Stock","Skin":"Stock"} (string)
+  MVPs = 1 (number)
+  RobuxCheckoutMarketplace = true (boolean)
+  Slot3 = {"Skin":"Stock","Charm":false,"Weapon":"CT Knife","Float":0,"StatTrack":false,"NameTag":false,"Stickers":[]} (string)
+  PresentationSpawnYaw = 0 (number)
+  Invincible = true (boolean)
+  Kills = 3 (number)
+  RobuxCheckoutBlackMarket = true (boolean)
+  Spectators = 0 (number)
+  Dead = false (boolean)
+  HourlyMissionCreditRewardMultiplier = 0.8 (number)
+  Ping = 57 (number)
+  HasDefuseKit = true (boolean)
+  Armor = {"Health":100,"Type":"Kevlar + Helmet"} (string)
+  HasRescueKit = false (boolean)
+  Money = 6200 (number)
+  CanUseVIPMenu = false (boolean)
+  Assists = 1 (number)
+  PresentationSpawnPosition = 93.58183288574219, 4.971553802490234, 88.29324340820312 (Vector3)
+  IsClimbing = false (boolean)
+  IsSpectating = false (boolean)
+  SpectatePerspective = false (boolean)
+  MonthlyMissionCreditRewardMultiplier = 0.8 (number)
+  Team = Counter-Terrorists (string)
+  FirstJoinRouteSettled = true (boolean)
+  AllowBotTakeover = true (boolean)
+  __UG_FIRST_SESSION = true (boolean)
+
+[PlayerScripts]
+  PlayerModule [ModuleScript] <Module>
+    CameraModule [ModuleScript] <Module>
+      BaseOcclusion [ModuleScript] <Module>
+      CameraInput [ModuleScript] <Module>
+      CameraToggleStateController [ModuleScript] <Module>
+      CameraUI [ModuleScript] <Module>
+      CameraUtils [ModuleScript] <Module>
+      ClassicCamera [ModuleScript] <Module>
+      Invisicam [ModuleScript] <Module>
+      LegacyCamera [ModuleScript] <Module>
+      OrbitalCamera [ModuleScript] <Module>
+      VehicleCamera [ModuleScript] <Module>
+        VehicleCameraConfig [ModuleScript] <Module>
+        VehicleCameraCore [ModuleScript] <Module>
+      ZoomController [ModuleScript] <Module>
+        Popper [ModuleScript] <Module>
+      MouseLockController [ModuleScript] <Module>
+        BoundKeys [StringValue]
+      BaseCamera [ModuleScript] <Module>
+      VRVehicleCamera [ModuleScript] <Module>
+      VRCamera [ModuleScript] <Module>
+      Poppercam [ModuleScript] <Module>
+      VRBaseCamera [ModuleScript] <Module>
+      TransparencyController [ModuleScript] <Module>
+    ControlModule [ModuleScript] <Module>
+      ClickToMoveDisplay [ModuleScript] <Module>
+      ClickToMoveController [ModuleScript] <Module>
+      BaseCharacterController [ModuleScript] <Module>
+      TouchJump [ModuleScript] <Module>
+      VehicleController [ModuleScript] <Module>
+      Gamepad [ModuleScript] <Module>
+      TouchThumbstick [ModuleScript] <Module>
+      Keyboard [ModuleScript] <Module>
+      DynamicThumbstick [ModuleScript] <Module>
+    CommonUtils [Folder]
+      CharacterUtil [ModuleScript] <Module>
+      CameraWrapper [ModuleScript] <Module>
+      ConnectionUtil [ModuleScript] <Module>
+      FlagUtil [ModuleScript] <Module>
+  Startup [LocalScript]
+  RbxCharacterSounds [LocalScript]
+  PlayerScriptsLoader [LocalScript]
+
+[RS highlights]
+  ReplicatedStorage.Shared
+  ReplicatedStorage.Assets
+
+========== END TREE ==========

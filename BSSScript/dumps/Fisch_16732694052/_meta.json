@@ -1,0 +1,10 @@
+{
+  "game": "Fisch",
+  "placeId": 16732694052,
+  "gameId": 5750914919,
+  "dumpStamp": "20261216_022040",
+  "status": "complete",
+  "scriptRootWorkspace": "HiveLine/dumps/scripts/16732694052_20261216_022040",
+  "treeWorkspace": "HiveLine/dumps/16732694052_20261216_022040_tree.txt",
+  "scriptsNote": "~4018 RS modules decompiled on client; repo keeps tree/manifest snapshot"
+}

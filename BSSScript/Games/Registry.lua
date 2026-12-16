@@ -10,6 +10,16 @@ local PACKS = {
         name = "DROPZONE",
         entry = "Games/Dropzone/init.lua",
     },
+    BloxStrike = {
+        id = "BloxStrike",
+        name = "BloxStrike",
+        entry = "Games/BloxStrike/init.lua",
+    },
+    Fisch = {
+        id = "Fisch",
+        name = "Fisch",
+        entry = "Games/Fisch/init.lua",
+    },
 }
 
 -- Direct PlaceId map (hub + known match places)
@@ -17,11 +27,15 @@ local BY_PLACE = {
     [1537690962] = PACKS.BSS,
     [97410220632721] = PACKS.Dropzone, -- DROPZONE hub / experience page
     [116409709288055] = PACKS.Dropzone, -- live match place (probed)
+    [114234929420007] = PACKS.BloxStrike,
+    [16732694052] = PACKS.Fisch,
 }
 
 -- Universe / GameId fallback (DROPZONE matches share this)
 local BY_GAME = {
     [10769850944] = PACKS.Dropzone,
+    [7633926880] = PACKS.BloxStrike,
+    [5750914919] = PACKS.Fisch,
 }
 
 local Registry = {}

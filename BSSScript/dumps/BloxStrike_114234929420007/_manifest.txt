@@ -1,0 +1,11 @@
+========== HIVELINE SCRIPT DUMP ==========
+2026-12-12T04:19:00Z
+root=HiveLine/dumps/scripts/114234929420007_20261212_041900
+decompile=true
+
+[ReplicatedStorage] scripts=1494
+[ServerScriptService] scripts=0
+[PlayerScripts] scripts=40
+
+[summary] ok=1534 fail=0
+tree=HiveLine/dumps/114234929420007_20261212_041900_tree.txt
